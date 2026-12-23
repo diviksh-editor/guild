@@ -204,7 +204,7 @@
     return true;
   }
 
-  var LABEL = { idle: '', thinking: 'soch raha hai', done: 'ho gaya', angry: 'gussa', sad: 'udaas', listening: 'sun raha hai' };
+  var LABEL = { idle: '', thinking: 'thinking', done: 'done', angry: 'angry', sad: 'sad', listening: 'listening' };
 
   function tagFor(wrap, id, st) {
     var card = wrap.closest ? wrap.closest('.card') : null;
