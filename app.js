@@ -947,11 +947,14 @@
     talk.appendChild(d);
     scrollDown();
   }
+  var lastShiftAt = 0, lastShiftKey = '';
   window.GuildShift = function (fromP, toP, model) {
     var to = PROVIDERS[toP] || {};
     var lbl = to.label || toP;
+    var key = lbl + '|' + model, now = Date.now();
+    if (key === lastShiftKey && now - lastShiftAt < 20000) return;
+    lastShiftKey = key; lastShiftAt = now;
     shiftLine('Your limit reached, shifted on this model — ' + lbl + ' · ' + model);
-    status(lbl + ' · ' + model, null);
   };
   window.GuildUsed = function (p, model) {
     state.lastUsed = { provider: p, model: model };
