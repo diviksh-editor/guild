@@ -398,3 +398,7 @@ body {
 }
 .voicechip[hidden] { display: none; }
 .voicechip.listening { animation: pulse 900ms ease-in-out infinite; }
+
+/* limit fallback line + optional tag */
+.shiftnote{margin:0 auto 12px;max-width:88%;font-size:12px;line-height:1.35;color:#6b6259;text-align:center}
+.popt{margin-left:6px;font-size:11px;color:#8a7f74;border:1px solid #e2dcd4;border-radius:999px;padding:1px 6px}
