@@ -354,6 +354,6 @@
   var bm = $('buildMark');
   if (bm && window.GUILD_BUILD) bm.textContent = 'build ' + window.GUILD_BUILD;
 
-  /* keep the composer above the nav */
-  document.body.style.paddingBottom = '84px';
+  /* the bottom nav is gone; the composer sits in the flow, so the page needs no gutter */
+  document.body.style.paddingBottom = '';
 })();
