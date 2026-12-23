@@ -310,14 +310,15 @@
      be fetched. Changing the code = replacing that one file, no rebuild. */
   var GATE_SALT = '138d09f507e225a0';
   var GATE_HASH = '83f9cd3963fe1eb8ee33164f84a5f45ca7b82c801acc101318ed2607afd2476f';
+  /* Replies are English, always. He asked for this on 23 Dec after replies kept coming
+     back in Hindi. Any old stored override is dropped; a spoken "hindi me" applies to
+     that one turn only and never sticks. */
   function langOverride() {
-    try { return localStorage.getItem(LS_LANG) || ''; } catch (e) { return ''; }
+    try { localStorage.removeItem(LS_LANG); } catch (e) {}
+    return '';
   }
   function setLangOverride(v) {
-    try {
-      if (v) localStorage.setItem(LS_LANG, v);
-      else localStorage.removeItem(LS_LANG);
-    } catch (e) {}
+    try { localStorage.removeItem(LS_LANG); } catch (e) {}
   }
   function asksForHindi(text) {
     return /(hindi|हिंदी|हिन्दी)\s*(me|mein|में|me baat|mein baat)/i.test(String(text || ''))
@@ -334,11 +335,8 @@
     return 'english';
   }
   function langLineFor(text) {
-    var forced = langOverride();
-    var lang = forced || detectLangOf(text);
-    if (lang === 'hindi') return 'The user wrote in Hindi. Reply in Hindi, in Devanagari script.';
-    if (lang === 'hinglish') return 'The user wrote in Hinglish (Hindi in Roman letters). Reply in Hinglish, Roman letters, the way he wrote. Example of the shape: "Haan bhai, ye kaam ho jayega. Main abhi check karke bata deta hoon."';
-    return 'The user wrote in English. Reply in English.';
+    if (asksForHindi(text)) return 'He asked for Hindi in this one message. Reply in Hindi for this turn only, then go back to English.';
+    return 'Reply in English. Write every word in English, whatever language his message is in.';
   }
   function withLang(messages, text) {
     var out = messages.slice();
@@ -1781,7 +1779,9 @@
       }).catch(function () { return 'assistant'; });
     }
 
-    classify().then(function (mode) {
+    /* in a call only one agent answers: no team run, no second voice */
+    var single = !!(window.GuildVoiceTurn || window.GuildCallActive);
+    (single ? Promise.resolve('assistant') : classify()).then(function (mode) {
       if (mode === 'team') return runTeam();
       return assistantReply();
     }).then(function () {
