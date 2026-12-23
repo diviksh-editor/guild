@@ -3,7 +3,7 @@
    cache fallback; only images and fonts are cache-first. That way a deploy shows
    up on the next open, and a dead connection still opens the last good shell. */
 
-const VERSION = 'guild-v123';
+const VERSION = 'guild-v124';
 const SHELL = [
   './',
   './index.html',
