@@ -778,3 +778,6 @@ body[data-view="chat"] .shell { min-height: 0; height: 100vh; padding-bottom: 0;
 /* the readiness dot belongs to the menu button, not floating in the header */
 #view-chat .phead .gear { position: relative; }
 #view-chat .dock { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
+/* header and composer keep their height; only the thread gives way */
+#view-chat .phead { flex: 0 0 auto; }
+#view-chat .dock { flex: 0 0 auto; }
