@@ -762,3 +762,19 @@ input:focus, textarea:focus { border-color: #16130f; box-shadow: 0 0 0 3px rgba(
   font-size: 34px; line-height: 1.05; margin: 14px 0 18px;
   letter-spacing: -.045em;
 }
+
+/* ---------- chat shell: exactly one scroller, nothing passes behind the bars ---------- */
+.topsw { background: #f7f5f2; }
+body[data-view="chat"] { overflow: hidden; }
+body[data-view="chat"] .shell { min-height: 0; height: 100vh; padding-bottom: 0; }
+#view-chat { height: calc(100vh - 46px); }
+@supports (height: 100dvh) {
+  body[data-view="chat"] .shell { height: 100dvh; }
+  #view-chat { height: calc(100dvh - 46px); }
+}
+/* the header is a sibling above the scroller, so it can never be overlapped */
+#view-chat .phead { position: relative; top: auto; background: #f7f5f2; }
+#view-chat .talk { padding: 10px 0 14px; overscroll-behavior: contain; }
+/* the readiness dot belongs to the menu button, not floating in the header */
+#view-chat .phead .gear { position: relative; }
+#view-chat .dock { padding-bottom: calc(8px + env(safe-area-inset-bottom, 0px)); }
