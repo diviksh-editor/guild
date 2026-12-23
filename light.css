@@ -679,3 +679,67 @@ input:focus, textarea:focus { border-color: #16130f; box-shadow: 0 0 0 3px rgba(
   .msg, .bubble, .toast.on, .sheet:not([hidden]) .prow, .hface img, .ondot, .shiftnote { animation: none !important; }
   .topsw-pip { transition: none !important; }
 }
+
+
+/* ---------- header must sit under the fixed switch bar ---------- */
+#view-chat .phead, #view-approvals .phead { top: 46px; }
+
+/* ---------- premium surface layer: depth, inner highlight, soft shadow ---------- */
+:root {
+  --hi: inset 0 1px 0 rgba(255,255,255,.55);
+  --sh1: 0 1px 2px rgba(22,19,15,.09), 0 1px 1px rgba(22,19,15,.04);
+  --sh2: 0 6px 18px rgba(22,19,15,.11), 0 2px 6px rgba(22,19,15,.06);
+  --sh3: 0 14px 34px rgba(22,19,15,.17), 0 4px 10px rgba(22,19,15,.08);
+}
+
+/* primary controls: gradient body, top highlight, lift on hover, press down */
+.send, .ksave, .stubbtn, .sheet .prow .ksave, .installbar .install {
+  background: linear-gradient(180deg, #2c2721 0%, #16130f 56%, #0c0a08 100%);
+  border: 1px solid rgba(22,19,15,.92);
+  color: #fff;
+  box-shadow: var(--hi), var(--sh2);
+  transition: transform 140ms cubic-bezier(.2,.8,.3,1), box-shadow 190ms ease, filter 190ms ease;
+}
+.send:hover, .ksave:hover, .stubbtn:hover { box-shadow: var(--hi), var(--sh3); filter: brightness(1.07); }
+.send:active, .ksave:active, .stubbtn:active {
+  transform: translateY(1px) scale(.984);
+  box-shadow: var(--hi), 0 1px 2px rgba(22,19,15,.20);
+}
+.send:focus-visible, .ksave:focus-visible, .stubbtn:focus-visible {
+  outline: none; box-shadow: var(--hi), 0 0 0 3px rgba(22,19,15,.16), var(--sh2);
+}
+
+/* icon buttons: white surface, hairline edge, gentle lift */
+.gear, .callbtn, .mic {
+  background: #fff;
+  border: 1px solid var(--line);
+  box-shadow: var(--hi), var(--sh1);
+  transition: transform 140ms cubic-bezier(.2,.8,.3,1), box-shadow 190ms ease, background-color 170ms ease;
+}
+.gear:hover, .callbtn:hover, .mic:hover { background: #fdfcf9; box-shadow: var(--hi), var(--sh2); }
+.gear:active, .callbtn:active, .mic:active {
+  transform: translateY(1px) scale(.955);
+  box-shadow: var(--hi), 0 1px 2px rgba(22,19,15,.10);
+}
+
+/* the composer and cards read as raised surfaces, not flat boxes */
+.field { box-shadow: var(--hi), var(--sh1); }
+.card { box-shadow: var(--hi), var(--sh1); border-color: var(--line); }
+.card:hover { box-shadow: var(--hi), var(--sh2); }
+
+/* switches: same depth language as the primary button */
+.swi.on { box-shadow: var(--hi), var(--sh2); }
+
+/* sheet save buttons */
+#sheet .ksave { box-shadow: var(--hi), var(--sh2); }
+
+/* the agent face gets a soft specular sheen so it reads as a glossy mark */
+.hface { position: relative; border-radius: 14px; }
+.hface::after {
+  content: ''; position: absolute; left: 8%; right: 8%; top: 4%; height: 42%;
+  border-radius: 50%;
+  background: radial-gradient(62% 100% at 50% 0%, rgba(255,255,255,.42), rgba(255,255,255,0) 72%);
+  pointer-events: none; opacity: .5;
+  transition: opacity 220ms ease;
+}
+.hface:active::after { opacity: .8; }
