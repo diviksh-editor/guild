@@ -781,3 +781,8 @@ body[data-view="chat"] .shell { min-height: 0; height: 100vh; padding-bottom: 0;
 /* header and composer keep their height; only the thread gives way */
 #view-chat .phead { flex: 0 0 auto; }
 #view-chat .dock { flex: 0 0 auto; }
+/* the call glyph is a bare icon in the header: no surface, no shadow, no square */
+#view-chat .phead .callbtn.icon { background: transparent; border: 0; border-radius: 0; box-shadow: none; }
+#view-chat .phead .callbtn.icon:hover { background: transparent; box-shadow: none; }
+/* the readiness dot is not a notification badge; it does not belong on the menu button */
+#view-chat .phead .kdot { display: none !important; }
