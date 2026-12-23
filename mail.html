@@ -101,7 +101,7 @@
       headers: { Authorization: 'Bearer ' + tok }
     }).then(function (r) {
       if (r.status === 401) {
-        var e = new Error('token khatam');
+        var e = new Error('token expired');
         e.expired = true;
         throw e;
       }
