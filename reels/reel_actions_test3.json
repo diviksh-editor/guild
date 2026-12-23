@@ -1,0 +1,31 @@
+{
+  "job_id": "reel_actions_test3",
+  "seconds": 12.97,
+  "size": [
+    1080,
+    1920
+  ],
+  "fps": 30,
+  "scenes": [
+    {
+      "index": 0,
+      "seconds": 5.058,
+      "vo_seconds": 4.608,
+      "text": "Ye video GitHub Actions pe bana hai, ffmpeg se."
+    },
+    {
+      "index": 1,
+      "seconds": 4.218,
+      "vo_seconds": 3.768,
+      "text": "Awaaz edge-tts se aayi hai, free."
+    },
+    {
+      "index": 2,
+      "seconds": 3.69,
+      "vo_seconds": 3.24,
+      "text": "Captions bhi isi render me jal gaye."
+    }
+  ],
+  "file": "reel.mp4",
+  "bytes": 1481803
+}

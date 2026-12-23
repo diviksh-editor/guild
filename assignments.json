@@ -1,0 +1,38 @@
+[
+  {
+    "id": "channel-a",
+    "name": "Science channel",
+    "what": "Faceless science channel on YouTube: videos and Shorts.",
+    "status": "active"
+  },
+  {
+    "id": "channel-b",
+    "name": "History channel",
+    "what": "Faceless English channel about US history.",
+    "status": "active"
+  },
+  {
+    "id": "channel-c",
+    "name": "World leaders channel",
+    "what": "World leaders channel.",
+    "status": "active"
+  },
+  {
+    "id": "client-editing",
+    "name": "Client editing work",
+    "what": "Video editing for clients.",
+    "status": "active"
+  },
+  {
+    "id": "gym-app",
+    "name": "Gym app",
+    "what": "A gym app for gym owners.",
+    "status": "active"
+  },
+  {
+    "id": "tapcard-sites",
+    "name": "Cafe and hotel sites",
+    "what": "Tap-card sites for cafes and hotels.",
+    "status": "active"
+  }
+]

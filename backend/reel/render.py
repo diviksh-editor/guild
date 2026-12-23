@@ -1,0 +1,216 @@
+#!/usr/bin/env python3
+"""Reel renderer — job JSON in, one vertical mp4 out.
+
+Runs on a GitHub Actions runner (ffmpeg + edge-tts are preinstalled there) or
+locally for testing. No paid APIs: images come from the job, voice comes from
+edge-tts, editing is ffmpeg.
+
+Job JSON:
+{
+  "job_id": "reel_01",
+  "title": "USA history — ep 1",
+  "fps": 30,
+  "size": [1080, 1920],
+  "voice": "en-IN-NeerjaNeural",        # edge-tts voice; omit for silent reel
+  "music_url": "https://.../bg.mp3",    # optional, low volume bed
+  "scenes": [
+    {"image_url": "https://.../a.png", "text": "Caption line", "min_seconds": 2.5, "zoom": "in"},
+    ...
+  ]
+}
+
+Usage: python3 render.py job.json --out out/
+Writes out/reel.mp4, out/captions.ass, out/manifest.json
+"""
+import json, os, subprocess, sys, urllib.request, shutil, math
+
+W, H = 1080, 1920
+FPS = 30
+PAD = 0.45          # breathing room after each voice line
+MIN_SEC = 2.2
+FONT = "DejaVu Sans"
+
+
+def run(cmd, **kw):
+    p = subprocess.run(cmd, capture_output=True, text=True, **kw)
+    if p.returncode != 0:
+        raise RuntimeError(f"cmd failed: {' '.join(cmd)}\n{p.stderr[-1500:]}")
+    return p
+
+
+def dur(path):
+    """Length in seconds. ffprobe if present, else parse ffmpeg's own banner."""
+    if shutil.which("ffprobe"):
+        p = run(["ffprobe", "-v", "error", "-show_entries", "format=duration",
+                 "-of", "default=nw=1:nk=1", path])
+        return float(p.stdout.strip())
+    p = subprocess.run(["ffmpeg", "-i", path], capture_output=True, text=True)
+    for line in p.stderr.splitlines():
+        if "Duration:" in line:
+            hms = line.split("Duration:")[1].split(",")[0].strip()
+            h, m, s = hms.split(":")
+            return int(h) * 3600 + int(m) * 60 + float(s)
+    raise RuntimeError(f"duration nahi mila: {path}")
+
+
+def fetch(url, dest):
+    if url.startswith("file://"):
+        shutil.copy(url[7:], dest)
+        return dest
+    req = urllib.request.Request(url, headers={"User-Agent": "guild-reel"})
+    with urllib.request.urlopen(req, timeout=60) as r, open(dest, "wb") as f:
+        shutil.copyfileobj(r, f)
+    return dest
+
+
+def tts(text, voice, dest):
+    """edge-tts in-process; falls back to its CLI if the import is missing."""
+    try:
+        import asyncio, edge_tts
+
+        async def go():
+            await edge_tts.Communicate(text, voice).save(dest)
+
+        asyncio.run(go())
+    except ImportError:
+        run([sys.executable, "-m", "edge_tts", "--voice", voice, "--text", text,
+             "--write-media", dest])
+    return dest
+
+
+def wrap(text, width=26):
+    words, lines, cur = text.split(), [], ""
+    for w in words:
+        if len(cur) + len(w) + 1 > width and cur:
+            lines.append(cur); cur = w
+        else:
+            cur = f"{cur} {w}".strip()
+    if cur:
+        lines.append(cur)
+    return "\\N".join(lines[:4])
+
+
+def ts(t):
+    h = int(t // 3600); m = int((t % 3600) // 60); s = t % 60
+    return f"{h}:{m:02d}:{s:05.2f}"
+
+
+def build_captions(scenes, path):
+    head = f"""[Script Info]
+ScriptType: v4.00+
+PlayResX: {W}
+PlayResY: {H}
+WrapStyle: 2
+ScaledBorderAndShadow: yes
+
+[V4+ Styles]
+Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
+Style: Cap,{FONT},62,&H00FFFFFF,&H00000000,&H90000000,1,0,0,0,100,100,0,0,1,5,3,2,80,80,300,1
+
+[Events]
+Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
+"""
+    out, t = [head], 0.0
+    for s in scenes:
+        d = s["seconds"]
+        if s.get("text"):
+            out.append(f"Dialogue: 0,{ts(t)},{ts(t + d - 0.08)},Cap,,0,0,0,,{wrap(s['text'])}\n")
+        t += d
+    open(path, "w", encoding="utf-8").write("".join(out))
+    return path
+
+
+def scene_clip(img, seconds, out, zoom="in"):
+    frames = max(1, int(round(seconds * FPS)))
+    if zoom == "out":
+        z = f"max(1.10-0.0009*on,1.0)"
+    elif zoom == "none":
+        z = "1.0"
+    else:
+        z = f"min(1.0+0.0009*on,1.10)"
+    vf = (f"scale={W}:{H}:force_original_aspect_ratio=increase,"
+          f"crop={W}:{H},setsar=1,"
+          f"zoompan=z='{z}':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s={W}x{H}:fps={FPS},"
+          f"format=yuv420p")
+    run(["ffmpeg", "-y", "-loop", "1", "-framerate", str(FPS), "-t", f"{seconds:.3f}",
+         "-i", img, "-vf", vf, "-frames:v", str(frames),
+         "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+         "-an", out])
+    return out
+
+
+def main():
+    job_path = sys.argv[1]
+    outdir = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else "out"
+    job = json.load(open(job_path))
+    os.makedirs(outdir, exist_ok=True)
+    work = os.path.join(outdir, "work")
+    os.makedirs(work, exist_ok=True)
+    voice = job.get("voice")
+    scenes = job["scenes"]
+
+    clips, audios, timeline = [], [], []
+    for i, s in enumerate(scenes):
+        img = fetch(s["image_url"], os.path.join(work, f"img{i}"))
+        vo = None
+        vo_dur = 0.0
+        if voice and s.get("text"):
+            vo = tts(s["text"], voice, os.path.join(work, f"vo{i}.mp3"))
+            vo_dur = dur(vo)
+        seconds = max(s.get("min_seconds", MIN_SEC), vo_dur + PAD) if vo_dur else s.get("min_seconds", MIN_SEC)
+        clip = scene_clip(img, seconds, os.path.join(work, f"clip{i}.mp4"), s.get("zoom", "in"))
+        clips.append(clip)
+        if vo:
+            padded = os.path.join(work, f"a{i}.wav")
+            run(["ffmpeg", "-y", "-i", vo, "-af", f"apad=whole_dur={seconds:.3f},aresample=48000",
+                 "-ac", "2", padded])
+            audios.append(padded)
+        else:
+            padded = os.path.join(work, f"a{i}.wav")
+            run(["ffmpeg", "-y", "-f", "lavfi", "-i", f"anullsrc=r=48000:cl=stereo",
+                 "-t", f"{seconds:.3f}", padded])
+            audios.append(padded)
+        timeline.append({"index": i, "seconds": round(seconds, 3), "vo_seconds": round(vo_dur, 3)})
+
+    # concat video
+    vlist = os.path.join(work, "v.txt")
+    open(vlist, "w").write("".join(f"file '{c}'\n" for c in clips))
+    video = os.path.join(work, "video.mp4")
+    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", vlist, "-c", "copy", video])
+
+    # concat voice
+    alist = os.path.join(work, "a.txt")
+    open(alist, "w").write("".join(f"file '{a}'\n" for a in audios))
+    voice_wav = os.path.join(work, "voice.wav")
+    run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", alist, "-c", "copy", voice_wav])
+
+    for t, sc in zip(timeline, scenes):
+        t["text"] = sc.get("text", "")
+    cap = build_captions(timeline, os.path.join(outdir, "captions.ass"))
+    final = os.path.join(outdir, "reel.mp4")
+    total = dur(video)
+
+    cmd = ["ffmpeg", "-y", "-i", video, "-i", voice_wav]
+    if job.get("music_url"):
+        music = fetch(job["music_url"], os.path.join(work, "music"))
+        cmd += ["-stream_loop", "-1", "-i", music]
+        fc = (f"[0:v]subtitles={cap}[vout];"
+              f"[1:a]volume=1.0[v];[2:a]volume={job.get('music_gain', 0.10)}[m];"
+              f"[v][m]amix=inputs=2:duration=first:dropout_transition=0[a]")
+    else:
+        fc = f"[0:v]subtitles={cap}[vout];[1:a]anull[a]"
+    cmd += ["-filter_complex", fc, "-map", "[vout]", "-map", "[a]",
+            "-t", f"{total:.3f}",
+            "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
+            "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", "-shortest", final]
+    run(cmd)
+
+    manifest = {"job_id": job.get("job_id"), "seconds": round(dur(final), 2),
+                "size": [W, H], "fps": FPS, "scenes": timeline,
+                "file": os.path.basename(final), "bytes": os.path.getsize(final)}
+    json.dump(manifest, open(os.path.join(outdir, "manifest.json"), "w"), indent=2)
+    print(json.dumps(manifest))
+
+
+if __name__ == "__main__":
+    main()

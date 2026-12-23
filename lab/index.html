@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Guild — research (bina backend)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f7f5f2;--ink:#16130f;--ink2:#6d645c;--copper:#c4795a;--line:rgba(22,19,15,.1);--card:#fff;--ok:#2f7d4f;--bad:#b3402f}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Inter,system-ui,-apple-system,sans-serif;-webkit-font-smoothing:antialiased}
+header{padding:20px 16px 6px;max-width:760px;margin:0 auto}
+h1{margin:0;font:400 27px/1.15 "Instrument Serif",Georgia,serif}
+header p{margin:7px 0 0;color:var(--ink2);font-size:12.5px;max-width:40em}
+.badge{display:inline-flex;gap:6px;align-items:center;border:1px solid var(--line);background:#fff;border-radius:999px;padding:4px 10px;font-size:11px;color:var(--ink2);margin-top:10px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--ok)}
+main{max-width:760px;margin:0 auto;padding:10px 16px 60px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:12px;margin:12px 0}
+.row{display:flex;gap:8px}
+input{flex:1;min-width:0;border:1px solid var(--line);background:#fbfaf8;border-radius:14px;padding:12px 14px;font:inherit;color:var(--ink)}
+input:focus{outline:2px solid rgba(196,121,90,.35);outline-offset:1px}
+button{border:0;background:var(--ink);color:#fff;font:inherit;font-weight:500;padding:12px 16px;border-radius:14px;cursor:pointer}
+button.ghost{background:#fff;color:var(--ink);border:1px solid var(--line)}
+button:disabled{opacity:.5;cursor:default}
+h2{font:600 12px/1 Inter,sans-serif;letter-spacing:.6px;text-transform:uppercase;color:var(--ink2);margin:18px 0 8px;display:flex;justify-content:space-between;align-items:center}
+h2 .t{font-weight:400;text-transform:none;letter-spacing:0;color:var(--ink2);font-variant-numeric:tabular-nums}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 13px;margin:8px 0}
+.card b{font-weight:600}
+.card p{margin:6px 0 0;font-size:13px;color:#3c352f}
+.meta{font-size:11.5px;color:var(--ink2);margin-top:6px}
+.mono{font:11px/1.4 ui-monospace,Menlo,monospace;color:var(--ink2);word-break:break-all;margin-top:6px}
+.vid{display:flex;gap:10px;align-items:flex-start}
+.vid img{width:104px;height:59px;border-radius:9px;object-fit:cover;background:#eee;flex:none}
+.vid a{color:var(--ink);text-decoration:none;font-weight:500;font-size:13.5px}
+.vid .meta{margin-top:3px}
+.pill{display:inline-block;font-size:11px;padding:3px 8px;border-radius:999px;background:#eef4ee;color:var(--ok);border:1px solid rgba(47,125,79,.2)}
+.pill.warn{background:#fdf0ec;color:var(--bad);border-color:rgba(179,64,47,.22)}
+.err{color:var(--bad);font-size:12.5px}
+.spin{display:inline-block;width:10px;height:10px;border:2px solid rgba(255,255,255,.4);border-top-color:#fff;border-radius:50%;animation:s .7s linear infinite;vertical-align:-1px;margin-right:6px}
+@keyframes s{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion: reduce){.spin{animation:none}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Research — bina backend</h1>
+  <p>Compass yahan seedha browser se internet padhta hai: Wikipedia, YouTube (aapki key se) aur koi bhi page. Koi server nahi, koi key bich me nahi jaati.</p>
+  <span class="badge"><span class="dot"></span> browser-only · koi backend nahi</span>
+</header>
+<main>
+  <div class="box">
+    <div class="row">
+      <input id="q" placeholder="Kya dhundo? jaise: USA history" autocomplete="off">
+      <button id="go">Chalao</button>
+    </div>
+    <div class="meta" id="hint">Wikipedia bina key chalta hai. YouTube ke liye neeche apni API key daalo (ek hi baar).</div>
+  </div>
+
+  <h2>Wikipedia <span class="t" id="t-wiki"></span></h2>
+  <div id="wiki"></div>
+
+  <h2>YouTube <span class="t" id="t-yt"></span></h2>
+  <div id="yt"></div>
+  <div class="box" id="ytkeybox">
+    <div class="row">
+      <input id="ytkey" placeholder="YouTube Data API key (AIza...)" autocomplete="off">
+      <button class="ghost" id="saveyt">Save</button>
+    </div>
+    <div class="meta">Key sirf isi browser me (localStorage) rehti hai. Google Cloud me is key ko is site tak restrict kar sakte ho.</div>
+  </div>
+
+  <h2>Koi bhi page padho <span class="t" id="t-page"></span></h2>
+  <div class="box">
+    <div class="row">
+      <input id="url" placeholder="https://..." autocomplete="off">
+      <button class="ghost" id="read">Padho</button>
+    </div>
+  </div>
+  <div id="page"></div>
+</main>
+<script>
+(function () {
+  var LS_KEYS = 'guild.keys.v1', LS_PAGE = 'keys.v1';
+  var $ = function (id) { return document.getElementById(id); };
+  function readKeys() {
+    var out = {};
+    try { var o = JSON.parse(localStorage.getItem(LS_KEYS) || '{}'); for (var k in o) if (o[k]) out[k] = o[k]; } catch (e) {}
+    try {
+      var raw = JSON.parse(localStorage.getItem(LS_PAGE) || 'null');
+      if (typeof raw === 'string') raw.split(/\r?\n/).forEach(function (line) {
+        var m = line.match(/^\s*([A-Za-z0-9][A-Za-z0-9 ._\-]{0,30}?)\s*[=:]\s*(\S+)\s*$/);
+        if (m) out[m[1].trim()] = m[2].trim();
+      });
+    } catch (e) {}
+    return out;
+  }
+  function ytKey() {
+    var k = readKeys();
+    for (var name in k) if (/you\s*tube|^yt$/i.test(name.replace(/[^a-z0-9]/gi, ' ').trim()) || /^AIza/.test(k[name])) return k[name];
+    return '';
+  }
+  function saveYtKey(v) {
+    var o = {}; try { o = JSON.parse(localStorage.getItem(LS_KEYS) || '{}') || {}; } catch (e) {}
+    o['YOUTUBE_API_KEY'] = v; localStorage.setItem(LS_KEYS, JSON.stringify(o));
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function ms(t0) { return Math.round(performance.now() - t0) + ' ms'; }
+
+  async function wiki(q) {
+    var el = $('wiki'); el.innerHTML = '<div class="card meta">Wikipedia dekh raha hoon…</div>';
+    var t0 = performance.now();
+    var search = 'https://en.wikipedia.org/w/api.php?action=query&list=search&srsearch=' + encodeURIComponent(q) + '&format=json&origin=*&srlimit=3';
+    try {
+      var r = await fetch(search); var d = await r.json();
+      var hits = (d.query && d.query.search) || [];
+      if (!hits.length) { el.innerHTML = '<div class="card err">Wikipedia pe kuch nahi mila.</div>'; $('t-wiki').textContent = ms(t0); return; }
+      var title = hits[0].title;
+      var sum = await fetch('https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(title.replace(/ /g, '_')));
+      var s = await sum.json();
+      var html = '<div class="card"><b>' + esc(s.title || title) + '</b><p>' + esc(s.extract || '(summary nahi mili)') + '</p>' +
+        '<div class="meta">' + hits.map(function (h) { return esc(h.title); }).join(' · ') + '</div>' +
+        '<div class="mono">GET ' + esc(search.slice(0, 96)) + '…</div></div>';
+      el.innerHTML = html;
+      $('t-wiki').textContent = ms(t0);
+    } catch (e) {
+      el.innerHTML = '<div class="card err">Wikipedia call fail: ' + esc(e.message) + '</div>';
+    }
+  }
+
+  async function youtube(q) {
+    var el = $('yt'), key = ytKey();
+    $('ytkeybox').style.display = key ? 'none' : 'block';
+    if (!key) {
+      el.innerHTML = '<div class="card"><span class="pill warn">key chahiye</span>' +
+        '<p>YouTube search ke liye Google Cloud se ek API key chahiye (YouTube Data API v3). Neeche daal do — key sirf isi browser me rahegi.</p>' +
+        '<div class="meta">Key ke bina bhi browser YouTube se ek video ki info padh sakta hai — niche wala button chala ke dekho.</div>' +
+        '<div class="row" style="margin-top:10px"><button class="ghost" id="oembed">Bina key test karo</button></div><div id="oembedout"></div></div>';
+      $('oembed').onclick = oembedTest;
+      return;
+    }
+    el.innerHTML = '<div class="card meta">YouTube dekh raha hoon…</div>';
+    var t0 = performance.now();
+    var url = 'https://www.googleapis.com/youtube/v3/search?part=snippet&type=video&maxResults=3&q=' + encodeURIComponent(q) + '&key=' + encodeURIComponent(key);
+    try {
+      var r = await fetch(url);
+      if (!r.ok) { var t = await r.text(); throw new Error(r.status + ' ' + t.slice(0, 160)); }
+      var d = await r.json();
+      var items = d.items || [];
+      if (!items.length) { el.innerHTML = '<div class="card err">YouTube pe kuch nahi mila.</div>'; return; }
+      el.innerHTML = items.map(function (it) {
+        var s = it.snippet, id = it.id.videoId;
+        return '<div class="card vid"><img src="' + esc(s.thumbnails.medium.url) + '" alt="">' +
+          '<div><a href="https://www.youtube.com/watch?v=' + esc(id) + '" target="_blank" rel="noopener">' + esc(s.title) + '</a>' +
+          '<div class="meta">' + esc(s.channelTitle) + ' · ' + esc(s.publishedAt.slice(0, 10)) + '</div></div></div>';
+      }).join('') + '<div class="mono">GET youtube/v3/search · ' + ms(t0) + '</div>';
+      $('t-yt').textContent = ms(t0);
+    } catch (e) {
+      el.innerHTML = '<div class="card err">YouTube call fail: ' + esc(e.message) + '</div>';
+    }
+  }
+
+  async function oembedTest() {
+    var out = $('oembedout'); out.innerHTML = '<div class="meta">YouTube se seedha padh raha hoon…</div>';
+    var t0 = performance.now();
+    try {
+      var r = await fetch('https://www.youtube.com/oembed?url=' + encodeURIComponent('https://www.youtube.com/watch?v=dQw4w9WgXcQ') + '&format=json');
+      var d = await r.json();
+      out.innerHTML = '<div class="card"><b>' + esc(d.title) + '</b><div class="meta">' + esc(d.author_name) +
+        ' · CORS OK, koi key nahi · ' + ms(t0) + '</div><div class="mono">GET youtube.com/oembed</div></div>';
+    } catch (e) { out.innerHTML = '<div class="card err">fail: ' + esc(e.message) + '</div>'; }
+  }
+
+  async function readPage(u) {
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    var el = $('page'); el.innerHTML = '<div class="card meta">Page padh raha hoon…</div>';
+    var t0 = performance.now();
+    try {
+      var r = await fetch('https://r.jina.ai/' + u);
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      var text = await r.text();
+      var cut = text.indexOf('Markdown Content:');
+      if (cut > -1) text = text.slice(cut + 17);
+      el.innerHTML = '<div class="card"><b>' + esc(u) + '</b><p style="white-space:pre-wrap">' + esc(text.slice(0, 900)) + '…</p>' +
+        '<div class="mono">GET r.jina.ai/' + esc(u) + ' · ' + ms(t0) + '</div></div>';
+      $('t-page').textContent = ms(t0);
+    } catch (e) {
+      el.innerHTML = '<div class="card err">Page read fail: ' + esc(e.message) + '</div>';
+    }
+  }
+
+  function run() {
+    var q = $('q').value.trim(); if (!q) return;
+    wiki(q); youtube(q);
+  }
+  $('go').onclick = run;
+  $('q').addEventListener('keydown', function (e) { if (e.key === 'Enter') run(); });
+  $('saveyt').onclick = function () { var v = $('ytkey').value.trim(); if (!v) return; saveYtKey(v); $('ytkey').value = ''; youtube($('q').value.trim() || 'usa history'); };
+  $('read').onclick = function () { var u = $('url').value.trim(); if (u) readPage(u); };
+
+  var params = new URLSearchParams(location.search);
+  if (params.get('q')) { $('q').value = params.get('q'); run(); }
+  if (params.get('url')) { $('url').value = params.get('url'); readPage(params.get('url')); }
+  if (!ytKey()) youtube('');
+})();
+</script>
+</body>
+</html>

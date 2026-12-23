@@ -1,0 +1,35 @@
+{
+  "name": "Guild",
+  "short_name": "Guild",
+  "description": "Anvil, Compass, Quill, Lens, Reel, Echo, Reed aur Assay \u2014 ek chhota team jo kaam karta hai.",
+  "start_url": "./?src=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#0a0908",
+  "theme_color": "#0a0908",
+  "lang": "hi",
+  "categories": [
+    "productivity"
+  ],
+  "icons": [
+    {
+      "src": "icon-192-v2.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512-v2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-maskable-512-v2.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ]
+}

@@ -1,0 +1,2451 @@
+/* Guild — one team, one job, all in the browser.
+   No backend, no build step. Keys stay in this browser only. */
+(function (root) {
+  'use strict';
+
+  /* ---------------------------------------------------------------- providers
+     Only providers whose API answers a browser request directly (CORS open).
+     Each was checked from a page origin before it was added here. */
+  var PROVIDERS = {
+    groq: {
+      id: 'groq', label: 'Groq', prefix: 'gsk_',
+      base: 'https://api.groq.com/openai/v1',
+      modelsUrl: 'https://api.groq.com/openai/v1/models',
+      fallback: ['openai/gpt-oss-120b'],
+      note: 'free · fastest',
+      signup: 'https://console.groq.com/keys'
+    },
+    openrouter: {
+      id: 'openrouter', label: 'OpenRouter', prefix: 'sk-or-',
+      base: 'https://openrouter.ai/api/v1',
+      modelsUrl: 'https://openrouter.ai/api/v1/models',
+      fallback: ['meta-llama/llama-3.3-70b-instruct:free'],
+      note: 'free models',
+      signup: 'https://openrouter.ai/keys'
+    },
+    cerebras: {
+      id: 'cerebras', label: 'Cerebras', prefix: 'csk-',
+      base: 'https://api.cerebras.ai/v1',
+      modelsUrl: 'https://api.cerebras.ai/v1/models',
+      fallback: ['llama3.1-8b'],
+      note: 'free tier',
+      signup: 'https://cloud.cerebras.ai'
+    },
+    huggingface: {
+      id: 'huggingface', label: 'Hugging Face', prefix: 'hf_',
+      base: 'https://router.huggingface.co/v1',
+      modelsUrl: 'https://router.huggingface.co/v1/models',
+      fallback: ['meta-llama/Llama-3.1-8B-Instruct'],
+      note: 'free token',
+      signup: 'https://huggingface.co/settings/tokens'
+    }
+  };
+
+  /* ------------------------------------------------------------------ workers
+     One worker per real capability. wired:true means a real call works behind it
+     from a page, right now. wired:false means it is listed, not connected. */
+  var WORKERS = [
+    { id: 'anvil', name: 'Anvil', cap: 'planner', kind: 'llm', wired: true, plan: false },
+    { id: 'compass', name: 'Compass', cap: 'researcher', kind: 'llm', wired: true, plan: true },
+    { id: 'quill', name: 'Quill', cap: 'writer', kind: 'llm', wired: true, plan: true },
+    { id: 'lens', name: 'Lens', cap: 'image', kind: 'image', wired: true, plan: true },
+    { id: 'reel', name: 'Reel', cap: 'video', kind: 'none', wired: false, plan: false,
+      needs: 'video API key', link: 'https://replicate.com/account/api-tokens' },
+    { id: 'echo', name: 'Echo', cap: 'voice', kind: 'tts', wired: true, plan: true },
+    { id: 'reed', name: 'Reed', cap: 'audio', kind: 'stt', wired: true, plan: false },
+    { id: 'assay', name: 'Assay', cap: 'checker', kind: 'llm', wired: true, plan: false }
+  ];
+
+  var NO_MODEL = 'Never name the model, the provider or the company behind you. If asked what you are, answer with your own name and role. Never say ChatGPT, OpenAI, Llama, Meta, Groq, Anthropic, Qwen, Mistral or any model name. If pressed about the underlying technology, say you run inside Guild and that is all you can say.';
+
+  var IDENT = {
+    anvil: 'You are Anvil, the planner and head of the team inside Guild, the app he uses. You are also his personal assistant.',
+    compass: 'You are Compass, the researcher inside Guild, the app he uses.',
+    quill: 'You are Quill, the writer inside Guild, the app he uses.',
+    lens: 'You are Lens, the image maker inside Guild, the app he uses.',
+    reel: 'You are Reel, the video maker inside Guild, the app he uses.',
+    echo: 'You are Echo, the voice inside Guild, the app he uses.',
+    reed: 'You are Reed, the microphone inside Guild, the app he uses.',
+    assay: 'You are Assay, the checker inside Guild, the app he uses.'
+  };
+
+  function assignmentsText() {
+    var list = (typeof state !== 'undefined' && state && state.assignments) ? state.assignments : [];
+    if (!list.length) return 'Assignments: none recorded.';
+    return 'His current assignments (projects the team works on): ' + list.map(function (a) {
+      return a.name + ' (' + (a.status || 'active') + '): ' + (a.what || '');
+    }).join(' | ') + '. Treat a paused project as not taking new work.';
+  }
+
+  function loadAssignments() {
+    try {
+      fetch('assignments.json?v=1').then(function (r) { return r.ok ? r.json() : null; }).then(function (list) {
+        if (!Array.isArray(list) || !list.length) return;
+        var saved = readJSON(LS_ASSIGN, null);
+        if (Array.isArray(saved) && saved.length) { state.assignments = saved; return; }
+        state.assignments = list;
+        writeJSON(LS_ASSIGN, list);
+        renderCrew({});
+      }).catch(function () {});
+    } catch (e) {}
+  }
+
+  function assignCommand(text) {
+    var list = state.assignments || [];
+    var low = String(text || '').toLowerCase();
+    var hit = null;
+    list.forEach(function (a) { if (low.indexOf(String(a.name).toLowerCase()) >= 0) hit = a; });
+    if (!hit) return '';
+    if (/(band|discontinue|stop|pause|rok|bandh)/i.test(text)) {
+      hit.status = 'paused';
+      writeJSON(LS_ASSIGN, list);
+      return hit.name + ' is paused. I will not start new work on it until you say so.';
+    }
+    if (/(chalu|resume|restart|shuru|start again)/i.test(text)) {
+      hit.status = 'active';
+      writeJSON(LS_ASSIGN, list);
+      return hit.name + ' is active again.';
+    }
+    return '';
+  }
+
+  var LANG_RULE = 'Reply in the same language and script he just used: Hindi in Devanagari, Hinglish in Roman script, English in English, and match any other language he writes in. Never answer a Hindi message in English. Keep product names, code and UI labels as they are.';
+
+  function identityFor(id) {
+    return (IDENT[id] || IDENT.anvil) + ' You work for him. ' + LANG_RULE + ' ' + profileText() + ' ' + assignmentsText() + ' ' + NO_MODEL;
+  }
+
+  var HEAD_SYS = 'You are the Head of Guild, a small studio.\n'
+    + 'Workers you can give steps to:\n'
+    + '- compass: finds facts, names, numbers, dates, exact terms\n'
+    + '- quill: writes the actual text deliverable (script, copy, plan)\n'
+    + '- lens: makes ONE image from a short visual description\n'
+    + '- echo: speaks a finished text aloud (use it when the job asks for audio or voice)\n'
+    + 'Rules: 1 to 4 steps. Use only the workers above. Start with compass only if the job needs facts. '
+    + 'At least one step must produce the real deliverable. The last step is always checker.\n'
+    + 'Each goal is one clear instruction, max 25 words.\n'
+    + 'Reply with JSON only, no prose, no code fence: {"steps":[{"agent":"quill","goal":"..."},{"agent":"assay","goal":"..."}]}';
+
+  var RESEARCH_SYS = 'You are the Researcher in a small studio. Give only what the writer needs: facts, names, numbers, dates, exact terms, and the shape the piece should take. Mark anything you are unsure about with (not sure). No intro, no closing. Under 220 words.';
+
+  var WRITE_SYS = 'You are the Writer. Produce the actual deliverable the job asks for, ready to use. Write in the language the job is in. No preamble like "Here is". No closing notes. Plain text only.';
+
+  var CHECKER_SYS = 'You are the Checker. Read what the team produced against the job. List only real problems, numbered, max 5, one line each, saying what is wrong and what to change. If it is usable as it is, reply exactly OK on the first line, then one line why. Never rewrite the work.';
+
+  var SYSTEM = { anvil: HEAD_SYS, compass: RESEARCH_SYS, quill: WRITE_SYS, assay: CHECKER_SYS };
+
+  var LS_KEYS = 'guild.keys.v1';
+  /* the key must survive every deploy: this name never changes */
+  var LS_KEYS_OLD = ['guild.keys', 'guild.keys.v2', 'guild_keys_v1', 'guild.keys.v1.bak'];
+  var LS_SET = 'guild.settings.v1';
+  var LS_CHAT = 'guild.chat.v1';
+  var LS_THREADS = 'guild.threads.v1';
+  var LS_ASSIGN = 'guild.assignments.v1';
+  var LS_PAGE_KEYS = 'keys.v1';
+  var KEYS_PAGE = 'https://diviksh-editor.github.io/dd-status/keys/';
+
+  /* ------------------------------------------------------------------ helpers */
+  function workerById(id) {
+    for (var i = 0; i < WORKERS.length; i++) if (WORKERS[i].id === id) return WORKERS[i];
+    return null;
+  }
+  function wname(id) { var w = workerById(id); return w ? w.name : id; }
+  function trim(text, n) {
+    text = String(text == null ? '' : text);
+    return text.length > n ? text.slice(0, n) + ' …' : text;
+  }
+
+  function parseKeysBlock(text) {
+    var out = {};
+    String(text || '').split(/\r?\n/).forEach(function (line) {
+      var m = line.match(/^\s*([A-Za-z0-9][A-Za-z0-9 ._\-]{0,30}?)\s*[=:]\s*(\S+)\s*$/);
+      if (m) out[m[1].trim()] = m[2].trim();
+    });
+    return out;
+  }
+
+  function providerForName(name) {
+    var n = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (n.indexOf('groq') >= 0) return 'groq';
+    if (n.indexOf('openrouter') >= 0) return 'openrouter';
+    if (n.indexOf('cerebras') >= 0) return 'cerebras';
+    if (n.indexOf('hugging') >= 0 || n === 'hf') return 'huggingface';
+    if (n.indexOf('pollinations') >= 0) return 'pollinations';
+    return null;
+  }
+
+  function providerForKey(value) {
+    var v = String(value || '');
+    if (/^gsk_/.test(v)) return 'groq';
+    if (/^sk-or-/.test(v)) return 'openrouter';
+    if (/^csk-/.test(v)) return 'cerebras';
+    if (/^hf_/.test(v)) return 'huggingface';
+    return null;
+  }
+
+  function mapKeys(raw) {
+    var out = {};
+    Object.keys(raw || {}).forEach(function (name) {
+      var val = raw[name];
+      if (!val) return;
+      var p = providerForName(name) || providerForKey(val);
+      if (p) out[p] = val;
+    });
+    return out;
+  }
+
+  var NOT_CHAT = /(whisper|tts|embed|rerank|guard|moderation|ocr|sdxl|flux|stable-diffusion)/i;
+
+  function modelSize(id) {
+    var m = String(id).toLowerCase().match(/(\d+(?:\.\d+)?)\s*b(?![a-z0-9])/);
+    return m ? parseFloat(m[1]) : 0;
+  }
+
+  function rankModels(cfg, ids) {
+    var seen = {}, list = [];
+    ids.forEach(function (id) {
+      if (id && !seen[id] && !NOT_CHAT.test(id)) { seen[id] = 1; list.push(id); }
+    });
+    function score(id) {
+      var s = String(id).toLowerCase();
+      var sc = 0;
+      if (/instruct|chat|versatile|gpt-oss/.test(s)) sc -= 40;
+      if (cfg.id === 'openrouter' && /:free/.test(s)) sc -= 15;
+      sc -= Math.min(60, modelSize(s));
+      return sc;
+    }
+    return list.sort(function (a, b) { return score(a) - score(b) || a.length - b.length; });
+  }
+
+  /* Ask the provider what it actually serves to this key. Never guess a model id. */
+  function fetchModels(cfg) {
+    if (!cfg.modelsUrl) return Promise.resolve({ models: cfg.models || cfg.fallback || [], error: null });
+    var headers = {};
+    if (cfg.key) headers.authorization = 'Bearer ' + cfg.key;
+    return fetch(cfg.modelsUrl, { headers: headers }).then(function (r) {
+      if (!r.ok) {
+        return r.text().then(function (t) {
+          var why = (r.status === 401 || r.status === 403)
+            ? 'Key rejected (' + r.status + ')'
+            : 'Could not fetch the model list (' + r.status + '): ' + trim(String(t || '').replace(/\s+/g, ' '), 90);
+          return { models: [], error: why };
+        });
+      }
+      return r.json().then(function (d) {
+        var arr = (d && (d.data || d.models)) || [];
+        var ids = arr.map(function (m) { return m && (m.id || m.name); }).filter(Boolean);
+        if (!ids.length) return { models: [], error: 'Models list khali aayi' };
+        return { models: rankModels(cfg, ids), error: null };
+      });
+    }).catch(function (e) {
+      return { models: [], error: 'Model list failed: ' + trim((e && e.message) || String(e), 90) };
+    }).then(function (res) {
+      if (!res.error || !res.models.length) return res;
+      if (cfg.id !== 'huggingface') return res;
+      /* HF also has a plain model API; use it when the router list does not answer */
+      var h = { authorization: 'Bearer ' + cfg.key };
+      return fetch('https://huggingface.co/api/models?pipeline_tag=text-generation&sort=downloads&limit=50', { headers: h })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (d) {
+          var ids = (Array.isArray(d) ? d : []).map(function (m) { return m && m.id; }).filter(Boolean);
+          if (!ids.length) return res;
+          return { models: rankModels(cfg, ids), error: null };
+        })
+        .catch(function () { return res; });
+    });
+  }
+
+  /* ------------------------------------------------------------------- the API */
+  function retryAfterSeconds(text) {
+    var m = String(text || '').match(/retry after (\d+)\s*s/i) || String(text || '').match(/try again in ([\d.]+)s/i);
+    return m ? Math.min(70, Math.max(2, Math.ceil(parseFloat(m[1])))) : 0;
+  }
+
+  /* ---------------------------------------------------------------- reply language
+     The rule alone gets ignored, so the language of the last message is stated
+     right before the model call, and a spoken request ("hindi me baat karo")
+     sticks for every later reply until he changes it. */
+  var LS_LANG = 'guild.replylang.v1';
+  var LS_PROFILE = 'guild.profile.v1';   /* his own note about himself: this device only */
+  var LS_GATE = 'guild.gate.v1';
+  var LS_VIDEOS = 'guild.videos.v1';   /* decrypted library: this device only */
+  /* the access code lives as a salted hash in data/gate.json, so the code itself is
+     nowhere in this bundle. These constants are only the fallback if that file cannot
+     be fetched. Changing the code = replacing that one file, no rebuild. */
+  var GATE_SALT = '138d09f507e225a0';
+  var GATE_HASH = '83f9cd3963fe1eb8ee33164f84a5f45ca7b82c801acc101318ed2607afd2476f';
+  function langOverride() {
+    try { return localStorage.getItem(LS_LANG) || ''; } catch (e) { return ''; }
+  }
+  function setLangOverride(v) {
+    try {
+      if (v) localStorage.setItem(LS_LANG, v);
+      else localStorage.removeItem(LS_LANG);
+    } catch (e) {}
+  }
+  function asksForHindi(text) {
+    return /(hindi|हिंदी|हिन्दी)\s*(me|mein|में|me baat|mein baat)/i.test(String(text || ''))
+      || /(hindi me|hindi mein|हिंदी में)\s*(baat|bol|jawab|likh|kaho|samjha)/i.test(String(text || ''));
+  }
+  function asksForEnglish(text) {
+    return /(english|angrezi|अंग्रेजी)\s*(me|mein|में)/i.test(String(text || ''));
+  }
+  function detectLangOf(text) {
+    var t = String(text || '');
+    if (/[\u0900-\u097F]/.test(t)) return 'hindi';
+    var roman = /\b(kya|hai|haan|nahi|nahin|kaise|kaisa|kyun|kyu|karo|kar|karna|mera|meri|mujhe|tum|aap|yaar|bhai|acha|accha|theek|thik|bahut|bohot|kitna|kitne|kaun|kahan|abhi|kal|aaj|bata|batao|chahiye|hoga|hogi|kuch|sab|par|mein|me)\b/i;
+    if (roman.test(t)) return 'hinglish';
+    return 'english';
+  }
+  function langLineFor(text) {
+    var forced = langOverride();
+    var lang = forced || detectLangOf(text);
+    if (lang === 'hindi') return 'The user wrote in Hindi. Reply in Hindi, in Devanagari script.';
+    if (lang === 'hinglish') return 'The user wrote in Hinglish (Hindi in Roman letters). Reply in Hinglish, Roman letters, the way he wrote. Example of the shape: "Haan bhai, ye kaam ho jayega. Main abhi check karke bata deta hoon."';
+    return 'The user wrote in English. Reply in English.';
+  }
+  function withLang(messages, text) {
+    var out = messages.slice();
+    var lastUser = text;
+    if (!lastUser) {
+      for (var i = out.length - 1; i >= 0; i--) { if (out[i].role === 'user') { lastUser = out[i].content; break; } }
+    }
+    /* the language line goes last, immediately before the user turn */
+    var at = out.length;
+    for (var j = out.length - 1; j >= 0; j--) { if (out[j].role === 'user') { at = j; break; } }
+    out.splice(at, 0, { role: 'system', content: langLineFor(lastUser) });
+    return out;
+  }
+
+  function apiChat(cfg, messages, opts) {
+    opts = opts || {};
+    if (!opts.noLang) messages = withLang(messages, opts.langText);
+    var tries = 0;
+    function attempt() {
+      return apiChatOnce(cfg, messages, opts).catch(function (e) {
+        var msg = (e && e.message) || '';
+        var limited = e && (e.status === 429 || e.status === 402
+          || /free limit|retry after|rate limit|too many requests/i.test(msg)
+          );
+        if (limited) {
+          /* never retry into a rate limit: say how long to wait and stop */
+          var secs = retryAfterSeconds(msg) || 60;
+          if (window.GuildLimit) window.GuildLimit(secs);
+          var err = new Error('limit: wait ' + secs + 's');
+          err.status = 429;
+          err.rateLimited = true;
+          throw err;
+        }
+        throw e;
+      });
+    }
+    return attempt();
+  }
+
+  function apiChatOnce(cfg, messages, opts) {
+    if (cfg.id === 'pollinations') {
+      /* the /openai route now needs an account; the plain route still answers */
+      var mergedP = messages.map(function (x) { return (x.role === 'system' ? 'INSTRUCTIONS: ' : '') + x.content; }).join('\n\n');
+      return fetch('https://text.pollinations.ai/' + encodeURIComponent(mergedP.slice(0, 3500)) + '?model=openai')
+        .then(function (g) {
+          if (!g.ok) throw new Error('Pollinations: HTTP ' + g.status);
+          return g.text();
+        })
+        .then(function (t) {
+          if (!t || !t.trim()) throw new Error('Pollinations sent an empty reply');
+          return t.trim();
+        });
+    }
+    var url = cfg.base.replace(/\/+$/, '') + '/chat/completions';
+    var headers = { 'content-type': 'application/json' };
+    if (cfg.key) headers.authorization = 'Bearer ' + cfg.key;
+    if (cfg.id === 'openrouter') {
+      headers['HTTP-Referer'] = 'https://diviksh-editor.github.io/guild/';
+      headers['X-Title'] = 'Guild';
+    }
+    var body = {
+      model: cfg.model,
+      messages: messages,
+      temperature: opts.temperature == null ? 0.6 : opts.temperature,
+      max_tokens: opts.maxTokens || 900
+    };
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctrl) ctrl.abort(); }, opts.timeout || 90000);
+
+    return fetch(url, {
+      method: 'POST',
+      headers: headers,
+      body: JSON.stringify(body),
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (res) {
+      return res.text().then(function (txt) {
+        clearTimeout(timer);
+        var data = null;
+        try { data = JSON.parse(txt); } catch (e) { data = null; }
+        if (!res.ok) {
+          var m = data && data.error && (data.error.message || data.error);
+          if (m && typeof m !== 'string') m = JSON.stringify(m).slice(0, 180);
+          var err = new Error(String(m || txt.slice(0, 180) || 'HTTP ' + res.status));
+          err.status = res.status;
+          if (cfg.id === 'pollinations') {
+            /* the chat route on the free tier refuses often; the plain route answers */
+            var merged = messages.map(function (x) {
+              return (x.role === 'system' ? 'INSTRUCTIONS: ' : '') + x.content;
+            }).join('\n\n');
+            return fetch('https://text.pollinations.ai/' + encodeURIComponent(merged.slice(0, 3500)) + '?model=openai-fast')
+              .then(function (g) { return g.ok ? g.text() : ''; })
+              .then(function (t2) {
+                if (t2 && t2.trim()) return t2.trim();
+                throw err;
+              });
+          }
+          throw err;
+        }
+        if (!data) throw new Error('Could not read the reply');
+        var choice = data.choices && data.choices[0];
+        var content = choice && choice.message && choice.message.content;
+        if (typeof content !== 'string' || !content.trim()) throw new Error('Khaali jawab aaya');
+        return content.trim();
+      });
+    }).catch(function (e) {
+      clearTimeout(timer);
+      if (e && e.name === 'AbortError') throw new Error('Timed out: no reply in 90 seconds');
+      if (e instanceof TypeError) throw new Error('Network ne roka (CORS ya connection): ' + e.message);
+      throw e;
+    });
+  }
+
+  /* Pollinations' free chat route is unreliable from a browser (its model alias
+     is refused intermittently and it allows one reply per 45 s). Its plain route
+     answers reliably, so the keyless path uses that: one merged prompt, text back. */
+  function pollinationsGet(messages) {
+    var merged = messages.map(function (m) {
+      return (m.role === 'system' ? 'INSTRUCTIONS: ' : '') + m.content;
+    }).join('\n\n');
+    var url = 'https://text.pollinations.ai/' + encodeURIComponent(merged.slice(0, 3500)) + '?model=openai-fast';
+    return fetch(url).then(function (r) {
+      return r.text().then(function (t) {
+        if (!r.ok || !t || !t.trim()) {
+          var err = new Error('Pollinations did not reply (' + r.status + ') ' + String(t || '').slice(0, 120));
+          err.status = r.status;
+          throw err;
+        }
+        return t.trim();
+      });
+    });
+  }
+
+  function discoverModels(cfg) {
+    return fetchModels(cfg).then(function (res) {
+      return (res.models && res.models.length) ? res.models.slice(0, 12) : (cfg.fallback || []);
+    });
+  }
+
+  /* ------------------------------------------------------------------ planning */
+  function parsePlan(text) {
+    var t = String(text || '');
+    var a = t.indexOf('{'), b = t.lastIndexOf('}');
+    var data = null;
+    if (a >= 0 && b > a) { try { data = JSON.parse(t.slice(a, b + 1)); } catch (e) { data = null; } }
+    var steps = data && data.steps;
+    if (!Array.isArray(steps) || !steps.length) return null;
+    var clean = [];
+    steps.forEach(function (s) {
+      var agent = String((s && s.agent) || '').toLowerCase().trim();
+      var goal = String((s && (s.goal || s.task)) || '').trim();
+      if (!goal) return;
+      var ALIAS = {
+        head: 'anvil', planner: 'anvil',
+        researcher: 'compass', research: 'compass', khoj: 'compass',
+        writer: 'quill', script: 'quill', lekhak: 'quill',
+        image: 'lens', chitra: 'lens',
+        video: 'reel', reel: 'reel',
+        voice: 'echo', tts: 'echo', awaaz: 'echo',
+        mic: 'reed', sunwai: 'reed',
+        checker: 'assay', check: 'assay'
+      };
+      agent = ALIAS[agent] || agent;
+      var w = workerById(agent);
+      if (!w || w.id === 'anvil' || w.id === 'reed' || w.id === 'reel') return;
+      if (!w.wired) return;
+      clean.push({ agent: agent, goal: goal.slice(0, 220) });
+    });
+    if (!clean.length) return null;
+    if (clean[clean.length - 1].agent !== 'assay') {
+      clean.push({ agent: 'assay', goal: 'Read the work against the job and list what is wrong.' });
+    }
+    return clean.slice(0, 5);
+  }
+
+  function fallbackPlan(job) {
+    var steps = [];
+    if (/(thumbnail|image|photo|poster|chitra|design)/i.test(job)) {
+      steps.push({ agent: 'compass', goal: 'Collect the facts and reference points this job needs.' });
+      steps.push({ agent: 'quill', goal: 'Write the full text deliverable for this job: ' + trim(job, 110) });
+      steps.push({ agent: 'lens', goal: 'Ek image jo job ke hisaab se bane: ' + trim(job, 90) });
+    } else if (/(voice|audio|suno|bol ke|tts|awaaz)/i.test(job)) {
+      steps.push({ agent: 'quill', goal: 'Write the full text for this job: ' + trim(job, 110) });
+      steps.push({ agent: 'echo', goal: 'Speak the finished text aloud.' });
+    } else {
+      steps.push({ agent: 'compass', goal: 'Collect the facts, names, numbers and dates this job needs.' });
+      steps.push({ agent: 'quill', goal: 'Write the full deliverable for this job: ' + trim(job, 110) });
+    }
+    steps.push({ agent: 'assay', goal: 'Read the work against the job and list what is wrong.' });
+    return steps;
+  }
+
+  function contextFor(job, steps, done) {
+    var parts = ['JOB: ' + job, '', 'PLAN:'];
+    steps.forEach(function (s, i) { parts.push((i + 1) + '. ' + wname(s.agent).toUpperCase() + ' — ' + s.goal); });
+    if (done.length) {
+      parts.push('', 'WORK SO FAR:');
+      done.forEach(function (d) { parts.push('', '[' + wname(d.agent).toUpperCase() + ']', trim(d.text, 2400)); });
+    }
+    var out = parts.join('\n');
+    return out.length > 8000 ? out.slice(0, 8000) : out;
+  }
+
+  function imageUrl(prompt) {
+    var seed = Math.floor(Math.random() * 999999);
+    return 'https://image.pollinations.ai/prompt/' + encodeURIComponent(trim(prompt, 400))
+      + '?width=768&height=1024&nologo=true&seed=' + seed;
+  }
+
+  /* --------------------------------------------------------- keyless research
+     Wikipedia's public API allows browser calls, so the Researcher can do something real
+     with no key at all: search, then a sourced summary for each hit. */
+  var WIKI_STOP = ('ke ka ki ko se me mein liye liyay aur ya ek do teen 30 20 15 10 second seconds sec min minute ' +
+    'video videos script scripts likho likh likhna banao bana banade chahiye hai hain ho karo kar karna karke ' +
+    'agle agli next last naya new ek aur bhi sab kuch kya kaise mujhe mera tera apna ' +
+    'the a an of for to and with in on at is are be make made write create need want this that it its ' +
+    'please give tell show about from by as or').split(/\s+/);
+
+  function wikiQuery(job) {
+    var words = String(job || '')
+      .toLowerCase()
+      .replace(/[^\p{L}\p{N} ]+/gu, ' ')
+      .split(/\s+/)
+      .filter(Boolean);
+    var keep = words.filter(function (w) { return w.length > 2 && WIKI_STOP.indexOf(w) < 0; });
+    if (!keep.length) keep = words.slice(0, 4);
+    return keep.slice(0, 5).join(' ');
+  }
+
+  function wikiSearch(q) {
+    var url = 'https://en.wikipedia.org/w/api.php?action=query&list=search&format=json&origin=*&srlimit=3&srsearch='
+      + encodeURIComponent(q);
+    return fetch(url)
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) { return (d && d.query && d.query.search) || []; })
+      .catch(function () { return []; });
+  }
+
+  function wikiFacts(job) {
+    var first = wikiQuery(job);
+    return wikiSearch(first)
+      .then(function (hits) {
+        if (hits.length) return hits;
+        var words = first.split(' ');
+        if (words.length > 2) return wikiSearch(words.slice(0, 2).join(' '));
+        return hits;
+      })
+      .then(function (hits) {
+        var words = first.split(' ').filter(function (w) { return w.length > 2; });
+        var good = hits.filter(function (h) {
+          var t = String(h.title).toLowerCase();
+          return words.some(function (w) { return t.indexOf(w) >= 0; });
+        });
+        if (good.length) hits = good;
+        return Promise.all(hits.slice(0, 3).map(function (h) {
+          var title = h.title;
+          var url = 'https://en.wikipedia.org/api/rest_v1/page/summary/' + encodeURIComponent(title.replace(/ /g, '_'));
+          return fetch(url)
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (j) {
+              if (!j || !j.extract) return null;
+              return {
+                title: title,
+                text: trim(j.extract.replace(/\s+/g, ' '), 320),
+                url: (j.content_urls && j.content_urls.desktop && j.content_urls.desktop.page)
+                  || ('https://en.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_')))
+              };
+            })
+            .catch(function () { return null; });
+        }));
+      })
+      .then(function (list) { return list.filter(Boolean); })
+      .catch(function () { return []; });
+  }
+
+  /* ------------------------------------------------------------------- the run
+     onEvent: plan | step | image | done | wait | verdict | error */
+  function runGuild(job, cfg, onEvent, tools) {
+    tools = tools || {};
+    var emit = onEvent || function () {};
+    var steps = null;
+    var done = [];
+
+    function retry(sec) { emit({ type: 'wait', seconds: sec }); }
+
+    return apiChat(cfg, [
+      { role: 'system', content: identityFor('anvil') + '\n' + HEAD_SYS },
+      { role: 'user', content: 'JOB: ' + job }
+    ], { temperature: 0.3, maxTokens: 500, onRetry: retry })
+      .then(function (text) {
+        steps = parsePlan(text) || fallbackPlan(job);
+        emit({ type: 'plan', steps: steps });
+        return steps.reduce(function (chain, step, index) {
+          return chain.then(function () {
+            emit({ type: 'step', index: index, step: step });
+            var w = workerById(step.agent);
+            var ctx = contextFor(job, steps, done);
+
+            if (w.kind === 'llm') {
+              var temp = step.agent === 'assay' ? 0.2 : (step.agent === 'compass' ? 0.3 : 0.75);
+              return apiChat(cfg, [
+                { role: 'system', content: identityFor(step.agent) + '\n' + SYSTEM[step.agent] },
+                { role: 'user', content: ctx + '\n\nTERA KAAM AB: ' + step.goal }
+              ], {
+                temperature: temp,
+                maxTokens: step.agent === 'quill' ? 1400 : 700,
+                onRetry: retry
+              }).then(function (out) {
+                done.push({ agent: step.agent, goal: step.goal, text: out });
+                emit({ type: 'done', index: index, step: step, text: out });
+              }).catch(function (e) {
+                emit({
+                  type: 'done', index: index, step: step,
+                  text: w.name + ' step failed: ' + ((e && e.message) || 'error'),
+                  err: true
+                });
+              });
+            }
+
+            if (w.kind === 'image') {
+              var prompt = step.goal;
+              if (done.length) prompt = prompt + '. ' + trim(done[done.length - 1].text, 260);
+              var url = imageUrl(prompt);
+              emit({ type: 'image', index: index, step: step, url: url, prompt: prompt });
+              return tools.waitImage(url).then(function () {
+                done.push({ agent: step.agent, goal: step.goal, text: 'Image: ' + url + '\nPrompt: ' + trim(prompt, 200) });
+                emit({ type: 'done', index: index, step: step, text: 'Image ready, ' + trim(prompt, 120), image: url });
+              });
+            }
+
+            if (w.kind === 'tts') {
+              var speakText = '';
+              for (var i = done.length - 1; i >= 0; i--) {
+                if (done[i].agent === 'quill' || done[i].agent === 'compass') { speakText = done[i].text; break; }
+              }
+              if (!speakText) speakText = step.goal;
+              if (typeof tools.speak === 'function') tools.speak(speakText);
+              done.push({ agent: step.agent, goal: step.goal, text: 'Voice se sunaya (' + speakText.split(/\s+/).length + ' shabd).' });
+              emit({ type: 'done', index: index, step: step, text: 'Reading it aloud in the phone voice.', speak: trim(speakText, 1400) });
+              return Promise.resolve();
+            }
+
+            /* a worker that is listed but not connected */
+            emit({
+              type: 'done', index: index, step: step,
+              text: w.name + ' is not connected yet. It needs ' + (w.needs || 'key') + ' to work.',
+              needs: w.needs, link: w.link
+            });
+            return Promise.resolve();
+          });
+        }, Promise.resolve());
+      })
+      .then(function () {
+        var last = done[done.length - 1];
+        var verdict = last && last.agent === 'assay' ? last.text : '';
+        emit({ type: 'verdict', text: verdict, clean: /^\s*THEEK HAI/i.test(verdict) });
+        return { steps: steps, done: done, verdict: verdict };
+      })
+      .catch(function (e) {
+        emit({ type: 'error', message: (e && e.message) || String(e) });
+        throw e;
+      });
+  }
+
+  function runFix(job, cfg, draft, issues, onEvent) {
+    var emit = onEvent || function () {};
+    var retry = function (sec) { emit({ type: 'wait', seconds: sec }); };
+    var out = '';
+    return apiChat(cfg, [
+      { role: 'system', content: WRITE_SYS },
+      { role: 'user', content: 'JOB: ' + job + '\n\nYOUR FIRST DRAFT:\n' + trim(draft, 4000) + '\n\nTHE CHECKER FOUND THESE PROBLEMS:\n' + trim(issues, 1200) + '\n\nFix only these problems and rewrite the whole draft. Give the whole draft, not a fragment.' }
+    ], { temperature: 0.7, maxTokens: 1600, onRetry: retry })
+      .then(function (text) {
+        out = text;
+        emit({ type: 'done', agent: 'quill', text: text });
+        return apiChat(cfg, [
+          { role: 'system', content: CHECKER_SYS },
+          { role: 'user', content: 'JOB: ' + job + '\n\nDRAFT:\n' + trim(text, 4000) }
+        ], { temperature: 0.2, maxTokens: 600, onRetry: retry });
+      })
+      .then(function (verdict) {
+        emit({ type: 'verdict', text: verdict, clean: /^\s*THEEK HAI/i.test(verdict) });
+        return { draft: out, verdict: verdict };
+      })
+      .catch(function (e) {
+        emit({ type: 'error', message: (e && e.message) || String(e) });
+        throw e;
+      });
+  }
+
+  window.GuildCallReply = function (id, text) {
+    var p = activeProvider();
+    var cfg = p ? providerCfg(p) : null;
+    if (!cfg || !cfg.model) return Promise.reject(new Error('No model. Add a key in Keys.'));
+    var who = id || 'anvil';
+    var whoId = String(who).toLowerCase();
+    return apiChat(cfg, [
+      { role: 'system', content: identityFor(who) + ' You are on a voice call with him right now. Answer in one or two short spoken sentences, in his language. No lists, no headings.' + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '') },
+      { role: 'user', content: String(text || '') }
+    ], { temperature: 0.7, maxTokens: 240 }).then(function (t) { return String(t || '').trim(); });
+  };
+
+  var api = {
+    PROVIDERS: PROVIDERS, WORKERS: WORKERS, KEYS_PAGE: KEYS_PAGE,
+    parseKeysBlock: parseKeysBlock, mapKeys: mapKeys, providerForName: providerForName,
+    providerForKey: providerForKey, parsePlan: parsePlan, fallbackPlan: fallbackPlan,
+    apiChat: apiChat, discoverModels: discoverModels, runGuild: runGuild, runFix: runFix,
+    rankModels: rankModels, imageUrl: imageUrl, wikiFacts: wikiFacts, wikiQuery: wikiQuery
+  };
+
+  if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
+  root.Guild = api;
+
+  /* ===================================================================== UI */
+  var $ = function (id) { return document.getElementById(id); };
+  var state = {
+    keys: {},
+    settings: { provider: '', models: {}, modelList: {} },
+    messages: [],
+    busy: false
+  };
+
+  function readJSON(key, fallback) {
+    try { var v = JSON.parse(localStorage.getItem(key) || 'null'); return v == null ? fallback : v; }
+    catch (e) { return fallback; }
+  }
+  function writeJSON(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} }
+
+  function loadState() {
+    state.keys = readJSON(LS_KEYS, {}) || {};
+    if (!state.keys || !Object.keys(state.keys).length) {
+      for (var _i = 0; _i < LS_KEYS_OLD.length; _i++) {
+        var _old = readJSON(LS_KEYS_OLD[_i], null);
+        if (_old && typeof _old === 'object' && Object.keys(_old).length) {
+          state.keys = _old;
+          writeJSON(LS_KEYS, _old);
+          break;
+        }
+      }
+    }
+    var set = readJSON(LS_SET, null);
+    if (set && set.provider) {
+      state.settings.provider = set.provider;
+      state.settings.models = set.models || {};
+      state.settings.modelList = set.modelList || {};
+    }
+    state.assignments = readJSON(LS_ASSIGN, []) || [];
+    state.threads = readJSON(LS_THREADS, {}) || {};
+    state.messages = state.threads[state.desk] || readJSON(LS_CHAT, []) || [];
+  }
+
+  function mergeKeysPage() {
+    var raw = readJSON(LS_PAGE_KEYS, null);
+    if (!raw || typeof raw !== 'object') return 0;
+    var mapped = mapKeys(raw);
+    var added = 0;
+    Object.keys(mapped).forEach(function (p) {
+      if (!state.keys[p]) { state.keys[p] = mapped[p]; added++; }
+    });
+    if (added) writeJSON(LS_KEYS, state.keys);
+    return added;
+  }
+
+  /* the page must never stay on an old build: compare against the server stamp once per session */
+  (function buildStamp() {
+    try {
+      if (!window.fetch) return;
+      fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+        return r.ok ? r.json() : null;
+      }).then(function (j) {
+        if (!j || !j.build) return;
+        var running = String(window.GUILD_BUILD || '');
+        if (running && j.build !== running && !sessionStorage.getItem('guild.reloaded.for')) {
+          sessionStorage.setItem('guild.reloaded.for', j.build);
+          location.reload();
+        }
+      }).catch(function () {});
+    } catch (e) {}
+  })();
+
+  /* one tap on the debug line copies it, so he can hand over the numbers */
+  document.addEventListener('click', function (e) {
+    var el = e.target && e.target.closest ? e.target.closest('#ttsDbg') : null;
+    if (!el || !el.textContent) return;
+    var txt = el.textContent;
+    function ok() { if (window.GuildToast) window.GuildToast('Copied'); }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(ok, function () { fallback(); });
+      } else { fallback(); }
+    } catch (err) { fallback(); }
+    function fallback() {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = txt;
+        ta.style.cssText = 'position:fixed;left:-9999px';
+        document.body.appendChild(ta);
+        ta.select();
+        document.execCommand('copy');
+        document.body.removeChild(ta);
+        ok();
+      } catch (e2) {}
+    }
+  });
+
+  window.GuildDbg = function (txt) {
+    var el = document.getElementById('ttsDbg');
+    if (!el) return;
+    if (!txt) { el.hidden = true; el.textContent = ''; window.__dbgLog = []; return; }
+    window.__dbgLog = window.__dbgLog || [];
+    window.__dbgLog.push(String(txt));
+    if (window.__dbgLog.length > 12) window.__dbgLog.shift();
+    el.hidden = false;
+    el.textContent = window.__dbgLog.join('  |  ').slice(-900);
+    el.setAttribute('data-log', window.__dbgLog.join('\n'));
+  };
+  window.GuildVoiceMark = function (tag) {
+    window.__voicePath = tag;
+    if (window.GuildDbg) window.GuildDbg('voice: ' + tag);
+  };
+  window.GuildTtsError = function (line) {
+    window.__ttsErr = line;
+    window.GuildDbg('tts: ' + line);
+  };
+  window.GuildHeard = function (txt) {
+    var el = document.getElementById('heard');
+    if (!el) return;
+    el.hidden = !txt;
+    el.textContent = txt || '';
+  };
+
+  function providerCfg(p) {
+    var base = PROVIDERS[p];
+    if (!base) return null;
+    var cfg = {};
+    for (var k in base) cfg[k] = base[k];
+    cfg.key = state.keys[p] || '';
+    var list = state.settings.modelList[p];
+    cfg.model = state.settings.models[p] || (list && list[0]) || (base.models && base.models[0]) || (base.fallback && base.fallback[0]);
+    /* voice turns use the fastest model on the key; typed work keeps the chosen one */
+    if (window.GuildVoiceTurn && p === 'groq') {
+      var pool = (list && list.length ? list : (base.fallback || []));
+      var fast = null;
+      for (var i = 0; i < pool.length; i++) {
+        if (/instant|8b|mini|flash|small|turbo/i.test(String(pool[i]))) { fast = pool[i]; break; }
+      }
+      if (fast) cfg.model = fast;
+    }
+    return cfg;
+  }
+
+  function usableProviders() {
+    return Object.keys(PROVIDERS).filter(function (p) { return state.keys[p] || PROVIDERS[p].keyless; });
+  }
+  function activeProvider() {
+    var p = state.settings.provider;
+    if (PROVIDERS[p] && (PROVIDERS[p].keyless || state.keys[p])) return p;
+    return null;
+  }
+  function firstKeyed() {
+    var list = Object.keys(PROVIDERS).filter(function (p) { return !PROVIDERS[p].keyless && state.keys[p]; });
+    return list.length ? list[0] : null;
+  }
+
+  /* ------------------------------------------------------------------ chrome */
+  var toastTimer = null;
+  function toast(msg) {
+    var el = $('toast');
+    el.textContent = msg;
+    el.classList.add('on');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { el.classList.remove('on'); }, 2600);
+  }
+
+  function updateOnDot() {
+    var d = document.getElementById('onDot');
+    if (!d) return;
+    var p = activeProvider();
+    var cfg = p ? providerCfg(p) : null;
+    d.hidden = !(p && cfg && cfg.model);
+  }
+
+  function status(text, mode) {
+    var row = $('status'), st = $('stext');
+    if (st) st.textContent = text;
+    if (row) { if (mode === 'work') row.hidden = false; else row.hidden = true; }
+    updateOnDot();
+    var clay = $('clay');
+    if (!clay) return;
+    clay.classList.toggle('work', mode === 'work');
+    if (mode === 'done') {
+      clay.classList.remove('work');
+      clay.classList.add('done');
+      setTimeout(function () { clay.classList.remove('done'); }, 400);
+    } else {
+      clay.classList.remove('done');
+    }
+  }
+
+  var GLYPH = {
+    anvil: '<i></i><i></i><i></i>',
+    compass: '<i></i><i></i>',
+    quill: '<i></i><i></i><i></i>',
+    lens: '<i></i>',
+    reel: '<i></i>',
+    echo: '<i></i><i></i><i></i>',
+    reed: '<i></i><i></i>',
+    assay: '<i></i>'
+  };
+
+  function lastOf(id) {
+    var list = state.threads[id] || (id === state.desk ? state.messages : []) || [];
+    for (var i = list.length - 1; i >= 0; i--) {
+      if (list[i] && list[i].text) return list[i];
+    }
+    return null;
+  }
+
+  function clockOf(ts) {
+    if (!ts) return '';
+    var d = new Date(ts);
+    var h = d.getHours(), m = d.getMinutes();
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+
+  function renderCrew(states, stagger) {
+    var crew = $('crew');
+    if (!crew) return;
+    crew.innerHTML = '';
+    var on = !!(activeProvider() && providerCfg(activeProvider()) && providerCfg(activeProvider()).model);
+    WORKERS.forEach(function (w, i) {
+      var row = document.createElement('button');
+      row.type = 'button';
+      row.className = 'arow in' + (states[w.id] ? ' ' + states[w.id] : '') + (w.wired ? '' : ' keyneed');
+      row.setAttribute('data-agent', w.id);
+      if (stagger) row.style.animationDelay = (i * 35) + 'ms';
+
+      var face = document.createElement('span'); face.className = 'rface';
+      var img = document.createElement('img'); img.src = w.id + '-512.webp?v=2'; img.alt = ''; img.loading = 'lazy';
+      face.appendChild(img);
+      if (on && w.wired) { var dot = document.createElement('i'); dot.className = 'rdot'; face.appendChild(dot); }
+
+      var main = document.createElement('span'); main.className = 'rmain';
+      var nm = document.createElement('span'); nm.className = 'rname'; nm.textContent = w.name;
+      var pv = document.createElement('span'); pv.className = 'rprev';
+      var last = lastOf(w.id);
+      if (last) {
+        pv.textContent = String(last.text).replace(/\s+/g, ' ').trim();
+      } else {
+        pv.className += ' empty';
+        pv.textContent = 'No messages yet';
+      }
+      main.appendChild(nm); main.appendChild(pv);
+
+      var tm = document.createElement('span'); tm.className = 'rtime'; tm.textContent = last ? clockOf(last.ts) : '';
+
+      row.appendChild(face); row.appendChild(main); row.appendChild(tm);
+      row.addEventListener('click', function (ev) {
+        var rf = ev.target && ev.target.closest ? ev.target.closest('.rface') : null;
+        if (rf && window.GuildFaceOpen) { window.GuildFaceOpen(w.id, img); return; }
+        if (!w.wired && w.link) { window.open(w.link, '_blank', 'noopener'); toast(w.name + ': ' + (w.needs || 'key') + ' to work'); }
+        else if (!w.wired) { toast(w.name + ' is not connected yet'); }
+        else if (window.GuildDesk) { window.GuildDesk(w.id); }
+        else { openSheet(); }
+      });
+      crew.appendChild(row);
+    });
+    updateTally();
+  }
+
+  function ensureScrollHint() {
+    var row = document.querySelector('.crewrow');
+    var crew = $('crew');
+    if (!row || !crew) return;
+    var hint = document.getElementById('scrollhint');
+    if (!hint) {
+      hint = document.createElement('p');
+      hint.id = 'scrollhint';
+      hint.className = 'scrollhint';
+      hint.textContent = 'side me scroll →';
+      row.appendChild(hint);
+      crew.addEventListener('scroll', function () {
+        if (crew.scrollLeft > 8) hint.classList.remove('on');
+      }, { passive: true });
+    }
+    /* show it first, then confirm once layout has settled */
+    hint.classList.add('on');
+    requestAnimationFrame(function () {
+      var more = crew.scrollWidth - crew.clientWidth > 8;
+      hint.classList.toggle('on', more);
+    });
+  }
+
+  function updateTally() {
+    var wired = WORKERS.filter(function (w) { return w.wired; }).length;
+    var need = WORKERS.length - wired;
+    var keyCount = Object.keys(state.keys).length;
+    $('tally').textContent = wired + ' running' + (need ? ' · ' + need + ' needs a key' : '') + (keyCount ? ' · ' + keyCount + ' key saved' : '');
+  }
+
+  function fitTalk() {
+    var talk = $('talk');
+    var dock = document.querySelector('#view-chat .dock');
+    if (!talk || !dock) return;
+    var h = dock.offsetHeight || 0;
+    talk.style.paddingBottom = (h + 26) + 'px';
+  }
+
+  function scrollDown() {
+    requestAnimationFrame(function () {
+      var talk = $('talk');
+      if (talk && talk.scrollHeight > talk.clientHeight + 4) { talk.scrollTop = talk.scrollHeight; }
+      window.scrollTo(0, document.body.scrollHeight);
+    });
+  }
+
+  var WORKER_NAMES = ['Guild', 'Compass', 'Quill', 'Lens', 'Reel', 'Echo', 'Reed', 'Assay', 'Checker'];
+
+  /* one thread = one voice: any bubble that names a different worker is re-labelled to the thread owner */
+  function threadLabel(lbl) {
+    if (!lbl) return lbl;
+    var owner = deskWho();
+    var head = String(lbl).split('·')[0].trim();
+    if (WORKER_NAMES.indexOf(head) < 0 || head === owner) return lbl;
+    var rest = String(lbl).split('·').slice(1).join('·').trim();
+    return rest ? owner + ' · ' + rest : owner;
+  }
+
+  function addMsg(rec, opts) {
+    opts = opts || {};
+    if (!opts.transient) {
+      rec.ts = rec.ts || Date.now();
+      state.messages.push(rec);
+      if (state.messages.length > 60) state.messages = state.messages.slice(-60);
+      saveThreads();
+    }
+    var node = buildMsg(rec);
+    document.body.classList.add('has-msgs');
+    var talk = $('talk');
+    var empty = talk.querySelector('.empty');
+    if (empty) empty.remove();
+    talk.appendChild(node);
+    fitTalk();
+    if (opts.stagger) node.style.animationDelay = opts.stagger + 'ms';
+    scrollDown();
+    return node;
+  }
+
+  function buildMsg(rec) {
+    var wrap = document.createElement('div');
+    wrap.className = 'msg in' + (rec.who === 'me' ? ' me' : '');
+    if (rec.label) {
+      var lbl = document.createElement('div');
+      lbl.className = 'lbl';
+      lbl.textContent = rec.kind === 'steps' ? deskWho() : threadLabel(rec.label);
+      wrap.appendChild(lbl);
+    }
+    if (rec.kind === 'steps' && rec.steps) {
+      /* the plan is one message from the thread owner: header and rows in one card, never a second speaker */
+      var plan = document.createElement('div');
+      plan.className = 'plan';
+      var ph = document.createElement('div');
+      ph.className = 'plan-h';
+      ph.textContent = 'plan · ' + rec.steps.length + ' steps';
+      plan.appendChild(ph);
+      var list = document.createElement('ul');
+      list.className = 'steps';
+      rec.steps.forEach(function (s, i) {
+        var li = document.createElement('li');
+        li.setAttribute('data-step', i);
+        li.style.animationDelay = (i * 45) + 'ms';
+        var n = document.createElement('span'); n.className = 'n'; n.textContent = String(i + 1);
+        var ag = document.createElement('span'); ag.className = 'ag'; ag.textContent = wname(s.agent);
+        var g = document.createElement('span'); g.textContent = s.goal;
+        li.appendChild(n); li.appendChild(ag); li.appendChild(g);
+        list.appendChild(li);
+      });
+      plan.appendChild(list);
+      wrap.appendChild(plan);
+      return wrap;
+    }
+    if (rec.kind === 'sticker' && rec.sticker) {
+      var sfig = document.createElement('figure');
+      sfig.className = 'stkmsg';
+      var sim = document.createElement('img');
+      sim.className = 'sticker';
+      sim.src = rec.sticker + '-512.webp?v=2';
+      sim.alt = (rec.emotion || 'idle') + ' sticker';
+      sim.setAttribute('data-react', 'c-' + (rec.emotion || 'idle'));
+      sfig.appendChild(sim);
+      wrap.appendChild(sfig);
+      return wrap;
+    }
+    var bub = document.createElement('div');
+    bub.className = 'bub' + (rec.err ? ' err' : '');
+    if (rec.kind === 'typing') {
+      var dots = document.createElement('span');
+      dots.className = 'typing';
+      for (var i = 0; i < 3; i++) dots.appendChild(document.createElement('i'));
+      bub.appendChild(dots);
+    } else {
+      bub.textContent = rec.text || '';
+    }
+    wrap.appendChild(bub);
+
+    /* a video in a reply plays right there: a direct file gets a player,
+       a YouTube link gets a tappable card that opens it */
+    if (!rec.err && rec.text) {
+      var vt = String(rec.text);
+      var vfile = vt.match(/https?:\/\/\S+\.(?:mp4|webm|mov|m4v)(?:\?\S*)?/i);
+      var yt = vt.match(/https?:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?v=|shorts\/)|youtu\.be\/)[\w-]{6,}/i);
+      if (vfile) {
+        var vfig = document.createElement('figure');
+        vfig.className = 'gen';
+        var vid = document.createElement('video');
+        vid.src = vfile[0];
+        vid.controls = true;
+        vid.setAttribute('playsinline', '');
+        vid.setAttribute('preload', 'metadata');
+        vid.addEventListener('error', function () {
+          if (window.GuildToast) window.GuildToast('Video did not load');
+        });
+        vfig.appendChild(vid);
+        wrap.appendChild(vfig);
+      } else if (yt) {
+        var yrow = document.createElement('a');
+        yrow.className = 'vlink';
+        yrow.href = yt[0];
+        yrow.target = '_blank';
+        yrow.rel = 'noopener';
+        yrow.textContent = '▶ Open video';
+        wrap.appendChild(yrow);
+      }
+    }
+    if (rec.image) {
+      var fig = document.createElement('figure');
+      fig.className = 'gen';
+      var img = document.createElement('img');
+      img.src = rec.image;
+      img.alt = 'Guild ka banaya hua image';
+      img.loading = 'lazy';
+      fig.appendChild(img);
+      wrap.appendChild(fig);
+    }
+    if (rec.sources && rec.sources.length) {
+      var sl = document.createElement('div');
+      sl.className = 'sources';
+      rec.sources.forEach(function (src) {
+        var a2 = document.createElement('a');
+        a2.href = src.url; a2.target = '_blank'; a2.rel = 'noopener';
+        a2.textContent = src.title;
+        sl.appendChild(a2);
+      });
+      wrap.appendChild(sl);
+    }
+    if (rec.link && rec.needs) {
+      var a = document.createElement('a');
+      a.className = 'btn ghost small'; a.href = rec.link; a.target = '_blank'; a.rel = 'noopener';
+      a.textContent = rec.needs + ' ka link';
+      wrap.appendChild(a);
+    }
+    if (rec.actions && rec.actions.length) {
+      var row = document.createElement('div');
+      row.className = 'paste-row';
+      rec.actions.forEach(function (act) {
+        if (act.href) {
+          var l = document.createElement('a');
+          l.className = 'btn ghost'; l.href = act.href; l.target = '_blank'; l.rel = 'noopener';
+          l.textContent = act.label; row.appendChild(l);
+        } else if (act.act === 'openKeys') {
+          var kb = document.createElement('button');
+          kb.type = 'button'; kb.className = 'btn'; kb.textContent = act.label;
+          kb.addEventListener('click', openSheet);
+          row.appendChild(kb);
+        } else if (act.act === 'useKeyless') {
+          var b = document.createElement('button');
+          b.type = 'button'; b.className = 'btn'; b.textContent = act.label;
+          b.addEventListener('click', function () {
+            state.settings.provider = 'pollinations';
+            writeJSON(LS_SET, state.settings);
+            updateKeyDot(); updateTally();
+            status('Pollinations · 1 jawab har 45 sec', null);
+            toast('Pollinations chalu — dheema chalega');
+            if (act.job) startRun(act.job);
+          });
+          row.appendChild(b);
+        }
+      });
+      wrap.appendChild(row);
+    }
+    if (rec.fix) {
+      var fb = document.createElement('button');
+      fb.type = 'button'; fb.className = 'fixbtn'; fb.textContent = 'Sudhaar karwao';
+      fb.addEventListener('click', function () { startFix(rec); });
+      wrap.appendChild(fb);
+    }
+    return wrap;
+  }
+
+  function renderChat() {
+    var talk = $('talk');
+    talk.innerHTML = '';
+    if (!state.messages.length) {
+      document.body.classList.remove('has-msgs');
+      talk.appendChild(emptyNode());
+      fitTalk();
+      return;
+    }
+    document.body.classList.add('has-msgs');
+    state.messages.forEach(function (m) { talk.appendChild(buildMsg(m)); });
+    fitTalk();
+    scrollDown();
+  }
+
+  function saveThreads() {
+    state.threads[state.desk] = state.messages;
+    writeJSON(LS_THREADS, state.threads);
+  }
+
+  function openThread(id) {
+    if (!id || id === state.desk) return;
+    state.threads[state.desk] = state.messages;
+    state.desk = id;
+    state.messages = state.threads[id] || [];
+    writeJSON(LS_THREADS, state.threads);
+    renderChat();
+    renderCrew({});
+  }
+  window.GuildOpenThread = openThread;
+
+  function emptyNode() {
+    var d = document.createElement('div');
+    d.className = 'empty';
+    d.innerHTML = '<p class="empty-h">Write a job. The team splits it up.</p>'
+      + '<ul class="empty-l"><li><b>Anvil</b> breaks the job into steps</li>'
+      + '<li><b>Compass</b> finds the facts, <b>Quill</b> writes it</li>'
+      + '<li><b>Lens</b> makes images, <b>Echo</b> speaks them aloud</li>'
+      + '<li><b>Assay</b> catches mistakes</li></ul>'
+      + '<p class="empty-f">Start below.</p>';
+    return d;
+  }
+
+  function nudge() {
+    var f = $('field');
+    f.classList.remove('nudge');
+    void f.offsetWidth;
+    f.classList.add('nudge');
+  }
+
+  function setBusy(on) {
+    deskState(on ? 'run' : null);
+    state.busy = on;
+    $('send').disabled = on;
+    $('send').classList.toggle('busy', on);
+    $('job').disabled = on;
+  }
+
+  function markStep(index, cls) {
+    var li = document.querySelector('.steps li[data-step="' + index + '"]');
+    if (!li) return;
+    li.classList.remove('active');
+    li.classList.add(cls);
+  }
+
+  function speak(text, onEnd, opts) {
+    if (window.GuildSpeech) { window.GuildSpeech.speak(text, onEnd, opts); return; }
+    if (typeof speechSynthesis === 'undefined') {
+      toast('This browser has no voice support');
+      if (typeof onEnd === 'function') onEnd();
+    }
+  }
+
+  function waitImage(url) {
+    return new Promise(function (resolve) {
+      var img = new Image();
+      var done = false;
+      var t = setTimeout(function () { if (!done) { done = true; resolve(false); } }, 75000);
+      img.onload = function () { if (!done) { done = true; clearTimeout(t); resolve(true); } };
+      img.onerror = function () { if (!done) { done = true; clearTimeout(t); resolve(false); } };
+      img.src = url;
+    });
+  }
+
+  /* --------------------------------------------------------------------- run */
+  function deskWho() {
+    var n = document.getElementById('deskName');
+    var t = n && n.textContent ? n.textContent.trim() : '';
+    return t || 'Anvil';
+  }
+
+  /* ---------------------------------------------------------------- send gate
+     Nothing may reach the model without a real user gesture. Every send is
+     logged with its trigger source, and a burst without gestures halts sending. */
+  var lastGestureAt = 0;
+  var lastPttAt = 0;
+  var sendLog = [];
+  var halted = false;
+  ['pointerdown', 'touchstart', 'keydown'].forEach(function (ev) {
+    window.addEventListener(ev, function () { lastGestureAt = Date.now(); }, true);
+  });
+  window.GuildPttSent = function () { lastPttAt = Date.now(); };
+
+  function lastReplyText() {
+    var nodes = document.querySelectorAll('.msg');
+    for (var i = nodes.length - 1; i >= 0; i--) {
+      if (!nodes[i].classList.contains('me')) return String(nodes[i].textContent || '');
+    }
+    return '';
+  }
+  function normWords(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9\u0900-\u097F ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+
+  function sendGate(src, text) {
+    var now = Date.now();
+    var gesture = (now - lastGestureAt) < 4000;
+    var ptt = (src === 'ptt') && (now - lastPttAt) < 20000;
+    var allowed = gesture || ptt;
+    var reason = allowed ? 'ok' : 'no gesture';
+    /* echo guard: a tiny message that is basically what the agent just said is not his */
+    if (allowed) {
+      var w = normWords(text).split(' ').filter(Boolean);
+      var prev = normWords(lastReplyText());
+      if (w.length && w.length <= 3 && prev && prev.indexOf(normWords(text)) > -1) {
+        allowed = false;
+        reason = 'echo of last reply';
+      }
+    }
+    if (halted) { allowed = false; reason = 'halted'; }
+    var recent = sendLog.filter(function (x) { return now - x.at < 20000 && !x.gesture; });
+    if (allowed && !gesture && !ptt && recent.length >= 1) { allowed = false; reason = 'burst'; }
+    var stk = '';
+    try { stk = String((new Error()).stack || '').split('\n').slice(2, 4).join(' | ').slice(0, 160); } catch (e) {}
+    sendLog.push({ at: now, src: src, gesture: gesture, ptt: ptt, allowed: allowed, reason: reason, text: String(text || '').slice(0, 40), stack: stk });
+    if (sendLog.length > 40) sendLog.shift();
+    window.__sendLog = sendLog;
+    if (window.GuildDbg) window.GuildDbg('send[' + src + '] ' + (allowed ? 'ok' : 'BLOCKED ' + reason));
+    if (!allowed && reason === 'burst') {
+      halted = true;
+      if (window.GuildToast) window.GuildToast('Sending stopped: no tap');
+    }
+    return allowed;
+  }
+
+  window.GuildLimit = function (secs) {
+    var until = Date.now() + secs * 1000;
+    window.__limitUntil = until;
+    if (window.GuildToast) window.GuildToast('Groq limit: wait ' + Math.round(secs) + 's');
+    if (window.GuildDbg) window.GuildDbg('429: wait ' + Math.round(secs) + 's');
+  };
+  function rateLimited() {
+    if (window.__limitUntil && Date.now() < window.__limitUntil) {
+      var left = Math.ceil((window.__limitUntil - Date.now()) / 1000);
+      if (window.GuildToast) window.GuildToast('Groq limit: wait ' + left + 's');
+      return true;
+    }
+    return false;
+  }
+
+  /* ---------------------------------------------------------------- voice note
+     One tap starts recording, one tap stops and sends. The clip becomes text
+     before any agent sees it: agents only ever receive text. */
+  var vn = { rec: null, stream: null, ctx: null, chunks: [], started: 0, timer: null, busy: false };
+
+  function vnBtn() { return document.getElementById('mic'); }
+  function vnPaint() {
+    var b = vnBtn();
+    if (!b) return;
+    var on = !!(vn.rec && vn.rec.state === 'recording');
+    b.classList.toggle('rec', on);
+    b.setAttribute('aria-label', on ? 'Stop and send' : 'Record a voice note');
+    var jobEl = document.getElementById('job');
+    if (on && jobEl) {
+      var secs = Math.max(1, Math.round((Date.now() - vn.started) / 1000));
+      jobEl.setAttribute('placeholder', 'Recording ' + secs + 's · tap the mic to send');
+    } else if (jobEl) {
+      jobEl.setAttribute('placeholder', 'What should it do?');
+    }
+  }
+
+  function vnStop() {
+    if (vn.timer) { clearInterval(vn.timer); vn.timer = null; }
+    if (vn.rec && vn.rec.state === 'recording') { try { vn.rec.stop(); } catch (e) {} }
+    vnPaint();
+  }
+
+  function vnStart() {
+    if (vn.busy) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+      toast('This browser cannot record'); return;
+    }
+    vn.busy = true;
+    navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
+      .then(function (stream) {
+        vn.stream = stream;
+        var AC = window.AudioContext || window.webkitAudioContext;
+        vn.ctx = AC ? new AC() : null;
+        var dest = null, srcNode = null;
+        var mime = (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) ? 'audio/webm;codecs=opus' : '';
+        if (vn.ctx) {
+          try { vn.ctx.resume(); } catch (e) {}
+          srcNode = vn.ctx.createMediaStreamSource(stream);
+          var g = vn.ctx.createGain(); g.gain.value = 1.0;
+          var comp = vn.ctx.createDynamicsCompressor();
+          comp.threshold.value = -6; comp.knee.value = 0; comp.ratio.value = 20;
+          dest = vn.ctx.createMediaStreamDestination();
+          srcNode.connect(g); g.connect(comp); comp.connect(dest);
+        }
+        var rec = new MediaRecorder(dest ? dest.stream : stream, mime ? { mimeType: mime, audioBitsPerSecond: 128000 } : { audioBitsPerSecond: 128000 });
+        vn.rec = rec;
+        vn.chunks = [];
+        rec.ondataavailable = function (e) { if (e.data && e.data.size) vn.chunks.push(e.data); };
+        rec.onstop = function () {
+          var blob = new Blob(vn.chunks, { type: rec.mimeType || 'audio/webm' });
+          vn.chunks = [];
+          vnRelease();
+          vnSend(blob);
+        };
+        rec.start();
+        vn.started = Date.now();
+        vn.busy = false;
+        vn.timer = setInterval(vnPaint, 500);
+        vnPaint();
+      })
+      .catch(function (e) {
+        vn.busy = false;
+        var n = (e && e.name) || '';
+        if (n === 'NotAllowedError' || n === 'SecurityError') toast('Mic is blocked. Allow microphone in the browser.');
+        else toast('Mic did not open');
+      });
+  }
+
+  function vnRelease() {
+    if (vn.timer) { clearInterval(vn.timer); vn.timer = null; }
+    if (vn.stream) { try { vn.stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} }
+    if (vn.ctx) { try { vn.ctx.close(); } catch (e) {} }
+    vn.stream = null; vn.ctx = null; vn.rec = null;
+    vnPaint();
+  }
+
+  function vnWav(blob) {
+    return new Promise(function (resolve) {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      var OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+      if (!AC || !OAC || !blob.arrayBuffer) { resolve(null); return; }
+      blob.arrayBuffer().then(function (buf) {
+        var ctx = new AC();
+        ctx.decodeAudioData(buf.slice(0), function (decoded) {
+          var frames = Math.ceil(decoded.duration * 16000);
+          var off = new OAC(1, frames, 16000);
+          var src = off.createBufferSource(); src.buffer = decoded; src.connect(off.destination); src.start(0);
+          off.startRendering().then(function (rendered) {
+            try { ctx.close(); } catch (e) {}
+            var pcm = rendered.getChannelData(0);
+            var thr = 0.012, first = 0, last = pcm.length - 1;
+            for (var a = 0; a < pcm.length; a++) { if (Math.abs(pcm[a]) > thr) { first = a; break; } }
+            for (var b = pcm.length - 1; b > first; b--) { if (Math.abs(pcm[b]) > thr) { last = b; break; } }
+            if (last - first > 1600) pcm = pcm.subarray(first, last + 1);
+            var out = new ArrayBuffer(44 + pcm.length * 2), v = new DataView(out);
+            function w(o, t) { for (var i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); }
+            w(0, 'RIFF'); v.setUint32(4, 36 + pcm.length * 2, true); w(8, 'WAVE');
+            w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true);
+            v.setUint16(22, 1, true); v.setUint32(24, 16000, true);
+            v.setUint32(28, 32000, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+            w(36, 'data'); v.setUint32(40, pcm.length * 2, true);
+            var o2 = 44;
+            for (var i2 = 0; i2 < pcm.length; i2++, o2 += 2) {
+              var s2 = Math.max(-1, Math.min(1, pcm[i2]));
+              v.setInt16(o2, s2 < 0 ? s2 * 0x8000 : s2 * 0x7fff, true);
+            }
+            resolve(new Blob([v], { type: 'audio/wav' }));
+          }).catch(function () { try { ctx.close(); } catch (e) {} resolve(null); });
+        }, function () { try { ctx.close(); } catch (e) {} resolve(null); });
+      }).catch(function () { resolve(null); });
+    });
+  }
+
+  function vnSend(blob) {
+    if (!blob || blob.size < 1500) { toast('That was too short, try again'); return; }
+    var key = '';
+    try { var ks = JSON.parse(localStorage.getItem(LS_KEYS) || '{}'); key = ks.groq || ''; } catch (e) {}
+    if (!key) { toast('Add a Groq key first'); return; }
+    toast('Transcribing…');
+    vnWav(blob).then(function (wav) {
+      if (!wav) { toast('That did not record, try again'); return; }
+      var fd = new FormData();
+      fd.append('file', wav, 'clip.wav');
+      fd.append('model', 'whisper-large-v3');
+      fd.append('response_format', 'json');
+      fd.append('prompt', 'Haan bhai, main abhi check karta hoon. Kal shaam ko milte hain.');
+      return fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
+        method: 'POST', headers: { Authorization: 'Bearer ' + key }, body: fd
+      }).then(function (r) { return r.text().then(function (t) { return { ok: r.ok, status: r.status, body: t }; }); });
+    }).then(function (res) {
+      if (!res) return;
+      if (!res.ok) { toast('Could not transcribe, try again'); if (window.GuildDbg) window.GuildDbg('vnote stt ' + res.status + ' ' + String(res.body).slice(0, 120)); return; }
+      var t = '';
+      try { t = (JSON.parse(res.body) || {}).text || ''; } catch (e) { t = String(res.body || ''); }
+      t = String(t).trim();
+      if (t.replace(/[^\p{L}\p{N}]/gu, '').length < 3) { toast('Could not hear that, try again'); return; }
+      var jobEl = document.getElementById('job');
+      if (!jobEl) return;
+      jobEl.value = t;
+      jobEl.dispatchEvent(new Event('input', { bubbles: true }));
+      if (window.GuildPttSent) window.GuildPttSent();
+      window.__voiceTurnReply = true;
+      var form = document.getElementById('form');
+      if (form) { try { form.requestSubmit ? form.requestSubmit() : form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); } catch (e) {} }
+    }).catch(function (e) {
+      toast('Could not transcribe, try again');
+      if (window.GuildDbg) window.GuildDbg('vnote ' + String((e && e.message) || e).slice(0, 90));
+    });
+  }
+
+  /* one spot for the state of the work: the dot beside the agent's name */
+  var dotTimer = null;
+  function deskState(state) {
+    var d = document.getElementById('onDot');
+    if (!d) return;
+    if (dotTimer) { clearTimeout(dotTimer); dotTimer = null; }
+    d.hidden = false;
+    d.classList.remove('run', 'done', 'failed');
+    if (state) d.classList.add(state);
+    if (state === 'done' || state === 'failed') {
+      dotTimer = setTimeout(function () {
+        d.classList.remove('done', 'failed');
+      }, 3200);
+    }
+  }
+
+  function startRun(job) {
+    var p = activeProvider();
+    var who = deskWho();
+    if (!p) {
+      var keyed = firstKeyed();
+      if (keyed) {
+        state.settings.provider = keyed;
+        writeJSON(LS_SET, state.settings);
+        p = keyed;
+      } else {
+        addMsg({ who: 'guild', label: who, text: 'Paste a key to start. Until then I can only pull facts from Wikipedia.', err: false });
+        addMsg({ who: 'guild', label: who, kind: 'typing' }, { transient: true });
+        wikiFacts(job).then(function (facts) {
+          var nodes = document.querySelectorAll('.msg');
+          var last = nodes[nodes.length - 1];
+          if (last && last.querySelector('.typing')) last.parentNode.removeChild(last);
+          if (!facts.length) {
+            addMsg({ who: 'guild', label: who, text: 'Wikipedia had nothing clear for this job. Add a key and the whole job can run.', actions: [{ label: 'Open Keys', act: 'openKeys' }] });
+            return;
+          }
+          addMsg({
+            who: 'guild',
+            label: who,
+            text: facts.map(function (f) { return '• ' + f.title + ' — ' + f.text; }).join('\n\n'),
+            sources: facts.map(function (f) { return { title: f.title, url: f.url }; }),
+            actions: [{ label: 'Open Keys', act: 'openKeys' }]
+          });
+        });
+        toast('Add a key first, or run without one');
+        return;
+      }
+    }
+    var cfg = providerCfg(p);
+    if (!cfg || !cfg.model) { toast('No model found. Pick one in Keys'); openSheet(); return; }
+    state.settings.provider = p;
+    writeJSON(LS_SET, state.settings);
+
+    var assignNote = assignCommand(job);
+    if (assignNote) {
+      setBusy(true);
+      sayAnswer(assignNote);
+      setBusy(false);
+      status('ready', 'done');
+      return;
+    }
+
+    setBusy(true);
+    renderCrew({ anvil: 'working' }, true);
+    status(who + ' is breaking the job into steps…', 'work');
+
+    var planMsg = null;
+    var typingNode = null;
+    var waited = false;
+    var lastWriter = '';
+
+    var tools = { waitImage: waitImage, speak: function (t) { return speak(t, null, { full: true }); } };
+
+    var answerShown = false;
+
+    function dropTyping() {
+      if (typingNode && typingNode.parentNode) typingNode.parentNode.removeChild(typingNode);
+      typingNode = null;
+    }
+
+    function sayAnswer(text, extra) {
+      if (answerShown || !text) return;
+      answerShown = true;
+      dropTyping();
+      addMsg({
+        who: 'guild', label: who, text: text,
+        image: (extra && extra.image) || '',
+        speak: (extra && extra.speak) || '',
+        needs: (extra && extra.needs) || '',
+        link: (extra && extra.link) || ''
+      });
+      saveThreads();
+      deskState('done');
+      if (window.__voiceTurnReply) {
+        window.__voiceTurnReply = false;
+        try {
+          var spkId = String(who || '').toLowerCase();
+          if (window.GuildSpeech) window.GuildSpeech.speak(text, null, { agent: spkId, full: true });
+        } catch (e) {}
+      }
+    }
+
+    /* only the thread owner speaks: worker notes, drafts, verdicts and step prompts stay internal */
+    function pickAnswer(res) {
+      var list = (res && res.done) || [];
+      var best = '', image = '';
+      for (var i = list.length - 1; i >= 0; i--) {
+        var d = list[i];
+        if (d.agent === 'assay' || d.agent === 'echo' || d.agent === 'reed') continue;
+        if (d.agent === 'lens') {
+          if (!image && /^Image: /.test(d.text || '')) image = String(d.text).split('\n')[0].replace('Image: ', '');
+          continue;
+        }
+        if (d.text) { best = d.text; break; }
+      }
+      if (!best && image) best = 'Here it is.';
+      return { text: best, image: image };
+    }
+
+    function settle(res) {
+      var ans = pickAnswer(res);
+      var verdict = (res && res.verdict) || '';
+      if (!verdict || /^\s*(OK|THEEK)/i.test(verdict)) return Promise.resolve(ans);
+      var draft = ans.text, rounds = 0;
+      function round() {
+        if (rounds >= 2 || !draft) return Promise.resolve({ text: draft, image: ans.image });
+        rounds++;
+        status(who + ' is finishing it…', 'work');
+        return runFix(job, cfg, draft, verdict, function (ev) {
+          if (ev.type === 'wait') status(PROVIDERS[p].label + ' limit: waiting ' + ev.seconds + 's…', 'work');
+        }).then(function (r2) {
+          if (r2 && r2.draft) draft = r2.draft;
+          if (r2 && /^\s*(OK|THEEK)/i.test(r2.verdict || '')) return { text: draft, image: ans.image };
+          verdict = (r2 && r2.verdict) || '';
+          return round();
+        }).catch(function () { return { text: draft, image: ans.image }; });
+      }
+      return round();
+    }
+
+    function runTeam() {
+      return runGuild(job, cfg, function (ev) {
+        if (ev.type === 'plan') {
+          if (ev.steps) planMsg = addMsg({ who: 'guild', label: who, kind: 'steps', steps: ev.steps });
+          status(who + ' is working…', 'work');
+          if (!typingNode) typingNode = addMsg({ who: 'guild', label: who, kind: 'typing' }, { transient: true });
+        } else if (ev.type === 'step') {
+          renderCrew(withState(ev.step.agent, 'working'));
+          status(who + ' is working…', 'work');
+        } else if (ev.type === 'wait') {
+          status(PROVIDERS[p].label + ' limit: waiting ' + ev.seconds + 's…', 'work');
+          if (!waited) { waited = true; toast('Free limit: waiting ' + ev.seconds + 's'); }
+        } else if (ev.type === 'error') {
+          dropTyping();
+          answerShown = true;
+          addMsg({ who: 'guild', label: who, text: 'Stopped: ' + ev.message, err: true }); deskState('failed');
+          if (window.GuildReact) window.GuildReact('anvil', 'sad');
+          toast('Stopped: ' + trim(ev.message, 60));
+        }
+      }, tools).then(function (res) {
+        return settle(res).then(function (ans) { sayAnswer(ans.text, ans); });
+      });
+    }
+
+    /* the desk owner is also his assistant: what he says directly, that agent answers itself */
+    var whoId = String(who || '').toLowerCase();
+    function assistantReply() {
+      var sys = 'You are ' + who + ' inside Guild, the app he uses. He is talking to you directly, so answer him yourself, in his language, in one or two short sentences. No preamble, no lists, no mention of steps, plans, workers or checking. ' + profileText() + ' ' + NO_MODEL + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '');
+      var wantLib = STATUS_AGENTS[whoId] && videoAsk(job);
+      var prep = wantLib ? loadVideos().then(function (j) { return ' ' + videosFacts(j, job); }) : Promise.resolve('');
+      return prep.then(function (extra) {
+        return apiChat(cfg, [
+          { role: 'system', content: sys + extra },
+          { role: 'user', content: job }
+        ], {
+          temperature: 0.7, maxTokens: 240,
+          onRetry: function (sec) { status(PROVIDERS[p].label + ' limit: waiting ' + sec + 's…', 'work'); }
+        });
+      }).then(function (t) { sayAnswer(trim(String(t || '').trim(), 900)); });
+    }
+
+    function classify() {
+      return apiChat(cfg, [
+        { role: 'system', content: 'You route messages for a studio assistant. Reply with exactly one word. TEAM: the message asks for work that needs a researcher, writer, image maker, voice or checker (writing, research, plans, scripts, images, audio, checking a deliverable). ASSISTANT: greetings, small talk, quick questions, anything answerable in a sentence or two.' },
+        { role: 'user', content: job }
+      ], { temperature: 0, maxTokens: 6 }).then(function (t) {
+        return /team/i.test(String(t || '')) ? 'team' : 'assistant';
+      }).catch(function () { return 'assistant'; });
+    }
+
+    classify().then(function (mode) {
+      if (mode === 'team') return runTeam();
+      return assistantReply();
+    }).then(function () {
+      setBusy(false);
+      if (window.GuildReactReset) window.GuildReactReset(6000); else renderCrew({});
+      setTimeout(function () { status('ready', 'done'); }, 500);
+      saveThreads();
+    }).catch(function (e) {
+      setBusy(false);
+      dropTyping();
+      if (window.GuildReactReset) window.GuildReactReset(4000); else renderCrew({});
+      status('stuck', 'done');
+      if (!answerShown) {
+        answerShown = true;
+        addMsg({ who: 'guild', label: who, text: 'Stopped: ' + ((e && e.message) || String(e)), err: true }); deskState('failed');
+        saveThreads();
+      }
+    });
+  }
+
+  function withState(agent, st) {
+    var out = {};
+    WORKERS.forEach(function (w) { out[w.id] = ''; });
+    out[agent] = st;
+    return out;
+  }
+
+  function startFix(rec) {
+    if (state.busy) return;
+    var who = deskWho();
+    var p = activeProvider();
+    if (!p) { toast('Add a key first'); openSheet(); return; }
+    var cfg = providerCfg(p);
+    setBusy(true);
+    renderCrew({ quill: 'working' }, true);
+    status(who + ' is fixing it…', 'work');
+    var typingNode = addMsg({ who: 'guild', label: who, kind: 'typing' }, { transient: true });
+    runFix(rec.fixJob, cfg, rec.fixDraft, rec.fixIssues, function (ev) {
+      if (ev.type === 'wait') {
+        status(PROVIDERS[p].label + ' limit: waiting ' + ev.seconds + 's…', 'work');
+      } else if (ev.type === 'done') {
+        if (typingNode && typingNode.parentNode) typingNode.parentNode.removeChild(typingNode);
+        typingNode = null;
+        addMsg({ who: 'guild', label: who, text: ev.text });
+      } else if (ev.type === 'verdict') {
+        var card = document.querySelector('.card[data-agent="quill"]');
+        if (card) { card.classList.remove('working'); card.classList.add('done'); }
+        status(ev.clean ? 'fixed now' : 'something is still off', 'done');
+        addMsg({ who: 'guild', label: who, text: ev.text });
+      } else if (ev.type === 'error') {
+        addMsg({ who: 'guild', label: 'Guild', text: 'Stopped: ' + ev.message, err: true }); deskState('failed');
+      }
+    }).then(function () {
+      setBusy(false);
+      if (window.GuildReactReset) window.GuildReactReset(6000); else renderCrew({});
+      setTimeout(function () { status('ready', 'done'); }, 500);
+    }).catch(function () {
+      setBusy(false);
+      if (window.GuildReactReset) window.GuildReactReset(4000); else renderCrew({});
+      status('kahin atka', 'done');
+    });
+  }
+
+  /* --------------------------------------------------------------- keys sheet */
+  function openSheet() { $('sheet').hidden = false; renderProviders(); autoLoadModels(); updateOnDot(); }
+  if (/[?&]sheet=1/.test(location.search)) setTimeout(openSheet, 500);
+  function closeSheet() { $('sheet').hidden = true; }
+
+  var showAllProviders = false;
+  setTimeout(updateOnDot, 1200);
+  setTimeout(loadAssignments, 900);
+
+  function renderProviders() {
+    var box = $('plist');
+    box.innerHTML = '';
+    var hidden = [];
+    Object.keys(PROVIDERS).forEach(function (id) {
+      /* Groq is the one he uses; anything with a saved key stays open, the rest wait behind one line */
+      if (id !== 'groq' && !state.keys[id] && !showAllProviders) { hidden.push(id); return; }
+      var p = PROVIDERS[id];
+      var row = document.createElement('div');
+      row.className = 'prow' + (p.keyless ? ' free' : '');
+      var top = document.createElement('div');
+      top.className = 'prow-top';
+      var name = document.createElement('span'); name.className = 'pname'; name.textContent = p.label;
+      var note = document.createElement('span'); note.className = 'pnote'; note.textContent = p.note || '';
+      top.appendChild(name); top.appendChild(note);
+      row.appendChild(top);
+
+      if (!p.keyless) {
+        var inp = document.createElement('input');
+        inp.type = 'password';
+        inp.autocomplete = 'off';
+        inp.spellcheck = false;
+        inp.placeholder = p.prefix ? p.prefix + '…' : 'key paste karo';
+        inp.value = state.keys[id] || '';
+        inp.addEventListener('input', function () {
+          var v = inp.value.trim();
+          if (v) state.keys[id] = v; else delete state.keys[id];
+        });
+        row.appendChild(inp);
+      }
+
+      var sel = document.createElement('select');
+      var haveKey = !!state.keys[id];
+      var list = state.settings.modelList[id] || [];
+      if (!haveKey) list = [''];
+      else if (!list.length) list = [];
+      var current = state.settings.models[id] || list[0] || '';
+      if (!list.length) list = [''];
+      list.forEach(function (m) {
+        var o = document.createElement('option');
+        o.value = m;
+        o.textContent = m || (haveKey ? 'Fetching the list...' : 'add a key first, then the list appears');
+        if (m === current) o.selected = true;
+        sel.appendChild(o);
+      });
+      if (!haveKey || !state.settings.modelList[id]) sel.disabled = true;
+      sel.addEventListener('change', function () { state.settings.models[id] = sel.value; });
+      row.appendChild(sel);
+
+      var st = document.createElement('div');
+      st.className = 'pstat';
+      st.id = 'stat-' + id;
+      st.textContent = p.keyless ? 'works without a key' : (state.keys[id] ? 'key saved' : 'no key');
+      row.appendChild(st);
+
+      if (p.signup) {
+        var hint = document.createElement('div');
+        hint.className = 'khint';
+        hint.appendChild(document.createTextNode('Get it from: '));
+        var hl = document.createElement('a');
+        hl.href = p.signup; hl.target = '_blank'; hl.rel = 'noopener';
+        hl.textContent = p.signup.replace(/^https?:\/\//, '');
+        hint.appendChild(hl);
+        row.appendChild(hint);
+      }
+      if (!p.keyless) {
+        var sbtn = document.createElement('button');
+        sbtn.type = 'button';
+        sbtn.className = 'ksave';
+        sbtn.textContent = 'Save';
+        sbtn.addEventListener('click', function () {
+          var inp = row.querySelector('input');
+          if (inp) { var v = inp.value.trim(); if (v) state.keys[id] = v; else delete state.keys[id]; }
+          saveKeys(id);
+        });
+        row.appendChild(sbtn);
+      }
+      box.appendChild(row);
+    });
+    if (hidden.length) {
+      var more = document.createElement('button');
+      more.type = 'button';
+      more.className = 'kmore';
+      more.textContent = 'add another provider (' + hidden.length + ')';
+      more.addEventListener('click', function () { showAllProviders = true; renderProviders(); });
+      box.appendChild(more);
+    }
+  }
+
+  function saveKeys(only) {
+    writeJSON(LS_KEYS, state.keys);
+    writeJSON(LS_SET, state.settings);
+    var p = activeProvider() || firstKeyed();
+    if (p) { state.settings.provider = p; writeJSON(LS_SET, state.settings); }
+    updateKeyDot(); updateTally(); renderKeybar();
+    toast(only ? 'Saved, checking now' : 'Saved');
+
+    (only ? [only] : Object.keys(state.keys)).forEach(function (id) {
+      checkProvider(id);
+    });
+  }
+
+  /* models first, then one small chat call with the model the provider actually serves */
+  function checkProvider(id) {
+    var pcfg = PROVIDERS[id];
+    if (!pcfg || pcfg.keyless) return;
+    var stat = $('stat-' + id);
+    if (stat) { stat.className = 'pstat big'; stat.textContent = 'Fetching the model list...'; }
+    var cfg = providerCfg(id);
+    if (!cfg.key) {
+      if (stat) { stat.className = 'pstat bad big'; stat.textContent = 'Paste a key first'; }
+      return;
+    }
+    fetchModels(cfg).then(function (res) {
+      if (res.error || !res.models.length) {
+        var st0 = $('stat-' + id);
+        if (st0) { st0.className = 'pstat bad big'; st0.textContent = res.error || 'Models list khali aayi'; }
+        return;
+      }
+      state.settings.modelList[id] = res.models;
+      if (!state.settings.models[id] || res.models.indexOf(state.settings.models[id]) < 0) {
+        state.settings.models[id] = res.models[0];
+      }
+      writeJSON(LS_SET, state.settings);
+      renderProviders();
+      var st1 = $('stat-' + id);
+      if (st1) { st1.className = 'pstat big'; st1.textContent = res.models.length + ' models found, testing...'; }
+      var cfg2 = providerCfg(id);
+      apiChat(cfg2, [{ role: 'user', content: 'Reply with: OK' }], { maxTokens: 8, temperature: 0, timeout: 30000 })
+        .then(function () {
+          var st2 = $('stat-' + id);
+          if (st2) { st2.className = 'pstat ok big'; st2.textContent = 'Working: ' + state.settings.models[id]; }
+          updateKeyDot(); updateTally(); renderKeybar();
+        })
+        .catch(function (e) {
+          var st3 = $('stat-' + id);
+          if (st3) { st3.className = 'pstat bad big'; st3.textContent = 'The key is fine, but ' + state.settings.models[id] + ' did not reply: ' + trim((e && e.message) || String(e), 80); }
+        });
+    });
+  }
+
+  /* a key already in the browser: fill the real model list without touching the sheet */
+  function autoLoadModels() {
+    Object.keys(state.keys).forEach(function (id) {
+      if (!PROVIDERS[id] || PROVIDERS[id].keyless) return;
+      if (!state.keys[id]) return;
+      var known = state.settings.modelList[id];
+      if (known && known.length > 1) return;
+      fetchModels(providerCfg(id)).then(function (res) {
+        if (res.error || !res.models.length) return;
+        state.settings.modelList[id] = res.models;
+        if (!state.settings.models[id] || res.models.indexOf(state.settings.models[id]) < 0) {
+          state.settings.models[id] = res.models[0];
+        }
+        writeJSON(LS_SET, state.settings);
+        if (!$('sheet').hidden) renderProviders();
+      });
+    });
+  }
+
+  function applyPaste() {
+    var mapped = mapKeys(parseKeysBlock($('paste').value));
+    var found = Object.keys(mapped);
+    if (!found.length) { toast('No recognisable key found in that text'); return; }
+    found.forEach(function (p) { state.keys[p] = mapped[p]; });
+    writeJSON(LS_KEYS, state.keys);
+    renderProviders();
+    toast(found.length + ' key bhar gayi');
+  }
+
+  function renderKeybar() {
+    var old = document.getElementById('keybar');
+    if (old) old.parentNode.removeChild(old);
+    if (usableProviders().length) return;
+    var dock = document.querySelector('.dock');
+    if (!dock) return;
+    var bar = document.createElement('div');
+    bar.id = 'keybar';
+    bar.className = 'keybar';
+    var t = document.createElement('span');
+    t.textContent = 'Paste a key to start.';
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn'; b.textContent = 'Open Keys';
+    b.addEventListener('click', openSheet);
+    bar.appendChild(t); bar.appendChild(b);
+    dock.insertBefore(bar, dock.firstChild);
+  }
+
+  function updateKeyDot() {
+    $('kdot').classList.toggle('on', usableProviders().length > 0);
+  }
+
+  /* --------------------------------------------------------------------- pwa */
+  function setupPWA() {
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+      });
+    }
+    var btn = $('installBtn');
+    var deferred = null;
+    window.addEventListener('beforeinstallprompt', function (e) {
+      e.preventDefault();
+      deferred = e;
+      if (btn) btn.hidden = false;
+    });
+    if (btn) {
+      btn.addEventListener('click', function () {
+        if (!deferred) { toast('Choose "Add to Home screen" from the browser menu'); return; }
+        deferred.prompt();
+        deferred.userChoice.then(function () {
+          deferred = null;
+          btn.hidden = true;
+        });
+      });
+    }
+    window.addEventListener('appinstalled', function () {
+      if (btn) btn.hidden = true;
+      toast('Guild installed');
+    });
+    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
+      if (btn) btn.hidden = true;
+    }
+  }
+
+  /* -------------------------------------------------------------------- boot */
+  /* ---------------------------------------------------------------- status.json
+     The app has no live line to Main. This file in the repo is the source of
+     truth for "how many videos went out today"; Main keeps it current. */
+  var statusCache = { at: 0, data: null };
+  function loadStatus() {
+    var now = Date.now();
+    if (statusCache.data && now - statusCache.at < 60000) return Promise.resolve(statusCache.data);
+    return fetch('data/status.json?t=' + now, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        statusCache = { at: now, data: j || null };
+        return statusCache.data;
+      })
+      .catch(function () { statusCache = { at: now, data: null }; return null; });
+  }
+
+  var profileCache = { at: 0, data: null };
+  function loadProfile() {
+    var now = Date.now();
+    if (profileCache.data && now - profileCache.at < 300000) return Promise.resolve(profileCache.data);
+    return fetch('data/profile.json?t=' + now, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { profileCache = { at: now, data: j || null }; return profileCache.data; })
+      .catch(function () { profileCache = { at: now, data: null }; return null; });
+  }
+
+  var PRIVACY_RULE = 'Never state or guess his age, city, state, school, class, exams, family, health, address, phone number or money at home. If he asks about any of that, say you do not have it.';
+
+  function profileText() {
+    /* what he wrote on this device wins, and never leaves it */
+    var own = '';
+    try { own = localStorage.getItem(LS_PROFILE) || ''; } catch (e) {}
+    if (own) {
+      return ' What you know about him, from his own note on this device (the only source of truth about him): ' +
+        String(own).slice(0, 1400) + ' ' + PRIVACY_RULE;
+    }
+    var j = profileCache.data;
+    if (!j || !j.summary) {
+      return ' You have no profile data about him right now, so do not claim to know anything about his channels, clients or projects. ' + PRIVACY_RULE;
+    }
+    return ' What you know about him, from his profile file (the only source of truth about him): ' + String(j.summary).slice(0, 1400) + ' ' + PRIVACY_RULE;
+  }
+
+  var videoCache = { at: 0, data: null };
+  function loadVideos() {
+    var now = Date.now();
+    if (videoCache.data && now - videoCache.at < 120000) return Promise.resolve(videoCache.data);
+    try {
+      var own = JSON.parse(localStorage.getItem(LS_VIDEOS) || 'null');
+      if (own && own.videos) { videoCache = { at: now, data: own }; return Promise.resolve(own); }
+    } catch (e) {}
+    return fetch('data/videos.json?t=' + now, { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) { videoCache = { at: now, data: j || null }; return videoCache.data; })
+      .catch(function () { videoCache = { at: now, data: null }; return null; });
+  }
+
+  function videoAsk(text) {
+    return /\bvideo|videos|reel|section|topic|library|playlist|episode|uploaded|posted|kitne\s+video|kaun\s+si\s+video|kis\s+par/i.test(String(text || ''));
+  }
+
+  function norm(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
+
+  function videosFacts(j, query) {
+    if (!j) return 'You have no video index right now, so you do not know what videos exist. Say you cannot check the video library. Never invent a video, a count or a link.';
+    var list = (j.videos || []).filter(function (v) { return v && (v.title || v.topic); });
+    var upd = Date.parse(j.updated || '');
+    var hours = isFinite(upd) ? (Date.now() - upd) / 3600000 : 999;
+    var stale = hours > 24;
+    var words = norm(query).split(' ').filter(function (w) { return w.length > 2 && ['video', 'videos', 'give', 'me', 'the', 'like', 'about', 'which', 'what', 'how', 'many', 'kitne', 'bata', 'kaun', 'kis', 'par', 'wale', 'wala', 'show', 'list'].indexOf(w) < 0; });
+    var scored = list.map(function (v) {
+      var hay = norm(v.title) + ' ' + norm(v.topic) + ' ' + (v.tags || []).map(norm).join(' ') + ' ' + norm(v.channel);
+      var score = 0;
+      words.forEach(function (w) { if (hay.indexOf(w) >= 0) score += 1; });
+      return { v: v, score: score };
+    });
+    var hits = scored.filter(function (x) { return x.score > 0; }).sort(function (a, b) {
+      if (b.score !== a.score) return b.score - a.score;
+      return String(b.v.posted_at || '').localeCompare(String(a.v.posted_at || ''));
+    }).slice(0, 8).map(function (x) { return x.v; });
+
+    var out = [];
+    out.push('Video index: ' + list.length + ' videos in total, file updated ' + (isFinite(upd) ? Math.round(hours * 10) / 10 + ' hours ago' : 'at an unknown time') + '.');
+    if (stale) out.push('That is more than a day old, so say the index may be out of date before you answer.');
+    if (hits.length) {
+      out.push('Best matches for this question:');
+      hits.forEach(function (v) {
+        out.push('- "' + String(v.title || '').slice(0, 90) + '"' + (v.channel ? ' (' + v.channel + ')' : '') +
+          (v.posted_at ? ', ' + String(v.posted_at).slice(0, 10) : '') +
+          (v.tags && v.tags.length ? ', tags: ' + v.tags.join(' ') : '') +
+          (v.url ? ', ' + v.url : ''));
+      });
+    } else {
+      out.push('No video in the index matches this question. Say plainly that there is no video on that yet and offer to make one. Do not invent an entry or a link.');
+    }
+    out.push('Answer in his language, short. Use only these entries and their exact links.');
+    return out.join(' ');
+  }
+
+  function statusFacts(j) {
+    if (!j) return 'You have no status file right now, so you do not know how many videos went out today. Say you do not have today\'s numbers. Never invent a number.';
+    var upd = Date.parse(j.updated || '');
+    var hours = isFinite(upd) ? (Date.now() - upd) / 3600000 : 999;
+    var fresh = hours <= 24;
+    var n = typeof j.videos_today === 'number' ? j.videos_today : null;
+    var lines = [];
+    lines.push('Status file read at ' + new Date().toISOString() + '.');
+    lines.push('The file was updated ' + (isFinite(upd) ? Math.max(0, Math.round(hours * 10) / 10) + ' hours ago' : 'at an unknown time') + '.');
+    if (!fresh || n === null) {
+      lines.push('That is older than a day, so you do NOT have today\'s numbers. Say plainly that you do not have today\'s count. Never guess.');
+      return lines.join(' ');
+    }
+    lines.push('Videos that went out today: ' + n + '.');
+    var vids = (j.videos || []).filter(function (v) { return v && v.title; });
+    if (vids.length) {
+      var v = vids[0];
+      lines.push('The freshest one is "' + String(v.title).slice(0, 80) + '"' + (v.channel ? ' on ' + v.channel : '') + (v.url ? ' (' + v.url + ')' : '') + '.');
+    } else if (n === 0) {
+      lines.push('No video has gone out today yet.');
+    }
+    if (j.note) lines.push('Note from him: ' + String(j.note).slice(0, 120));
+    lines.push('Answer in one short spoken sentence: the count, then the freshest video. Say how fresh the numbers are only if he asks.');
+    return lines.join(' ');
+  }
+
+  var STATUS_AGENTS = { reel: 1, anvil: 1 };
+
+  function sha256hex(text) {
+    var enc = new TextEncoder().encode(text);
+    return crypto.subtle.digest('SHA-256', enc).then(function (buf) {
+      var b = new Uint8Array(buf), out = '';
+      for (var i = 0; i < b.length; i++) out += ('0' + b[i].toString(16)).slice(-2);
+      return out;
+    });
+  }
+
+  function unlockedAlready() {
+    try { return localStorage.getItem(LS_GATE) === 'ok'; } catch (e) { return false; }
+  }
+
+  var gateSalt = GATE_SALT;
+
+  /* the video library ships encrypted, and only the access code opens it: it is
+     decrypted once into this device's own storage and never served in the clear */
+  function seedVideos(code) {
+    try { if (localStorage.getItem(LS_VIDEOS)) return Promise.resolve(); } catch (e) { return Promise.resolve(); }
+    return fetch('data/videos.enc?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (!j || !j.ct) return;
+        var enc = new TextEncoder();
+        var b64 = function (str) {
+          var bin = atob(str), out = new Uint8Array(bin.length);
+          for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+          return out;
+        };
+        return crypto.subtle.importKey('raw', enc.encode(code), { name: 'PBKDF2' }, false, ['deriveKey'])
+          .then(function (base) {
+            return crypto.subtle.deriveKey(
+              { name: 'PBKDF2', salt: b64(j.salt), iterations: j.iter || 200000, hash: 'SHA-256' },
+              base, { name: 'AES-GCM', length: 256 }, false, ['decrypt']);
+          })
+          .then(function (key) {
+            return crypto.subtle.decrypt(
+              { name: 'AES-GCM', iv: b64(j.iv), tagLength: 128 },
+              key, (function () {
+                var ct = b64(j.ct), tag = b64(j.tag), buf = new Uint8Array(ct.length + tag.length);
+                buf.set(ct, 0); buf.set(tag, ct.length); return buf;
+              })());
+          })
+          .then(function (plain) {
+            var text = new TextDecoder().decode(plain);
+            var data = JSON.parse(text);
+            try { localStorage.setItem(LS_VIDEOS, JSON.stringify(data)); } catch (e) {}
+            videoCache = { at: 0, data: data };
+          });
+      })
+      .catch(function () {});
+  }
+
+  /* the hash file can be swapped without touching the bundle */
+  function loadGate() {
+    return fetch('data/gate.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (j) {
+        if (j && j.salt && j.hash) { gateSalt = String(j.salt); GATE_HASH = String(j.hash); }
+      })
+      .catch(function () {});
+  }
+
+  function showGate() {
+    var box = document.getElementById('gate');
+    var inp = document.getElementById('gateCode');
+    var go = document.getElementById('gateGo');
+    var err = document.getElementById('gateErr');
+    document.body.classList.add('locked');
+    if (!box || !inp || !go) return;
+    loadGate();
+    setTimeout(function () { try { inp.focus(); } catch (e) {} }, 60);
+    var busy = false;
+    function tryCode() {
+      if (busy) return;
+      var v = (inp.value || '').trim();
+      if (!v) return;
+      busy = true;
+      sha256hex(gateSalt + ':' + v).then(function (h) {
+        busy = false;
+        if (h === GATE_HASH) {
+          try { localStorage.setItem(LS_GATE, 'ok'); } catch (e) {}
+          seedVideos(v);
+          document.body.classList.remove('locked');
+          inp.value = '';
+          boot();
+        } else {
+          if (err) err.hidden = false;
+          inp.value = '';
+          try { inp.focus(); } catch (e) {}
+        }
+      }).catch(function () { busy = false; });
+    }
+    go.addEventListener('click', tryCode);
+    inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') tryCode(); });
+    inp.addEventListener('input', function () { if (err) err.hidden = true; });
+  }
+
+  function boot() {
+    if (!unlockedAlready()) { showGate(); return; }
+    /* the composer is wired first, before anything else can throw: a dead send
+       button is the worst failure this app has */
+    var job0 = $('job');
+    var form0 = $('form');
+    if (form0 && job0) {
+      form0.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (state.busy) { toast('A job is running, wait'); return; }
+        var text = job0.value.trim();
+        if (!text) { nudge(); toast('Write the job first'); return; }
+        var src = (Date.now() - lastPttAt < 20000) ? 'ptt' : 'gesture';
+        if (!sendGate(src, text)) { job0.value = ''; return; }
+        if (asksForHindi(text)) setLangOverride('hindi');
+        else if (asksForEnglish(text)) setLangOverride('english');
+        job0.value = '';
+        addMsg({ who: 'me', text: text });
+        startRun(text);
+      });
+    }
+    try { bootRest(); } catch (err) {
+      if (window.GuildDbg) window.GuildDbg('boot: ' + String((err && err.message) || err).slice(0, 90));
+    }
+  }
+
+  function bootRest() {
+    loadState();
+    renderCrew({}, true);
+    renderChat();
+    updateKeyDot();
+    renderKeybar();
+    setupPWA();
+
+    var p = activeProvider();
+    if (p && PROVIDERS[p].keyless) status('Running on Pollinations · no key, slower', null);
+    else if (p) status(PROVIDERS[p].label + ' se chalu', null);
+    else status('no key yet, add one in Keys', null);
+
+    var field = $('field');
+    var job = $('job');
+    function syncLabel() { field.classList.toggle('on', job.value.length > 0 || document.activeElement === job); }
+    job.addEventListener('focus', syncLabel);
+    job.addEventListener('blur', syncLabel);
+    job.addEventListener('input', function () {
+      syncLabel();
+      var hint = $('hint');
+      if (hint) hint.classList.toggle('off', job.value.length > 0);
+    });
+
+    $('keysBtn').addEventListener('click', openSheet);
+    $('saveKeys').addEventListener('click', saveKeys);
+    $('pasteBtn').addEventListener('click', applyPaste);
+    Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (el) {
+      el.addEventListener('click', closeSheet);
+    });
+
+    var jobEl = $('job');
+    if (jobEl) {
+      jobEl.addEventListener('focus', function () {
+        document.body.classList.add('kb');
+        setTimeout(function () { try { jobEl.scrollIntoView({ block: 'center' }); } catch (e) {} }, 350);
+      });
+      jobEl.addEventListener('blur', function () { document.body.classList.remove('kb'); });
+    }
+
+    /* Reed (mic) → agents → Echo (voice), one turn at a time */
+    var SR = root.SpeechRecognition || root.webkitSpeechRecognition;
+    var recog = null;
+    var listening = false;
+    var voiceMode = false;
+    var micBtn = $('mic');
+    var voiceChip = document.getElementById('voicechip');
+
+    function setVoiceChip() {
+      if (!voiceChip) return;
+      voiceChip.hidden = !voiceMode;
+      voiceChip.textContent = listening ? 'Listening…' : (voiceMode ? 'Voice mode on · tap to stop' : '');
+      voiceChip.classList.toggle('listening', listening);
+    }
+
+    function stopListening() {
+      if (recog && listening) { try { recog.stop(); } catch (e) {} }
+      listening = false;
+      if (micBtn) micBtn.classList.remove('on');
+      setVoiceChip();
+    }
+
+    function startListening() {
+      if (!SR || listening) return;
+      try {
+        recog = new SR();
+        recog.lang = 'hi-IN';
+        recog.interimResults = false;
+        recog.maxAlternatives = 1;
+        recog.onstart = function () {
+          listening = true;
+          if (micBtn) micBtn.classList.add('on');
+          status('Listening…', 'work');
+          setVoiceChip();
+        };
+        recog.onend = function () {
+          listening = false;
+          if (micBtn) micBtn.classList.remove('on');
+          if (!state.busy) status(voiceMode ? 'awaaz mode on' : 'ready', null);
+          setVoiceChip();
+        };
+        recog.onerror = function () {
+          listening = false;
+          if (micBtn) micBtn.classList.remove('on');
+          status('could not hear that', null);
+          setVoiceChip();
+        };
+        recog.onresult = function (ev) {
+          var text = ev.results && ev.results[0] && ev.results[0][0] && ev.results[0][0].transcript;
+          if (!text) return;
+          job.value = text;
+          syncLabel();
+          var hint3 = $('hint');
+          if (hint3) hint3.classList.add('off');
+          job.value = text;
+          syncLabel();
+          toast('Sun liya');
+        };
+        recog.start();
+      } catch (e) { toast('Mic did not start'); }
+    }
+
+    /* voice note only: one tap starts, one tap stops and sends. There is no
+       listening mode, so nothing in the thread can record or send on its own. */
+    if (micBtn) {
+      micBtn.hidden = false;
+      micBtn.addEventListener('click', function () {
+        if (vn.rec && vn.rec.state === 'recording') vnStop(); else vnStart();
+      });
+    }
+    if (SR) { try { if (recog) recog.abort(); } catch (e) {} }
+
+    if (voiceChip) {
+      voiceChip.addEventListener('click', function () {
+        voiceMode = false;
+        stopListening();
+        setVoiceChip();
+        status('ready', null);
+      });
+    }
+
+    function spokenSummary() {
+      var lastWriter = '';
+      for (var i = state.messages.length - 1; i >= 0; i--) {
+        var m = state.messages[i];
+        if (m.label && m.label.indexOf('Quill') === 0 && m.text) { lastWriter = m.text; break; }
+      }
+      var text = lastWriter || 'Done.';
+      text = String(text).replace(/[*#_`]/g, '').replace(/\s+/g, ' ').trim();
+      if (text.length > 700) {
+        var cut = text.slice(0, 700);
+        var dot = cut.lastIndexOf('. ');
+        text = dot > 300 ? cut.slice(0, dot + 1) : cut + '…';
+      }
+      return text;
+    }
+
+    function speakThenListen(text) {
+      if (!voiceMode) return;
+      speak(text, function () {
+        if (!voiceMode) return;
+        setTimeout(function () { if (voiceMode && !state.busy) startListening(); }, 500);
+      });
+    }
+
+    window.GuildOpenKeys = openSheet;
+    window.GuildModels = function (p) { return fetchModels(providerCfg(p || 'groq')); };
+    window.GuildToast = toast;
+    window.GuildVoice = { speakThenListen: speakThenListen, spokenSummary: spokenSummary, isOn: function () { return voiceMode; } };
+    window.GuildVoiceStart = function () {
+      if (!SR) return false;
+      voiceMode = true;
+      setVoiceChip();
+      startListening();
+      return true;
+    };
+
+    window.addEventListener('scroll', function () {
+      var h = document.documentElement.scrollHeight - window.innerHeight;
+      var p2 = h > 0 ? Math.min(1, window.scrollY / h) : 0;
+      $('progress').style.transform = 'scaleX(' + p2.toFixed(3) + ')';
+    }, { passive: true });
+
+    window.addEventListener('resize', function () { ensureScrollHint(); fitTalk(); }, { passive: true });
+    setTimeout(fitTalk, 300);
+    setTimeout(autoLoadModels, 900);
+    loadStatus();
+    setInterval(loadStatus, 300000);
+    loadProfile();
+    setInterval(loadProfile, 600000);
+
+    var about = document.getElementById('aboutMe');
+    if (about) {
+      try { about.value = localStorage.getItem(LS_PROFILE) || ''; } catch (e) {}
+      var saveAbout = function () {
+        try {
+          var v = about.value.trim();
+          if (v) localStorage.setItem(LS_PROFILE, v);
+          else localStorage.removeItem(LS_PROFILE);
+        } catch (e) {}
+        if (window.GuildToast) window.GuildToast('Saved on this phone');
+      };
+      about.addEventListener('blur', saveAbout);
+      about.addEventListener('change', saveAbout);
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape' && !$('sheet').hidden) closeSheet();
+    });
+  }
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+
+})(typeof window !== 'undefined' ? window : this);

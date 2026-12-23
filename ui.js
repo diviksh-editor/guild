@@ -1,0 +1,357 @@
+/* Guild v20 — pages, agent cards, avatars. Keeps app.js (the run path) untouched. */
+(function () {
+  'use strict';
+  var DESK = {
+    anvil: ['Anvil', 'planner', 'makes the plan'],
+    compass: ['Compass', 'researcher', 'finds the facts'],
+    quill: ['Quill', 'writer', 'writes it'],
+    lens: ['Lens', 'image', 'makes images'],
+    reel: ['Reel', 'video', 'not connected yet'],
+    echo: ['Echo', 'voice', 'makes the audio'],
+    reed: ['Reed', 'audio', 'checks audio files'],
+    assay: ['Assay', 'checker', 'checks the work']
+  };
+  function $(id) { return document.getElementById(id); }
+
+  /* ---------- pages ---------- */
+  function show(view) {
+    ['chat', 'agents', 'call', 'approvals'].forEach(function (v) {
+      var el = $('view-' + v);
+      if (el) el.hidden = (v !== view);
+    });
+    var navs = document.querySelectorAll('.navi');
+    for (var i = 0; i < navs.length; i++) navs[i].classList.toggle('on', navs[i].getAttribute('data-view') === view);
+    document.body.setAttribute('data-view', view);
+    window.scrollTo(0, 0);
+  }
+  var nav = $('nav');
+  if (nav) nav.addEventListener('click', function (e) {
+    var b = e.target.closest ? e.target.closest('.navi') : null;
+    if (b) show(b.getAttribute('data-view'));
+  });
+
+  /* ---------- one desk ---------- */
+  window.GuildShow = show;
+  window.GuildDesk = function (id) {
+    window.GuildDeskId = id;
+    var d = DESK[id] || [id, '', ''];
+    var name = $('deskName');
+    if (name) name.textContent = d[0];
+    var hi = $('hdrImg');
+    if (hi) hi.src = id + '-hi.webp?v=2';
+    var fb = $('faceBig');
+    if (fb) { var fbi = fb.querySelector('img'); if (fbi) fbi.src = id + '-hi.webp?v=2'; fb.hidden = true; }
+    if (window.GuildOpenThread) window.GuildOpenThread(id);
+    if (window.GuildReactDesk) window.GuildReactDesk(id);
+    show('chat');
+    var job = $('job');
+    if (job) { job.placeholder = d[0] + ', what should it do?'; }
+    if (window.GuildToast) window.GuildToast(d[0] + ' is open');
+  };
+
+  /* ---------- agent cards ---------- */
+  function decorate() {
+    var crew = $('crew');
+    if (!crew) return;
+    var cards = crew.querySelectorAll('.card');
+    for (var i = 0; i < cards.length; i++) {
+      var card = cards[i];
+      var id = card.getAttribute('data-agent');
+      var d = DESK[id] || [id, '', ''];
+      if (!card.querySelector('.cav')) {
+        var img = document.createElement('img');
+        img.className = 'cav';
+        img.src = id + '-512.webp?v=2';
+        img.alt = '';
+        img.loading = 'lazy';
+        card.insertBefore(img, card.firstChild);
+      }
+      if (!card.querySelector('.st')) {
+        var st = document.createElement('span');
+        st.className = 'st';
+        st.textContent = d[2];
+        card.appendChild(st);
+      }
+      if (!card.querySelector('.tag')) {
+        var tag = document.createElement('span');
+        tag.className = 'tag';
+        tag.textContent = card.classList.contains('keyneed') ? 'needs a key' : 'ready';
+        card.appendChild(tag);
+      }
+    }
+  }
+  var crew = $('crew');
+  if (crew && window.MutationObserver) {
+    new MutationObserver(decorate).observe(crew, { childList: true });
+  }
+  decorate();
+
+  /* ---------- search ---------- */
+  var search = $('agentSearch');
+  if (search) search.addEventListener('input', function () {
+    var q = search.value.trim().toLowerCase();
+    var cards = crew ? crew.querySelectorAll('.card') : [];
+    for (var i = 0; i < cards.length; i++) {
+      var id = cards[i].getAttribute('data-agent');
+      var d = DESK[id] || ['', '', ''];
+      var hay = (d.join(' ') + ' ' + id).toLowerCase();
+      cards[i].style.display = (!q || hay.indexOf(q) >= 0) ? '' : 'none';
+    }
+  });
+
+  /* ---------- call ---------- */
+  ['callBtn', 'callBtn2'].forEach(function (id) {
+    var b = $(id);
+    if (b) b.addEventListener('click', function () {
+      var hasKey = false;
+      try { var kk = JSON.parse(localStorage.getItem('guild.keys.v1') || '{}'); hasKey = !!(kk && kk.groq); } catch (e) { hasKey = false; }
+      if (!hasKey) {
+        if (window.GuildToast) window.GuildToast('Groq key chahiye — tap to open Settings');
+        var sheet = document.getElementById('sheet');
+        if (sheet) { sheet.hidden = false; if (window.GuildSpeech) {} }
+        if (window.GuildShow) window.GuildShow('chat');
+        return;
+      }
+      if (window.GuildCallStart) window.GuildCallStart(document.getElementById('deskName') ? (window.GuildDeskId || 'anvil') : 'anvil');
+      else show('call');
+    });
+  });
+  /* ---------- expanded face: the agent large, its own emotions under it ------ */
+  var fbig = $('faceBig');
+  var fbigImg = $('fbImg');
+  var fbigStage = $('fbStage');
+  var faceOpen = false;
+  var faceFrom = null;
+  var faceAgent = null;
+  var faceRig = null;
+
+  /* the same reaction rig the app and reactions.html use: the transparent face
+     plus CSS layers (lids, brows, blush, tear, sparkles). No video, no keying,
+     so nothing can lose its eyes or its crown. One state at a time. */
+  var EMO = ['idle', 'happy', 'thinking', 'done', 'angry', 'sad', 'listening'];
+  /* the flow clips we have, keyed with a clean matte. Anything not listed here
+     falls back to the CSS rig, so no character or emotion is ever empty. */
+  var CLIPS = {
+    anvil: EMO,
+    compass: EMO,
+    lens: EMO,
+    quill: ['idle', 'thinking', 'done', 'angry', 'sad', 'listening']
+  };
+
+  function buildRig(id) {
+    if (!fbigImg || !window.GuildRig) return null;
+    if (fbigImg.__rw && fbigImg.__rw.__agent !== id && fbigImg.__rw.parentNode) {
+      var old = fbigImg.__rw;
+      old.parentNode.replaceChild(fbigImg, old);
+      fbigImg.__rw = null;
+    }
+    var w = window.GuildRig(fbigImg, id);
+    if (!w) return null;
+    w.classList.add('noclip');
+    w.style.width = '100%';
+    w.style.height = '100%';
+    return w;
+  }
+
+  /* the video is taken out of the page, not just hidden: with no element there is
+     nothing that can draw a paused first frame or a play affordance */
+  function stopVideo() {
+    var st = fbigStage || $('fbStage');
+    if (!st) return;
+    var vs = st.querySelectorAll('video');
+    for (var i = 0; i < vs.length; i++) {
+      try { vs[i].pause(); } catch (e) {}
+      vs[i].removeAttribute('src');
+      if (vs[i].parentNode) vs[i].parentNode.removeChild(vs[i]);
+    }
+  }
+
+  /* one animation at a time: the clip if we have it, otherwise the CSS rig,
+     and whatever was showing is taken off screen first */
+  function playEmotion(state) {
+    var id = faceAgent || 'anvil';
+    var has = (CLIPS[id] || []).indexOf(state) >= 0;
+    if (!faceRig) faceRig = buildRig(id);
+    stopVideo();
+    if (has && fbigStage) {
+      if (faceRig) faceRig.style.visibility = 'hidden';
+      var v = document.createElement('video');
+      v.muted = true;
+      v.defaultMuted = true;
+      v.loop = true;
+      v.autoplay = true;
+      v.playsInline = true;
+      v.setAttribute('muted', '');
+      v.setAttribute('playsinline', '');
+      v.setAttribute('webkit-playsinline', '');
+      v.preload = 'auto';
+      v.onerror = function () { showRig(id, state); };
+      v.src = 'chars/emo/' + id + '-' + state + '.webm';
+      fbigStage.appendChild(v);
+      var pr = v.play();
+      if (pr && pr.catch) pr.catch(function () { showRig(id, state); });
+      return;
+    }
+    showRig(id, state);
+  }
+
+  function showRig(id, state) {
+    stopVideo();
+    if (!faceRig) faceRig = buildRig(id);
+    if (faceRig) faceRig.style.visibility = 'visible';
+    if (window.GuildRigState) window.GuildRigState(faceRig, id, state);
+  }
+
+  function openFace(id, fromEl) {
+    if (!fbig) return;
+    faceAgent = id || 'anvil';
+    faceFrom = fromEl || null;
+    if (fbigImg) {
+      fbigImg.hidden = false;
+      fbigImg.src = faceAgent + '-hi.webp?v=2';
+    }
+    stopVideo();
+    faceRig = buildRig(faceAgent);
+    if (faceRig) faceRig.style.visibility = 'visible';
+    if (window.GuildRigState) window.GuildRigState(faceRig, faceAgent, 'idle');
+    fbig.hidden = false;
+    fbig.setAttribute('aria-hidden', 'false');
+    buildEmotions(faceAgent);
+    document.body.classList.add('faceopen');
+    faceOpen = true;
+    var to = fbigStage ? fbigStage.getBoundingClientRect() : null;
+    var from = faceFrom ? faceFrom.getBoundingClientRect() : null;
+    if (fbigStage && to && from && to.width > 0 && from.width > 0) {
+      var dx = from.left - to.left;
+      var dy = from.top - to.top;
+      var sc = from.width / to.width;
+      fbigStage.style.animation = 'none';
+      fbigStage.style.transition = 'none';
+      fbigStage.style.transformOrigin = 'top left';
+      fbigStage.style.transform = 'translate(' + dx + 'px,' + dy + 'px) scale(' + sc + ')';
+      void fbigStage.offsetWidth;
+      fbigStage.style.transition = 'transform .34s cubic-bezier(.2,.8,.25,1)';
+      fbigStage.style.transform = 'translate(0px,0px) scale(1)';
+      setTimeout(function () {
+        fbigStage.style.transition = '';
+        fbigStage.style.transform = '';
+        fbigStage.style.transformOrigin = '';
+        fbigStage.style.animation = '';
+      }, 380);
+    }
+    try { history.pushState({ face: 1 }, ''); } catch (e) {}
+  }
+
+  function closeFace() {
+    if (!fbig || !faceOpen) return;
+    faceOpen = false;
+    document.body.classList.remove('faceopen');
+    fbig.hidden = true;
+    fbig.setAttribute('aria-hidden', 'true');
+    if (fbigStage) { fbigStage.style.transition = ''; fbigStage.style.transform = ''; fbigStage.style.animation = ''; }
+    stopVideo();
+    if (faceRig && window.GuildRigState) window.GuildRigState(faceRig, faceAgent, 'idle');
+    faceFrom = null;
+  }
+
+  function backFromFace() {
+    if (!faceOpen) return;
+    try { history.back(); } catch (e) { closeFace(); }
+    setTimeout(function () { if (faceOpen) closeFace(); }, 220);
+  }
+
+  window.GuildFaceOpen = openFace;
+  window.GuildFaceClose = closeFace;
+
+  var hf = $('hdrFace');
+  if (hf) hf.addEventListener('click', function () {
+    if (faceOpen) { backFromFace(); return; }
+    openFace(window.GuildDeskId || 'anvil', hf.querySelector('img') || hf);
+  });
+
+  /* the open agent's emotions, and only its own */
+  function buildEmotions(id) {
+    var row = document.getElementById('emRow');
+    if (!row) return;
+    row.innerHTML = '';
+    EMO.forEach(function (state) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'emo';
+      b.setAttribute('data-emotion', state);
+      b.textContent = state;
+      b.addEventListener('click', function () {
+        var all = row.querySelectorAll('.emo');
+        for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i] === b);
+        playEmotion(state);
+      });
+      row.appendChild(b);
+    });
+  }
+  window.GuildFaceEmotions = buildEmotions;
+  if (fbig) {
+    var fbk = $('fbBack');
+    if (fbk) fbk.addEventListener('click', function (ev) { ev.stopPropagation(); backFromFace(); });
+    fbig.addEventListener('click', function (ev) {
+      if (ev.target && ev.target.closest && ev.target.closest('#fbStage')) return;
+      if (ev.target && ev.target.closest && ev.target.closest('#emRow')) return;
+      backFromFace();
+    });
+  }
+  window.addEventListener('popstate', function () { if (faceOpen) closeFace(); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && faceOpen) backFromFace(); });
+
+  var stub = $('stubCall');
+  if (stub) stub.addEventListener('click', function () {
+    var ok = window.GuildVoiceStart ? window.GuildVoiceStart() : false;
+    if (ok) {
+      show('chat');
+      if (window.GuildToast) window.GuildToast('Go ahead, listening');
+    } else {
+      var h = $('callHead'), sub = $('callSub'), note = $('callNote');
+      if (h) h.textContent = 'Voice does not work in this browser';
+      if (sub) sub.textContent = 'Older browsers have no mic support. Open a newer Chrome, or type the job in Chat.';
+      stub.hidden = true;
+      if (note) note.textContent = 'Everything else works in Chat.';
+    }
+  });
+
+  /* ---------- install bar ---------- */
+  var bar = $('installBar');
+  var btn = $('installBtn');
+  if (btn && bar) {
+    var sync = function () { bar.style.display = btn.hidden ? 'none' : 'flex'; };
+    new MutationObserver(sync).observe(btn, { attributes: true, attributeFilter: ['hidden'] });
+    sync();
+  }
+
+  /* deep link: #agents, #call, #approvals */
+  var hash = (location.hash || '').replace('#', '');
+  if (['agents', 'call', 'approvals', 'chat'].indexOf(hash) >= 0) show(hash);
+
+  /* header face: always the hi-res cutout of the desk that is open */
+  function bootFace() {
+    var id = window.GuildDeskId || 'anvil';
+    var hi = $('hdrImg');
+    if (hi && hi.getAttribute('src') !== id + '-hi.webp?v=2') hi.src = id + '-hi.webp?v=2';
+    var fb = $('faceBig');
+    var fbi = fb ? fb.querySelector('img') : null;
+    if (fbi) fbi.src = id + '-hi.webp?v=2';
+  }
+  bootFace();
+  window.GuildBootFace = bootFace;
+
+  /* a new deploy takes over: reload once so the page is never half old, half new */
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', function () {
+      if (window.__guildReloaded) return;
+      window.__guildReloaded = 1;
+      location.reload();
+    });
+  }
+  var bm = $('buildMark');
+  if (bm && window.GUILD_BUILD) bm.textContent = 'build ' + window.GUILD_BUILD;
+
+  /* keep the composer above the nav */
+  document.body.style.paddingBottom = '84px';
+})();

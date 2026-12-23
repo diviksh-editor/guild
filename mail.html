@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Guild · Gmail padho</title>
+<meta name="theme-color" content="#f7f5f2">
+<link rel="stylesheet" href="light.css?v=21">
+<style>
+  [hidden] { display: none !important; }
+  .mailwrap { padding: 14px 16px 96px; }
+  .mailcard { background:#fff; border:1px solid var(--line-soft); border-radius:18px; padding:14px; margin:12px 0; }
+  .mailcard h2 { margin:0 0 6px; font-size:16px; font-weight:600; }
+  .mailcard p { margin:6px 0; font-size:13.5px; color:var(--ink-2); line-height:1.45; }
+  .gbtn { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--line); background:#fff; color:var(--ink);
+          font:inherit; font-size:14px; font-weight:600; padding:10px 16px; border-radius:22px; margin-top:8px; cursor:pointer; }
+  .gbtn.primary { background:var(--copper,#16130f); border-color:transparent; color:#fff; }
+  .gbtn:active { transform:scale(.985); }
+  .who { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--ink-2); }
+  .dot { width:8px; height:8px; border-radius:50%; background:#3fae6a; display:inline-block; }
+  .dot.off { background:#c8c2ba; }
+  .msearch { display:flex; gap:8px; margin:10px 0 4px; }
+  .msearch input { flex:1; min-width:0; border:1px solid var(--line); border-radius:14px; padding:10px 12px; font:inherit; font-size:14px; background:#fff; }
+  .msg { background:#fff; border:1px solid var(--line-soft); border-radius:16px; padding:11px 13px; margin:9px 0; }
+  .msg .from { font-size:12.5px; color:var(--ink-3); letter-spacing:.01em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .msg .subj { font-size:14.5px; font-weight:600; margin:3px 0 3px; line-height:1.3; }
+  .msg .snip { font-size:13px; color:var(--ink-2); line-height:1.4; max-height:3.6em; overflow:hidden; }
+  .msg .date { font-size:11.5px; color:var(--ink-3); margin-top:5px; }
+  .note2 { font-size:12px; color:var(--ink-3); line-height:1.5; margin-top:10px; }
+  .warn { background:#f4f2ef; border:1px solid #d9d3cb; color:#8a4a2c; border-radius:14px; padding:11px 13px; font-size:13px; margin:10px 0; }
+  .ok { background:#eef7f0; border:1px solid #cfe7d6; color:#2f6b45; border-radius:14px; padding:11px 13px; font-size:13px; margin:10px 0; }
+  .skel { height:64px; border-radius:16px; background:linear-gradient(90deg,#f2efeb,#f8f6f3,#f2efeb); margin:9px 0; }
+</style>
+</head>
+<body>
+<header class="phead">
+  <a class="pav" href="./" aria-label="Wapas" style="display:grid;place-items:center;background:#fff;border:1px solid var(--line);text-decoration:none;color:var(--ink);font-size:18px">&larr;</a>
+  <div class="pwho">
+    <h1 class="pname">Gmail</h1>
+    <p class="prole" id="role">read only · no sending</p>
+  </div>
+</header>
+
+<div class="mailwrap">
+  <div class="mailcard">
+    <h2>Gmail se judo</h2>
+    <p>It asks Google for <b>read</b> access only (gmail.readonly). No permission to send, delete or change mail is requested.</p>
+    <div class="who"><span class="dot off" id="dot"></span><span id="whoami">not connected</span></div>
+    <button class="gbtn primary" id="connect" type="button">Sign in with Google</button>
+    <button class="gbtn" id="disconnect" type="button" hidden>Sign out</button>
+    <p class="note2" id="limits">Testing mode: only <b>jarvis.diviksh@gmail.com</b> can sign in. The token lasts one hour, then this button has to be pressed again. There is no client secret anywhere, it all runs in the browser.</p>
+  </div>
+
+  <div id="state"></div>
+
+  <div id="inbox" hidden>
+    <div class="msearch">
+      <input id="q" type="search" placeholder="Inbox me dhundo (jaise: invoice)" autocomplete="off">
+    </div>
+    <p class="note2" id="count"></p>
+    <div id="list"></div>
+  </div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+  /* Public values only. Client secret is never used in this flow. */
+  var CLIENT_ID = '485954394325-qe74fqk9qvhqoqj28uil1v6g88n1rne6.apps.googleusercontent.com';
+  var SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
+  var ALLOWED = 'jarvis.diviksh@gmail.com';
+  var SS = 'guild.gmail.token';
+
+  var $ = function (id) { return document.getElementById(id); };
+  var tok = null, acct = null, timer = null;
+
+  function setState(html) { $('state').innerHTML = html || ''; }
+  function who(on, label) {
+    $('dot').className = 'dot' + (on ? '' : ' off');
+    $('whoami').textContent = label;
+  }
+
+  function saved() {
+    try { return JSON.parse(sessionStorage.getItem(SS) || 'null'); } catch (e) { return null; }
+  }
+  function save(t) {
+    try { sessionStorage.setItem(SS, JSON.stringify(t)); } catch (e) {}
+  }
+  function forget() {
+    try { sessionStorage.removeItem(SS); } catch (e) {}
+    tok = null; acct = null;
+    who(false, 'not connected');
+    $('inbox').hidden = true;
+    $('disconnect').hidden = true;
+    $('connect').hidden = false;
+    setState('');
+  }
+
+  function api(path) {
+    return fetch('https://gmail.googleapis.com/gmail/v1/' + path, {
+      headers: { Authorization: 'Bearer ' + tok }
+    }).then(function (r) {
+      if (r.status === 401) {
+        var e = new Error('token khatam');
+        e.expired = true;
+        throw e;
+      }
+      return r.json().then(function (d) {
+        if (!r.ok) throw new Error((d && d.error && d.error.message) || ('HTTP ' + r.status));
+        return d;
+      });
+    });
+  }
+
+  function fail(e) {
+    if (e && e.expired) {
+      forget();
+      setState('<div class="warn"><b>Sign in dobara karo.</b> Google ka token 1 ghante me khatam ho jata hai. Neeche wala button dabao — 5 second ka kaam hai.</div>');
+      $('connect').hidden = false;
+      return;
+    }
+    var m = (e && e.message) || String(e);
+    var hint = '';
+    if (/not enabled|has not been used|disabled/i.test(m)) hint = 'The Gmail API is not enabled on that project.';
+    else if (/insufficient|scope/i.test(m)) hint = 'Not enough permission. Sign in again and tick Gmail read.';
+    else if (/Failed to fetch|NetworkError/i.test(m)) hint = 'The internet or an ad-blocker is blocking it.';
+    setState('<div class="warn"><b>Ruk gaya:</b> ' + esc(m) + (hint ? '<br>' + esc(hint) : '') + '</div>');
+  }
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+    });
+  }
+
+  function connected(t) {
+    tok = t.access_token;
+    var left = Math.max(0, Math.round((t.expires_at - Date.now()) / 60000));
+    api('users/me/profile').then(function (p) {
+      acct = p.emailAddress;
+      if (acct.toLowerCase() !== ALLOWED) {
+        forget();
+        setState('<div class="warn"><b>Ye account allowed nahi hai.</b> Abhi <b>' + esc(acct) + '</b> se sign in hua. Sirf <b>' + ALLOWED + '</b> se sign in karo — baaki Gmail nahi padhi jayegi.</div>');
+        return;
+      }
+      who(true, acct + ' · ' + left + ' min baaki');
+      $('connect').hidden = true;
+      $('disconnect').hidden = false;
+      $('inbox').hidden = false;
+      setState('<div class="ok">Jud gaya — <b>' + esc(acct) + '</b>. Sirf padhne ki permission hai.</div>');
+      load('');
+      clearInterval(timer);
+      timer = setInterval(function () {
+        var m = Math.max(0, Math.round((t.expires_at - Date.now()) / 60000));
+        if (m <= 0) { clearInterval(timer); fail({ expired: true }); return; }
+        who(true, acct + ' · ' + m + ' min baaki');
+      }, 30000);
+    }).catch(fail);
+  }
+
+  function startConnect() {
+    if (!window.google || !google.accounts || !google.accounts.oauth2) {
+      setState('<div class="warn">Google ka script load nahi hua. Internet check karo, phir page refresh karo.</div>');
+      return;
+    }
+    var tc = google.accounts.oauth2.initTokenClient({
+      client_id: CLIENT_ID,
+      scope: SCOPE,
+      ux_mode: 'popup',
+      callback: function (resp) {
+        if (resp && resp.access_token) {
+          connected({ access_token: resp.access_token, expires_at: Date.now() + (resp.expires_in ? resp.expires_in * 1000 : 3500000) });
+        } else if (resp && resp.error) {
+          setState('<div class="warn"><b>Sign in failed:</b> ' + esc(resp.error) + (resp.error === 'access_denied' ? ' — you have to press Allow in the permission box.' : '') + '</div>');
+        }
+      }
+    });
+    tc.requestAccessToken();
+  }
+
+  function load(q) {
+    $('list').innerHTML = '<div class="skel"></div><div class="skel"></div><div class="skel"></div>';
+    $('count').textContent = 'reading…';
+    var path = 'users/me/messages?maxResults=12&labelIds=INBOX' + (q ? '&q=' + encodeURIComponent(q) : '');
+    api(path).then(function (d) {
+      var ids = (d.messages || []).map(function (m) { return m.id; });
+      if (!ids.length) {
+        $('list').innerHTML = '';
+        $('count').textContent = q ? 'nothing found for that search.' : 'the inbox is empty.';
+        return;
+      }
+      return Promise.all(ids.map(function (id) {
+        return api('users/me/messages/' + id + '?format=metadata&metadataHeaders=From&metadataHeaders=Subject&metadataHeaders=Date')
+          .catch(function () { return null; });
+      })).then(function (rows) {
+        var html = '';
+        rows.forEach(function (m) {
+          if (!m) return;
+          var h = {};
+          ((m.payload && m.payload.headers) || []).forEach(function (x) { h[(x.name || '').toLowerCase()] = x.value; });
+          html += '<div class="msg">' +
+            '<div class="from">' + esc(h.from || '') + '</div>' +
+            '<div class="subj">' + esc(h.subject || '(no subject)') + '</div>' +
+            '<div class="snip">' + esc(m.snippet || '') + '</div>' +
+            '<div class="date">' + esc(h.date || '') + '</div>' +
+            '</div>';
+        });
+        $('list').innerHTML = html;
+        $('count').textContent = rows.filter(Boolean).length + ' messages shown' + (q ? ' (for "' + q + '")' : ' — newest in the inbox');
+      });
+    }).catch(fail);
+  }
+
+  $('connect').addEventListener('click', startConnect);
+  $('disconnect').addEventListener('click', function () {
+    if (tok && window.google && google.accounts && google.accounts.oauth2) {
+      try { google.accounts.oauth2.revoke(tok, function () {}); } catch (e) {}
+    }
+    forget();
+    setState('<div class="ok">Sign out ho gaya. Token browser se hata diya.</div>');
+  });
+
+  var qt = null;
+  $('q').addEventListener('input', function () {
+    clearTimeout(qt);
+    var v = $('q').value.trim();
+    qt = setTimeout(function () { if (tok) load(v); }, 500);
+  });
+
+  var s = saved();
+  if (s && s.access_token && s.expires_at > Date.now() + 60000) {
+    connected(s);
+  } else {
+    who(false, 'not connected');
+  }
+})();
+</script>
+<script src="https://accounts.google.com/gsi/client" async defer></script>
+</body>
+</html>
