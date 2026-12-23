@@ -140,7 +140,7 @@
       acct = p.emailAddress;
       if (acct.toLowerCase() !== ALLOWED) {
         forget();
-        setState('<div class="warn"><b>This account is not allowed.</b> Signed in as <b>' + esc(acct) + '</b>. Sign in with the owner's account only — baaki Gmail nahi padhi jayegi.</div>');
+        setState('<div class="warn"><b>This account is not allowed.</b> Signed in as <b>' + esc(acct) + '</b>. Sign in with the owner's account only. No other Gmail is read.</div>');
         return;
       }
       who(true, acct + ' · ' + left + ' min baaki');
