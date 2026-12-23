@@ -482,7 +482,7 @@
     if (/(thumbnail|image|photo|poster|chitra|design)/i.test(job)) {
       steps.push({ agent: 'compass', goal: 'Collect the facts and reference points this job needs.' });
       steps.push({ agent: 'quill', goal: 'Write the full text deliverable for this job: ' + trim(job, 110) });
-      steps.push({ agent: 'lens', goal: 'Ek image jo job ke hisaab se bane: ' + trim(job, 90) });
+      steps.push({ agent: 'lens', goal: 'Make an image that fits this job: ' + trim(job, 90) });
     } else if (/(voice|audio|suno|bol ke|tts|awaaz)/i.test(job)) {
       steps.push({ agent: 'quill', goal: 'Write the full text for this job: ' + trim(job, 110) });
       steps.push({ agent: 'echo', goal: 'Speak the finished text aloud.' });
@@ -639,7 +639,7 @@
               }
               if (!speakText) speakText = step.goal;
               if (typeof tools.speak === 'function') tools.speak(speakText);
-              done.push({ agent: step.agent, goal: step.goal, text: 'Voice se sunaya (' + speakText.split(/\s+/).length + ' shabd).' });
+              done.push({ agent: step.agent, goal: step.goal, text: 'Spoke it aloud (' + speakText.split(/\s+/).length + ' words).' });
               emit({ type: 'done', index: index, step: step, text: 'Reading it aloud in the phone voice.', speak: trim(speakText, 1400) });
               return Promise.resolve();
             }
@@ -1799,7 +1799,7 @@
         inp.type = 'password';
         inp.autocomplete = 'off';
         inp.spellcheck = false;
-        inp.placeholder = p.prefix ? p.prefix + '…' : 'key paste karo';
+        inp.placeholder = p.prefix ? p.prefix + '…' : 'paste a key';
         inp.value = state.keys[id] || '';
         inp.addEventListener('input', function () {
           var v = inp.value.trim();
@@ -1944,7 +1944,7 @@
     found.forEach(function (p) { state.keys[p] = mapped[p]; });
     writeJSON(LS_KEYS, state.keys);
     renderProviders();
-    toast(found.length + ' key bhar gayi');
+    toast(found.length + ' keys filled');
   }
 
   function renderKeybar() {
@@ -2350,7 +2350,7 @@
           if (hint3) hint3.classList.add('off');
           job.value = text;
           syncLabel();
-          toast('Sun liya');
+          toast('Heard it');
         };
         recog.start();
       } catch (e) { toast('Mic did not start'); }
