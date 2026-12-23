@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
 <link rel="stylesheet" href="style.css?v=37">
-<link rel="stylesheet" href="light.css?v=99">
+<link rel="stylesheet" href="light.css?v=100">
 </head>
 <body class="light locked">
 <script>try{if(localStorage.getItem('guild.gate.v1')==='ok')document.body.classList.remove('locked');}catch(e){}</script>
@@ -38,6 +38,12 @@
 <div class="shell">
 
   <!-- ============ CHAT ============ -->
+  <div class="topsw" id="topSw" aria-label="Sections">
+    <button type="button" class="swi on" data-view="chat">Agent</button>
+    <button type="button" class="swi" data-view="approvals">Approvals</button>
+    <span class="topsw-pip" id="topSwPip" aria-hidden="true"></span>
+  </div>
+
   <section class="view" id="view-chat">
     <header class="phead">
       <button class="hface" id="hdrFace" type="button" aria-label="Agent">
@@ -145,20 +151,6 @@
 
 </div>
 
-<nav class="nav" id="nav" aria-label="Pages">
-  <button type="button" class="navi on" data-view="chat">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M21 11.6c0 4.1-4 7.4-9 7.4-1.2 0-2.3-.2-3.3-.5L3.2 20.6l1.6-3.6C3.7 15.6 3 13.7 3 11.6 3 7.5 7 4.2 12 4.2s9 3.3 9 7.4z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-    <span>Chat</span>
-  </button>
-  <button type="button" class="navi" data-view="agents">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
-    <span>Agents</span>
-  </button>
-  <button type="button" class="navi" data-view="approvals">
-    <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M4.5 12.6 9.4 17.4 19.5 6.6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-    <span>Approvals</span>
-  </button>
-</nav>
 
 <div class="facebig" id="faceBig" hidden aria-hidden="true">
   <button class="fbBack" id="fbBack" type="button" aria-label="Back">
@@ -201,11 +193,11 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script>window.GUILD_BUILD = "v127";</script>
+<script>window.GUILD_BUILD = "v128";</script>
 <script src="voice.js?v=17"></script>
 <script src="app.js?v=98"></script>
 <script src="call.js?v=43"></script>
-<script src="ui.js?v=70"></script>
+<script src="ui.js?v=71"></script>
 <script src="react.js?v=12"></script>
 </body>
 </html>
