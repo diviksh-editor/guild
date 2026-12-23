@@ -43,7 +43,7 @@
 
 <div class="mailwrap">
   <div class="mailcard">
-    <h2>Gmail se judo</h2>
+    <h2>Connect Gmail</h2>
     <p>It asks Google for <b>read</b> access only (gmail.readonly). No permission to send, delete or change mail is requested.</p>
     <div class="who"><span class="dot off" id="dot"></span><span id="whoami">not connected</span></div>
     <button class="gbtn primary" id="connect" type="button">Sign in with Google</button>
@@ -55,7 +55,7 @@
 
   <div id="inbox" hidden>
     <div class="msearch">
-      <input id="q" type="search" placeholder="Inbox me dhundo (jaise: invoice)" autocomplete="off">
+      <input id="q" type="search" placeholder="Search the inbox (e.g. invoice)" autocomplete="off">
     </div>
     <p class="note2" id="count"></p>
     <div id="list"></div>
@@ -115,7 +115,7 @@
   function fail(e) {
     if (e && e.expired) {
       forget();
-      setState('<div class="warn"><b>Sign in dobara karo.</b> Google ka token 1 ghante me khatam ho jata hai. Neeche wala button dabao — 5 second ka kaam hai.</div>');
+      setState('<div class="warn"><b>Sign in again.</b> The Google token expires after an hour. Tap the button below, it takes 5 seconds.</div>');
       $('connect').hidden = false;
       return;
     }
@@ -124,7 +124,7 @@
     if (/not enabled|has not been used|disabled/i.test(m)) hint = 'The Gmail API is not enabled on that project.';
     else if (/insufficient|scope/i.test(m)) hint = 'Not enough permission. Sign in again and tick Gmail read.';
     else if (/Failed to fetch|NetworkError/i.test(m)) hint = 'The internet or an ad-blocker is blocking it.';
-    setState('<div class="warn"><b>Ruk gaya:</b> ' + esc(m) + (hint ? '<br>' + esc(hint) : '') + '</div>');
+    setState('<div class="warn"><b>Stopped:</b> ' + esc(m) + (hint ? '<br>' + esc(hint) : '') + '</div>');
   }
 
   function esc(s) {
@@ -140,14 +140,14 @@
       acct = p.emailAddress;
       if (acct.toLowerCase() !== ALLOWED) {
         forget();
-        setState('<div class="warn"><b>Ye account allowed nahi hai.</b> Abhi <b>' + esc(acct) + '</b> se sign in hua. Sirf <b>' + ALLOWED + '</b> se sign in karo — baaki Gmail nahi padhi jayegi.</div>');
+        setState('<div class="warn"><b>This account is not allowed.</b> Signed in as <b>' + esc(acct) + '</b>. Sign in with the owner's account only — baaki Gmail nahi padhi jayegi.</div>');
         return;
       }
       who(true, acct + ' · ' + left + ' min baaki');
       $('connect').hidden = true;
       $('disconnect').hidden = false;
       $('inbox').hidden = false;
-      setState('<div class="ok">Jud gaya — <b>' + esc(acct) + '</b>. Sirf padhne ki permission hai.</div>');
+      setState('<div class="ok">Connected — <b>' + esc(acct) + '</b>. Read-only permission.</div>');
       load('');
       clearInterval(timer);
       timer = setInterval(function () {
@@ -160,7 +160,7 @@
 
   function startConnect() {
     if (!window.google || !google.accounts || !google.accounts.oauth2) {
-      setState('<div class="warn">Google ka script load nahi hua. Internet check karo, phir page refresh karo.</div>');
+      setState('<div class="warn">The Google script did not load. Check the internet, then refresh the page.</div>');
       return;
     }
     var tc = google.accounts.oauth2.initTokenClient({
@@ -217,7 +217,7 @@
       try { google.accounts.oauth2.revoke(tok, function () {}); } catch (e) {}
     }
     forget();
-    setState('<div class="ok">Sign out ho gaya. Token browser se hata diya.</div>');
+    setState('<div class="ok">Signed out. The token was removed from the browser.</div>');
   });
 
   var qt = null;
