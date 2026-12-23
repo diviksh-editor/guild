@@ -191,6 +191,8 @@
       if (window.GuildDesk) window.GuildDesk(target);
       if (window.GuildShow) window.GuildShow('call');
       if (agents.indexOf(target) < 0) { agents.push(target); paint(); }
+      var ttl = document.getElementById('callNameText');
+      if (ttl) ttl.textContent = NAMES[target] || target;
     }
     reactAll('thinking');
     job.value = text;
