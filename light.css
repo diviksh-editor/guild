@@ -772,8 +772,8 @@ body[data-view="chat"] .shell { min-height: 0; height: 100vh; padding-bottom: 0;
   body[data-view="chat"] .shell { height: 100dvh; }
   #view-chat { height: calc(100dvh - 46px); }
 }
-/* the header is a sibling above the scroller, so it can never be overlapped */
-#view-chat .phead { position: relative; top: auto; background: #f7f5f2; }
+/* the header sits above the scroller; sticky stays for the keyboard-open case */
+#view-chat .phead { position: sticky; top: 46px; background: #f7f5f2; }
 #view-chat .talk { padding: 10px 0 14px; overscroll-behavior: contain; }
 /* the readiness dot belongs to the menu button, not floating in the header */
 #view-chat .phead .gear { position: relative; }
