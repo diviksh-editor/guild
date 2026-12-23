@@ -1080,15 +1080,13 @@
     var talk = $('talk');
     var dock = document.querySelector('#view-chat .dock');
     if (!talk || !dock) return;
-    var h = dock.offsetHeight || 0;
-    talk.style.paddingBottom = (h + 26) + 'px';
+    talk.style.paddingBottom = '';
   }
 
   function scrollDown() {
     requestAnimationFrame(function () {
       var talk = $('talk');
       if (talk && talk.scrollHeight > talk.clientHeight + 4) { talk.scrollTop = talk.scrollHeight; }
-      window.scrollTo(0, document.body.scrollHeight);
     });
   }
 
