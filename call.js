@@ -172,9 +172,26 @@
     agents.forEach(function (id) { if (window.GuildReact) window.GuildReact(id, st); });
   }
 
+  var AGENT_IDS = ['anvil', 'compass', 'quill', 'lens', 'reel', 'echo', 'reed', 'assay'];
+  /* "Anvil, aaj kya kya kara?" — the named agent takes the turn and owns the thread */
+  function namedAgent(text) {
+    var t = ' ' + String(text || '').toLowerCase() + ' ';
+    for (var i = 0; i < AGENT_IDS.length; i++) {
+      var id = AGENT_IDS[i];
+      if (new RegExp('[^a-z]' + id + '[^a-z]').test(t)) return id;
+    }
+    return '';
+  }
+
   function send(text) {
     var job = $('job');
     if (!job || !text) return;
+    var target = namedAgent(text);
+    if (target) {
+      if (window.GuildDesk) window.GuildDesk(target);
+      if (window.GuildShow) window.GuildShow('call');
+      if (agents.indexOf(target) < 0) { agents.push(target); paint(); }
+    }
     reactAll('thinking');
     job.value = text;
     job.dispatchEvent(new Event('input', { bubbles: true }));
@@ -192,7 +209,7 @@
         if (vt().sent) vt().tok = (Date.now() - vt().sent) / 1000;
         reactAll('done'); setTimeout(function () { reactAll('idle'); }, 2600);
         vtShow();
-        speak(ans, agents[0]);
+        speak(ans, target || agents[0]);
       }
       else if (waited > 45000) { clearInterval(iv); window.GuildVoiceTurn = false; reactAll('sad'); setTimeout(function () { reactAll('idle'); }, 3000); }
     }, 700);
@@ -543,6 +560,7 @@
   }
 
   window.GuildCallStart = function (id) {
+    window.GuildCallActive = true;
     agents = [id || 'anvil'];
     live = true; muted = false; speaker = true; micBlocked = false;
     if (window.GuildDesk) window.GuildDesk(id || 'anvil');
@@ -568,6 +586,7 @@
   };
 
   window.GuildCallEnd = function () {
+    window.GuildCallActive = false;
     stopListening();
     clearInterval(timer);
     clearTimeout(timer);
