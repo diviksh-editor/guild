@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
 <link rel="stylesheet" href="style.css?v=37">
-<link rel="stylesheet" href="light.css?v=102">
+<link rel="stylesheet" href="light.css?v=103">
 </head>
 <body class="light locked">
 <script>try{if(localStorage.getItem('guild.gate.v1')==='ok')document.body.classList.remove('locked');}catch(e){}</script>
@@ -27,7 +27,7 @@
 <div class="gate" id="gate">
   <div class="gatebox">
     <img class="gateart" src="anvil-hi.webp?v=2" alt="">
-    <h1 class="gatetitle">Guild</h1>
+    <h1 class="gatetitle wordmark">Guild</h1>
     <input class="gateinput" id="gateCode" type="password" autocomplete="off" autocapitalize="none"
            spellcheck="false" placeholder="Code" aria-label="Access code">
     <button class="btn wide" id="gateGo" type="button">Open</button>
@@ -39,6 +39,7 @@
 
   <!-- ============ CHAT ============ -->
   <div class="topsw" id="topSw" aria-label="Sections">
+    <span class="wordmark brand" aria-hidden="true">Guild</span>
     <button type="button" class="swi on" data-view="chat">Agent</button>
     <button type="button" class="swi" data-view="approvals">Approvals</button>
   </div>
@@ -192,7 +193,7 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script>window.GUILD_BUILD = "v132";</script>
+<script>window.GUILD_BUILD = "v133";</script>
 <script src="voice.js?v=17"></script>
 <script src="app.js?v=98"></script>
 <script src="call.js?v=43"></script>
