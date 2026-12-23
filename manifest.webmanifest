@@ -1,7 +1,7 @@
 {
   "name": "Guild",
   "short_name": "Guild",
-  "description": "Anvil, Compass, Quill, Lens, Reel, Echo, Reed aur Assay \u2014 ek chhota team jo kaam karta hai.",
+  "description": "Anvil, Compass, Quill, Lens, Reel, Echo, Reed and Assay \u2014 a small team that does the work.",
   "start_url": "./?src=pwa",
   "scope": "./",
   "display": "standalone",
