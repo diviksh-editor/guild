@@ -7,12 +7,37 @@
      Only providers whose API answers a browser request directly (CORS open).
      Each was checked from a page origin before it was added here. */
   var PROVIDERS = {
+    gemini: {
+      id: 'gemini', label: 'Gemini', prefix: 'AIza',
+      base: 'https://generativelanguage.googleapis.com/v1beta/openai',
+      models: ['gemini-4-carbon', 'gemini-4-neon', 'gemini-helium'],
+      fallback: ['gemini-4-carbon'],
+      note: 'free tier · strongest',
+      signup: 'https://aistudio.google.com/apikey',
+      terms: 'Google AI Studio keys are 18+'
+    },
+    zai: {
+      id: 'zai', label: 'Z.ai', prefix: '',
+      base: 'https://api.z.ai/api/paas/v4',
+      models: ['glm-4.6'],
+      fallback: ['glm-4.6'],
+      note: 'free tier',
+      signup: 'https://z.ai/manage-apikey/apikey-list'
+    },
+    cohere: {
+      id: 'cohere', label: 'Cohere', prefix: '',
+      base: 'https://api.cohere.com/compatibility/v1',
+      models: ['command-a-03-2025', 'command-r7b-12-2024'],
+      fallback: ['command-a-03-2025'],
+      note: 'free trial',
+      signup: 'https://dashboard.cohere.com/api-keys'
+    },
     groq: {
       id: 'groq', label: 'Groq', prefix: 'gsk_',
       base: 'https://api.groq.com/openai/v1',
       modelsUrl: 'https://api.groq.com/openai/v1/models',
       fallback: ['openai/gpt-oss-120b'],
-      note: 'free · fastest',
+      note: 'free · fastest', optional: true,
       signup: 'https://console.groq.com/keys'
     },
     openrouter: {
@@ -20,7 +45,7 @@
       base: 'https://openrouter.ai/api/v1',
       modelsUrl: 'https://openrouter.ai/api/v1/models',
       fallback: ['meta-llama/llama-3.3-70b-instruct:free'],
-      note: 'free models',
+      note: 'free models', optional: true,
       signup: 'https://openrouter.ai/keys'
     },
     cerebras: {
@@ -28,7 +53,7 @@
       base: 'https://api.cerebras.ai/v1',
       modelsUrl: 'https://api.cerebras.ai/v1/models',
       fallback: ['llama3.1-8b'],
-      note: 'free tier',
+      note: 'free tier', optional: true,
       signup: 'https://cloud.cerebras.ai'
     },
     huggingface: {
@@ -36,10 +61,21 @@
       base: 'https://router.huggingface.co/v1',
       modelsUrl: 'https://router.huggingface.co/v1/models',
       fallback: ['meta-llama/Llama-3.1-8B-Instruct'],
-      note: 'free token',
+      note: 'free token', optional: true,
       signup: 'https://huggingface.co/settings/tokens'
     }
   };
+
+  /* the chain he asked for: top model first, drop down on a limit, climb back when the window passes */
+  var CHAIN = ['gemini', 'zai', 'cohere', 'openrouter', 'groq'];
+  var LS_COOL = 'guild.cool.v1';
+  var coolUntil = {};
+  try { coolUntil = JSON.parse(localStorage.getItem(LS_COOL) || '{}') || {}; } catch (e) { coolUntil = {}; }
+  function coolSet(p, secs) {
+    coolUntil[p] = Date.now() + Math.max(5, secs) * 1000;
+    try { localStorage.setItem(LS_COOL, JSON.stringify(coolUntil)); } catch (e) {}
+  }
+  function coolOpen(p) { return !coolUntil[p] || coolUntil[p] <= Date.now(); }
 
   /* ------------------------------------------------------------------ workers
      One worker per real capability. wired:true means a real call works behind it
@@ -320,26 +356,43 @@
   function apiChat(cfg, messages, opts) {
     opts = opts || {};
     if (!opts.noLang) messages = withLang(messages, opts.langText);
-    var tries = 0;
-    function attempt() {
-      return apiChatOnce(cfg, messages, opts).catch(function (e) {
+    var order = [cfg];
+    CHAIN.forEach(function (p) {
+      if (p === cfg.id) return;
+      var c = providerCfg(p);
+      if (c && c.key) order.push(c);
+    });
+    var i = 0;
+    function finish(secs) {
+      if (window.GuildLimit) window.GuildLimit(secs || 60);
+      var err = new Error('limit: wait ' + (secs || 60) + 's');
+      err.status = 429;
+      err.rateLimited = true;
+      throw err;
+    }
+    function step() {
+      var c = order[i];
+      if (!c) finish(60);
+      if (i > 0 && !coolOpen(c.id)) { i++; return step(); }
+      return apiChatOnce(c, messages, opts).then(function (t) {
+        state.lastUsed = { provider: c.id, model: c.model };
+        if (window.GuildUsed) window.GuildUsed(c.id, c.model);
+        return t;
+      }).catch(function (e) {
         var msg = (e && e.message) || '';
         var limited = e && (e.status === 429 || e.status === 402
-          || /free limit|retry after|rate limit|too many requests/i.test(msg)
-          );
-        if (limited) {
-          /* never retry into a rate limit: say how long to wait and stop */
-          var secs = retryAfterSeconds(msg) || 60;
-          if (window.GuildLimit) window.GuildLimit(secs);
-          var err = new Error('limit: wait ' + secs + 's');
-          err.status = 429;
-          err.rateLimited = true;
-          throw err;
-        }
-        throw e;
+          || /free limit|retry after|rate limit|too many requests|quota|exceeded/i.test(msg));
+        if (!limited) throw e;
+        var secs = retryAfterSeconds(msg) || 60;
+        coolSet(c.id, secs);
+        var from = c, to = order[i + 1];
+        i++;
+        if (!to) finish(secs);
+        if (window.GuildShift) window.GuildShift(from.id, to.id, to.model);
+        return step();
       });
     }
-    return attempt();
+    return step();
   }
 
   function apiChatOnce(cfg, messages, opts) {
@@ -883,6 +936,26 @@
     var cfg = p ? providerCfg(p) : null;
     d.hidden = !(p && cfg && cfg.model);
   }
+
+  /* limit fallback: what he sees when a provider's limit hits */
+  function shiftLine(text) {
+    var talk = $('talk');
+    if (!talk) return;
+    var d = document.createElement('div');
+    d.className = 'shiftnote';
+    d.textContent = text;
+    talk.appendChild(d);
+    scrollDown();
+  }
+  window.GuildShift = function (fromP, toP, model) {
+    var to = PROVIDERS[toP] || {};
+    var lbl = to.label || toP;
+    shiftLine('Your limit reached, shifted on this model — ' + lbl + ' · ' + model);
+    status(lbl + ' · ' + model, null);
+  };
+  window.GuildUsed = function (p, model) {
+    state.lastUsed = { provider: p, model: model };
+  };
 
   function status(text, mode) {
     var row = $('status'), st = $('stext');
@@ -1603,7 +1676,8 @@
         image: (extra && extra.image) || '',
         speak: (extra && extra.speak) || '',
         needs: (extra && extra.needs) || '',
-        link: (extra && extra.link) || ''
+        link: (extra && extra.link) || '',
+        by: state.lastUsed || null
       });
       saveThreads();
       deskState('done');
@@ -1791,7 +1865,14 @@
       top.className = 'prow-top';
       var name = document.createElement('span'); name.className = 'pname'; name.textContent = p.label;
       var note = document.createElement('span'); note.className = 'pnote'; note.textContent = p.note || '';
-      top.appendChild(name); top.appendChild(note);
+      top.appendChild(name);
+      if (p.optional) {
+        var opt = document.createElement('span');
+        opt.className = 'popt';
+        opt.textContent = 'optional';
+        top.appendChild(opt);
+      }
+      top.appendChild(note);
       row.appendChild(top);
 
       if (!p.keyless) {
@@ -1832,6 +1913,12 @@
       st.textContent = p.keyless ? 'works without a key' : (state.keys[id] ? 'key saved' : 'no key');
       row.appendChild(st);
 
+      if (p.terms) {
+        var tl = document.createElement('div');
+        tl.className = 'khint';
+        tl.textContent = p.terms;
+        row.appendChild(tl);
+      }
       if (p.signup) {
         var hint = document.createElement('div');
         hint.className = 'khint';
