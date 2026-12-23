@@ -23,12 +23,6 @@
     for (var i = 0; i < sws.length; i++) sws[i].classList.toggle('on', sws[i].getAttribute('data-view') === view);
     var bar = $('topSw');
     if (bar) bar.hidden = (view === 'call' || view === 'agents');
-    var pip = $('topSwPip');
-    var on = document.querySelector('.swi.on');
-    if (pip && on) {
-      pip.style.width = on.offsetWidth + 'px';
-      pip.style.transform = 'translateX(' + on.offsetLeft + 'px)';
-    }
     document.body.setAttribute('data-view', view);
     window.scrollTo(0, 0);
   }
