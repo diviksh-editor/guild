@@ -627,17 +627,13 @@ body.locked { overflow: hidden; }
 .topsw[hidden] { display: none !important; }
 .swi {
   position: relative; z-index: 2; border: 0; background: transparent; font: inherit;
-  font-size: 13px; font-weight: 500; color: var(--ink-3);
-  padding: 7px 15px; border-radius: 999px; cursor: pointer;
-  transition: color 200ms ease, transform 130ms cubic-bezier(.2,.8,.3,1);
+  font-size: 13px; font-weight: 500; color: var(--ink-2);
+  padding: 7px 16px; border-radius: 999px; cursor: pointer;
+  transition: background-color 220ms cubic-bezier(.2,.9,.2,1), color 170ms ease, transform 130ms cubic-bezier(.2,.8,.3,1);
 }
-.swi.on { color: #fff; }
+.swi.on { background: #16130f; color: #fff; }
 .swi:active { transform: scale(.95); }
-.topsw-pip {
-  position: absolute; top: 7px; left: 0; height: 32px; width: 0;
-  border-radius: 999px; background: #16130f; z-index: 1;
-  transition: transform 280ms cubic-bezier(.2,.9,.2,1), width 280ms cubic-bezier(.2,.9,.2,1);
-}
+.topsw-pip { display: none; }
 .view { margin-top: 46px; min-height: calc(100vh - 46px); }
 .phead { top: 46px; }
 #view-call { margin-top: 0; }
