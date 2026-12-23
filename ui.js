@@ -19,14 +19,22 @@
       var el = $('view-' + v);
       if (el) el.hidden = (v !== view);
     });
-    var navs = document.querySelectorAll('.navi');
-    for (var i = 0; i < navs.length; i++) navs[i].classList.toggle('on', navs[i].getAttribute('data-view') === view);
+    var sws = document.querySelectorAll('.swi');
+    for (var i = 0; i < sws.length; i++) sws[i].classList.toggle('on', sws[i].getAttribute('data-view') === view);
+    var bar = $('topSw');
+    if (bar) bar.hidden = (view === 'call' || view === 'agents');
+    var pip = $('topSwPip');
+    var on = document.querySelector('.swi.on');
+    if (pip && on) {
+      pip.style.width = on.offsetWidth + 'px';
+      pip.style.transform = 'translateX(' + on.offsetLeft + 'px)';
+    }
     document.body.setAttribute('data-view', view);
     window.scrollTo(0, 0);
   }
-  var nav = $('nav');
+  var nav = $('topSw');
   if (nav) nav.addEventListener('click', function (e) {
-    var b = e.target.closest ? e.target.closest('.navi') : null;
+    var b = e.target.closest ? e.target.closest('.swi') : null;
     if (b) show(b.getAttribute('data-view'));
   });
 
