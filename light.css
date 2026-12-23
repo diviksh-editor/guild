@@ -743,3 +743,22 @@ input:focus, textarea:focus { border-color: #16130f; box-shadow: 0 0 0 3px rgba(
   transition: opacity 220ms ease;
 }
 .hface:active::after { opacity: .8; }
+
+
+/* ---------- wordmark: type only, Inter 600, tight tracking ---------- */
+.wordmark {
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  font-weight: 600;
+  letter-spacing: -.038em;
+  color: var(--ink);
+  font-feature-settings: "ss01" 1;
+}
+.wordmark.brand {
+  position: absolute; left: 16px; top: 50%; transform: translateY(-50%);
+  font-size: 15px; line-height: 1; pointer-events: none;
+  opacity: .92;
+}
+.gatetitle.wordmark {
+  font-size: 34px; line-height: 1.05; margin: 14px 0 18px;
+  letter-spacing: -.045em;
+}
