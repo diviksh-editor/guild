@@ -3,7 +3,7 @@
    cache fallback; only images and fonts are cache-first. That way a deploy shows
    up on the next open, and a dead connection still opens the last good shell. */
 
-const VERSION = 'guild-v122';
+const VERSION = 'guild-v123';
 const SHELL = [
   './',
   './index.html',
@@ -69,7 +69,7 @@ self.addEventListener('fetch', (event) => {
 
 /* push arrives from the Worker's cron or an agent finishing a job */
 self.addEventListener('push', (event) => {
-  let data = { title: 'Guild', body: 'Kaam ho gaya.', url: './' };
+  let data = { title: 'Guild', body: 'Job done.', url: './' };
   try { if (event.data) data = Object.assign(data, event.data.json()); } catch (e) {}
   event.waitUntil(
     self.registration.showNotification(data.title, {
