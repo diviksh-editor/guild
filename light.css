@@ -786,3 +786,7 @@ body[data-view="chat"] .shell { min-height: 0; height: 100vh; padding-bottom: 0;
 #view-chat .phead .callbtn.icon:hover { background: transparent; box-shadow: none; }
 /* the readiness dot is not a notification badge; it does not belong on the menu button */
 #view-chat .phead .kdot { display: none !important; }
+/* the header ends on a hairline so the thread reads as sliding under a surface */
+#view-chat .phead { border-bottom: 1px solid var(--line-soft); }
+/* the composer is one pill: no second box inside it */
+.composer .field { box-shadow: none; }
