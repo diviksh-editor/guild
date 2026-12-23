@@ -143,7 +143,7 @@
         setState('<div class="warn"><b>This account is not allowed.</b> Signed in as <b>' + esc(acct) + '</b>. Sign in with the owner's account only. No other Gmail is read.</div>');
         return;
       }
-      who(true, acct + ' · ' + left + ' min baaki');
+      who(true, acct + ' · ' + left + ' min left');
       $('connect').hidden = true;
       $('disconnect').hidden = false;
       $('inbox').hidden = false;
@@ -153,7 +153,7 @@
       timer = setInterval(function () {
         var m = Math.max(0, Math.round((t.expires_at - Date.now()) / 60000));
         if (m <= 0) { clearInterval(timer); fail({ expired: true }); return; }
-        who(true, acct + ' · ' + m + ' min baaki');
+        who(true, acct + ' · ' + m + ' min left');
       }, 30000);
     }).catch(fail);
   }
