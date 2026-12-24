@@ -106,7 +106,8 @@
       if (!card.querySelector('.tag')) {
         var tag = document.createElement('span');
         tag.className = 'tag';
-        tag.textContent = card.classList.contains('keyneed') ? 'needs a key' : 'ready';
+        var need = card.getAttribute('data-needs') || '';
+        tag.textContent = need ? (need + ' not connected') : 'ready';
         card.appendChild(tag);
       }
     }
