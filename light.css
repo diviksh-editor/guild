@@ -827,3 +827,28 @@ body.light[data-view="agents"] { padding-bottom: 0; }
 #talk figure.gen audio { width: 100%; display: block; }
 #talk figure.gen a.btn { margin-top: 8px; display: inline-block; }
 #talk .msg .bub.audio { font-size: 11.5px; color: var(--ink-3); background: none; border: 0; padding: 0 0 6px; }
+
+/* ---------- editing setup ---------- */
+.edwrap { padding: 4px 16px 100px; max-width: 520px; margin: 0 auto; }
+.edchans { display: flex; gap: 8px; margin: 6px 0 14px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+.edchip { border: 1px solid var(--line-soft); background: #fff; color: var(--ink); font: 500 12.5px/1 Inter, sans-serif; padding: 8px 13px; border-radius: 999px; white-space: nowrap; }
+.edchip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+.edprev { display: flex; justify-content: center; padding: 2px 0 16px; }
+.edframe { position: relative; border-radius: 16px; background: linear-gradient(160deg, #2b3138, #0f1114); overflow: hidden; }
+.edcap { position: absolute; left: 10px; right: 10px; text-align: center; font: 700 12px/1.15 Inter, sans-serif; }
+.edgroup { font: 600 11px/1 Inter, sans-serif; letter-spacing: .08em; text-transform: uppercase; color: #6d655c; margin: 22px 0 2px; }
+.edrow { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 11px 0; border-bottom: 1px solid var(--line-soft); }
+.edlbl { font: 400 13.5px/1.2 Inter, sans-serif; color: var(--ink); }
+.edseg { display: flex; gap: 2px; background: #f2efeb; border-radius: 11px; padding: 3px; }
+.edseg button { border: 0; background: transparent; font: 500 12px/1 Inter, sans-serif; color: #4a443d; padding: 7px 10px; border-radius: 8px; }
+.edseg button.on { background: var(--accent); color: #fff; }
+.edtoggle { width: 44px; height: 26px; border-radius: 999px; border: 0; background: #e3ded7; position: relative; padding: 0; flex: none; }
+.edtoggle.on { background: var(--accent); }
+.edtoggle i { position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff; transition: transform 160ms; }
+.edtoggle.on i { transform: translateX(18px); }
+.edrange { display: flex; align-items: center; gap: 8px; }
+.edrange input { width: 108px; }
+.edval { font: 500 12px/1 Inter, sans-serif; color: #4a443d; min-width: 44px; text-align: right; font-variant-numeric: tabular-nums; }
+.edpick { font: 500 12.5px/1 Inter, sans-serif; border: 1px solid var(--line-soft); border-radius: 10px; padding: 8px; background: #fff; color: var(--ink); max-width: 186px; }
+.edjson { margin-top: 24px; }
+.ednote { font: 12px/1.45 Inter, sans-serif; color: #6d655c; margin: 8px 0 0; }
