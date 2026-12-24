@@ -2493,7 +2493,8 @@
     s = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
     s = s.replace(/^\s{0,3}#{1,6}\s+(.+)$/gm, '<strong>$1</strong>');
     s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
-    s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+    /* only a real __bold__ pair, so snake_case and __dunder__ names survive */
+    s = s.replace(/(^|[^A-Za-z0-9_])__([^_]{1,120})__(?![A-Za-z0-9_])/g, '$1<strong>$2</strong>');
     s = s.replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>');
     s = s.replace(/`([^`]+)`/g, '$1');
     s = s.replace(/^\s*[-*]\s+/gm, '\u00b7 ');
