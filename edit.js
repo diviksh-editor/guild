@@ -24,25 +24,47 @@
   ];
   var SIZES = { '9:16': [1080, 1920], '1:1': [1080, 1080], '16:9': [1920, 1080] };
 
-  /* one profile for every render. Older builds kept one per channel; that is
-     folded into a single set of numbers here, once. */
+  /* One Editing screen. Underneath, one remembered profile per channel, applied
+     from the job itself: "Padhle Yaar" picks that channel's numbers, "History of
+     America" picks its own. No switcher on screen. */
   var all = read();
-  if (!all.profile) {
-    var seed = all._last && all[all._last] ? all[all._last] : (all['default'] || null);
-    if (!seed) {
-      var keys = Object.keys(all).filter(function (k) { return k.charAt(0) !== '_'; });
-      seed = keys.length ? all[keys[0]] : null;
-    }
-    all = { _v: 4, profile: seed || JSON.parse(JSON.stringify(DEFAULT)) };
+  if (!all.profiles) {
+    var seed = all.profile || all['default'] || null;
+    all = { _v: 5, profiles: { default: seed || JSON.parse(JSON.stringify(DEFAULT)) }, notes: {}, last: 'default' };
     write(all);
   }
+  all.profiles = all.profiles || {};
+  all.notes = all.notes || {};
+
+  function channels() {
+    var list = [{ id: 'default', name: 'Default' }];
+    try {
+      var a = (window.GuildAssignments && window.GuildAssignments()) || null;
+      (a || []).forEach(function (x) { if (x && x.id) list.push({ id: x.id, name: x.name || x.id }); });
+    } catch (e) {}
+    return list;
+  }
+  function channelFor(text) {
+    var t = String(text || '').toLowerCase();
+    var hit = 'default';
+    channels().forEach(function (c) {
+      if (c.id === 'default') return;
+      var n = String(c.name).toLowerCase();
+      if (n && t.indexOf(n) >= 0) hit = c.id;
+    });
+    if (hit !== 'default') all.last = hit;
+    return hit;
+  }
+  function current() { return all.last || 'default'; }
   function profile() {
-    var p = all.profile;
+    var k = current();
+    if (!all.profiles[k]) all.profiles[k] = JSON.parse(JSON.stringify(DEFAULT));
+    var p = all.profiles[k];
     p.cap = p.cap || JSON.parse(JSON.stringify(DEFAULT.cap));
     p.music = p.music || JSON.parse(JSON.stringify(DEFAULT.music));
     return p;
   }
-  function save() { all._v = 4; write(all); }
+  function save() { all._v = 5; write(all); }
 
   /* ---------- one row: label on the left, control on the right ---------- */
   function row(label, control) {
@@ -119,6 +141,13 @@
     if (!wrap) return;
     wrap.innerHTML = '';
 
+    /* which channel's numbers these are, in one line */
+    var which = document.createElement('p');
+    which.className = 'edwhich';
+    var cur = channels().filter(function (c) { return c.id === current(); })[0];
+    which.textContent = 'Using ' + ((cur && cur.name) || 'Default') + ' numbers. A job that names a channel picks that one by itself.';
+    wrap.appendChild(which);
+
     /* live preview */
     var prev = document.createElement('div');
     prev.className = 'edprev';
@@ -186,7 +215,8 @@
     wrap.appendChild(note);
   }
 
-  function jobStyle() {
+  function jobStyle(jobText) {
+    if (jobText) channelFor(jobText);
     var p = profile();
     var size = SIZES[p.aspect] || SIZES['9:16'];
     var short = p.res === 720 ? 0.667 : 1;
@@ -225,7 +255,7 @@
     }
   }
 
-  window.GuildEditProfile = function () { return jobStyle(); };
+  window.GuildEditProfile = function (jobText) { return jobStyle(jobText); };
   window.GuildEditPaint = paint;
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint);
   else paint();
