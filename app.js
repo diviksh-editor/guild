@@ -191,6 +191,19 @@
 
   var SYSTEM = { anvil: HEAD_SYS, compass: RESEARCH_SYS, quill: WRITE_SYS, assay: CHECKER_SYS };
 
+  /* what each step does, in English, so he can read the plan and know what is
+     about to happen without asking */
+  var STEP_EN = {
+    compass: 'Gather information about the topic and who the video is for.',
+    quill: 'Write the script, with a beginning, middle and end.',
+    lens: 'Make a thumbnail for the video.',
+    finder: 'Find real pictures that are free to use.',
+    echo: 'Speak the script aloud as the voiceover.',
+    assay: 'Check whether the script and the picture are good.',
+    anvil: 'Plan the work and hand out the steps.',
+    reel: 'Put the video together.'
+  };
+
   var LS_KEYS = 'guild.keys.v1';
   /* the key must survive every deploy: this name never changes */
   var LS_KEYS_OLD = ['guild.keys', 'guild.keys.v2', 'guild_keys_v1', 'guild.keys.v1.bak'];
@@ -683,6 +696,9 @@
     } else if (/(voice|audio|suno|bol ke|tts|awaaz)/i.test(job)) {
       steps.push({ agent: 'quill', goal: 'Write the full text for this job: ' + trim(job, 110) });
       steps.push({ agent: 'echo', goal: 'Speak the finished text aloud.' });
+    } else if (/(video|reel|script)/i.test(job)) {
+      steps.push({ agent: 'compass', goal: 'Gather information about the topic and who the video is for.' });
+      steps.push({ agent: 'quill', goal: 'Write the script, with a beginning, middle and end.' });
     } else {
       steps.push({ agent: 'compass', goal: 'Collect the facts, names, numbers and dates this job needs.' });
       steps.push({ agent: 'quill', goal: 'Write the full deliverable for this job: ' + trim(job, 110) });
@@ -1870,7 +1886,7 @@
         li.style.animationDelay = (i * 45) + 'ms';
         var n = document.createElement('span'); n.className = 'n'; n.textContent = String(i + 1);
         var ag = document.createElement('span'); ag.className = 'ag'; ag.textContent = wname(s.agent);
-        var g = document.createElement('span'); g.textContent = s.goal;
+        var g = document.createElement('span'); g.textContent = STEP_EN[s.agent] || s.goal;
         li.appendChild(n); li.appendChild(ag); li.appendChild(g);
         list.appendChild(li);
       });
