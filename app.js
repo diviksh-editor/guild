@@ -1157,7 +1157,7 @@
     var m = String((e && e.message) || '');
     if (st === 404 || /not found|not supported|does not support|unsupported|only available/i.test(m)) return 'speech';
     if (st === 400 && /model|speech|tts|audio/i.test(m)) return 'speech';
-    if (st === 401 || st === 403) return 'key';
+    if (st === 401 || st === 403 || /api key|invalid_api_key|api_key_invalid/i.test(m)) return 'key';
     if (st === 429 || st === 402) return 'busy';
     if (/network ne roka|failed to fetch|load failed|cors/i.test(m)) return 'net';
     if (/no audio in the reply/i.test(m)) return 'speech';
