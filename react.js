@@ -237,16 +237,29 @@
   window.GuildRig = function (img, id) { return build(img, id); };
   window.GuildRigState = function (wrap, id, st) { if (wrap) apply(wrap, id, st || 'idle'); };
 
+  /* the ten real desks, and nothing else: a caller can hand this function any
+     string, so the id is checked here and never pasted into a selector raw */
+  var REACT_IDS = { anvil: 1, compass: 1, quill: 1, lens: 1, reel: 1, echo: 1, reed: 1, assay: 1, tally: 1, finder: 1 };
+  var REACT_STATES = { idle: 1, thinking: 1, done: 1, angry: 1, sad: 1, listening: 1 };
+
   /* public: set one agent's reaction */
   window.GuildReact = function (id, st) {
-    if (!id) return;
-    STATE[id] = st || 'idle';
-    var els = document.querySelectorAll('.card[data-agent="' + id + '"] img.cav, .ctile[data-agent="' + id + '"] img.cav, #deskAv');
+    var aid = String(id == null ? '' : id).toLowerCase().replace(/[^a-z]/g, '');
+    if (!REACT_IDS[aid]) return;
+    var s = String(st == null ? 'idle' : st).toLowerCase().replace(/[^a-z]/g, '');
+    if (!REACT_STATES[s]) s = 'idle';
+    STATE[aid] = s;
+    var els;
+    try {
+      els = document.querySelectorAll('.card[data-agent="' + aid + '"] img.cav, .ctile[data-agent="' + aid + '"] img.cav, #deskAv');
+    } catch (e) { return; }
     for (var i = 0; i < els.length; i++) {
       var img = els[i];
-      if (img.id === 'deskAv' && img.__agent && img.__agent !== id) continue;
-      var wrap = build(img, id);
-      if (wrap) apply(wrap, id, STATE[id]);
+      if (img.id === 'deskAv' && img.__agent && img.__agent !== aid) continue;
+      try {
+        var wrap = build(img, aid);
+        if (wrap) apply(wrap, aid, STATE[aid]);
+      } catch (e2) {}
     }
   };
 
@@ -310,7 +323,7 @@
   var m = /[?&]react=([^&]+)/.exec(location.search || '');
   /* off unless debug is switched on, and only for known agents: a crafted value
      used to reach the DOM as a selector and throw */
-  var REACT_OK = { anvil: 1, compass: 1, quill: 1, lens: 1, reel: 1, echo: 1, reed: 1, assay: 1, tally: 1, finder: 1 };
+  var REACT_OK = REACT_IDS;
   if (m && window.GuildDbgOn && window.GuildDbgOn()) {
     m[1].split(',').forEach(function (pair) {
       var bits = pair.split(':');
