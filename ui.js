@@ -54,6 +54,11 @@
   /* ---------- one desk ---------- */
   window.GuildShow = show;
   window.GuildDesk = function (id) {
+    /* a line typed for one agent must never be sent to another */
+    if (window.GuildDeskId && window.GuildDeskId !== id) {
+      var box = document.getElementById('job');
+      if (box) { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); }
+    }
     window.GuildDeskId = id;
     var d = DESK[id] || [id, '', ''];
     var name = $('deskName');
@@ -78,7 +83,7 @@
   function decorate() {
     var crew = $('crew');
     if (!crew) return;
-    var cards = crew.querySelectorAll('.card');
+    var cards = crew.querySelectorAll('.arow, .card, [data-agent]');
     for (var i = 0; i < cards.length; i++) {
       var card = cards[i];
       var id = card.getAttribute('data-agent');
