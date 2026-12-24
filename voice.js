@@ -445,6 +445,7 @@
 
   function speakGroq(text, agentId, onEnd) {
     try { window.__ttsWhy = 'trying groq'; } catch (e) {}
+    try { window.__voicePath = 'groq-orpheus/' + ((ttsCfg && ttsCfg.voice) || 'troy'); } catch (e) {}
     var pieces = chunk(text);
     var i = 0;
     var failed = false;
@@ -478,7 +479,12 @@
         var url = URL.createObjectURL(blob);
         playUrl(url, agentId, function (err) {
           setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 500);
-          if (err) { failed = true; ttsBusy = false; coolDown(); fallbackSynth(text, agentId, onEnd); return; }
+          if (err) {
+          failed = true; ttsBusy = false; coolDown();
+          sayOnce('groqVoiceFailed', 'Groq ki awaaz abhi nahi chal rahi, isliye phone ki awaaz se bol raha hoon. Key theek hai, awaaz ka model jawab nahi de raha.');
+          fallbackSynth(text, agentId, onEnd);
+          return;
+        }
           next();
         });
       }).catch(function (e) {
@@ -719,16 +725,67 @@
   }
 
 
+  /* Hinglish is Hindi said in Roman letters. Orpheus is English-only, so a
+     Hinglish line read by an English voice is the robot he is complaining about.
+     The language of the reply decides the voice, reply by reply. */
+  var HINDI_WORDS = /\b(hai|hain|ka|ki|ke|ko|se|mein|me|par|aur|nahi|haan|kya|kyun|tum|aap|main|hum|kar|karta|karti|karo|raha|rahi|rahe|hoga|hogi|tha|the|thi|bhi|abhi|kal|aaj|bahut|thoda|acha|accha|theek|bhai|yaar|matlab|chahiye|mila|milega|banaya|banao|bolo|bata|batao|samajh|dekho|dekh|karo)\b/gi;
+  function isHinglish(t) {
+    var s2 = String(t || '');
+    if (/[\u0900-\u097F]/.test(s2)) return true;
+    var hits = (s2.match(HINDI_WORDS) || []).length;
+    var words = s2.split(/\s+/).filter(Boolean).length || 1;
+    return hits >= 2 && hits / words > 0.08;
+  }
+  function hindiVoice() {
+    var vs = refresh() || [];
+    var best2 = null;
+    for (var i = 0; i < vs.length; i++) {
+      var l = String(lang(vs[i]) || '').toLowerCase();
+      var n = String(vs[i].name || '');
+      if (l.indexOf('hi') === 0) {
+        var rank = /hindi|हिन्दी|हिंदी/i.test(n) ? 2 : 1;
+        if (!best2 || rank > best2.rank) best2 = { v: vs[i], rank: rank, name: n, lang: l };
+      }
+    }
+    return best2;
+  }
+  window.GuildVoicePick = function (text) {
+    var hing = isHinglish(text);
+    if (hing) {
+      var hv = hindiVoice();
+      return { hinglish: true, engine: hv ? 'phone-hindi' : 'phone-no-hindi', voice: hv ? hv.name : (best(null) ? best(null).name : 'none'), lang: hv ? hv.lang : '' };
+    }
+    var key = groqKey();
+    return { hinglish: false, engine: (key && !ttsDown) ? 'groq-orpheus' : 'phone-english', voice: (key && !ttsDown) ? voiceFor(null) : (best(null) ? best(null).name : 'none') };
+  };
+
+  function sayOnce(flag, msg) {
+    try {
+      window.__said = window.__said || {};
+      if (window.__said[flag]) return;
+      window.__said[flag] = 1;
+    } catch (e) { return; }
+    try { if (window.GuildMsg) window.GuildMsg({ who: 'guild', label: 'Guild', text: msg, noVoice: true }); } catch (e) {}
+  }
+
   function speak(text, onEnd, opts) {
     var agentId = (opts && opts.agent) || null;
     var body = (opts && opts.full) ? String(text == null ? '' : text) : shorten(text);
     if (!body) { if (typeof onEnd === 'function') onEnd(); return false; }
     var key = groqKey();
-    /* Devanagari stays on the phone voice: Orpheus is English only */
-    var hindi = /[\u0900-\u097F]/.test(body);
-    /* no key is not his problem to solve mid-conversation: the phone's own
-       voice speaks instead, and nothing about keys is mentioned */
-    if (key && !hindi && !ttsDown) {
+    var hinglish = isHinglish(body);
+    if (hinglish) {
+      /* a Hindi line is read by a Hindi voice, or not at all by an English one */
+      var hv = hindiVoice();
+      if (!hv) {
+        sayOnce('noHindiVoice', 'Is phone par Hindi ki awaaz nahi hai, isliye Hindi jawab bol nahi paunga. Phone settings mein Hindi voice add karo, phir bolunga.');
+      } else {
+        try { window.__voicePath = 'phone-hindi/' + hv.name; } catch (e) {}
+        setLang('hi-IN');
+      }
+      return synthSpeak(text, onEnd, opts);
+    }
+    if (key && !ttsDown) {
       if (ttsBusy) { ttsChain.push({ text: body, agent: agentId, onEnd: onEnd }); return true; }
       speakGroq(body, agentId, onEnd);
       return true;
