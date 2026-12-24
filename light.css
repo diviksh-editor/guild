@@ -985,3 +985,10 @@ body.editing { overflow-x: hidden; }
   border: 0; border-radius: 8px; background: #16130f; color: #fff;
   font: 600 13px/1 Inter, sans-serif; letter-spacing: .01em; }
 .phead .edexport:active { opacity: .82; }
+
+/* error and limit messages must be readable at a glance: solid dark red with
+   white text, and the status line darker than the pale grey it was */
+.bub.err, .msg .bub.err { background: #8a1c0c !important; color: #fff !important;
+  border-color: #8a1c0c !important; font-weight: 500; opacity: 1 !important; }
+.bub.err * { color: #fff !important; }
+.statusline, .stext { color: #2b2620 !important; font-size: 13px; }
