@@ -1332,16 +1332,27 @@
                   emit({ type: 'done', index: index, step: step, text: 'Is line ke liye tasveer ka saaf vishay nahi mila, isliye banaayi nahi.', err: true });
                   return;
                 }
-                return imageTry(prompt).then(function (res) {
-                var url = res && res.url;
-                if (!url) {
-                  state.lastImageError = (res && res.error) || '';
-                  done.push({ agent: step.agent, goal: step.goal, text: '', imgFail: prompt });
-                  emit({ type: 'done', index: index, step: step, text: 'Image nahi bani.', imgFail: prompt });
-                  return;
-                }
-                done.push({ agent: step.agent, goal: step.goal, text: 'Image: ' + url + '\nPrompt: ' + trim(prompt, 200) });
-                emit({ type: 'done', index: index, step: step, text: 'Image ready, ' + trim(prompt, 120), image: url });
+                /* A real photo first: Commons, waited for, then Openverse. The
+                   free generator stamps its own name into the corner, and a
+                   stamped frame is not something he can send to a client, so it
+                   is the last resort and never silently. */
+                return cleanPhoto(prompt).then(function (ph) {
+                  if (ph && ph.url) {
+                    done.push({ agent: step.agent, goal: step.goal, text: 'Image: ' + ph.url + '\nCredit: ' + (ph.credit || ph.creator || '') + ' ' + (ph.license || '') });
+                    emit({ type: 'done', index: index, step: step, text: 'Photo mili: ' + trim(ph.title || prompt, 90) + ' (' + (ph.license || 'licence ke saath') + ')', image: ph.url });
+                    return;
+                  }
+                  return imageTry(prompt).then(function (res) {
+                    var url = res && res.url;
+                    if (!url || watermarked(url)) {
+                      state.lastImageError = (res && res.error) || (url ? 'watermarked' : '');
+                      done.push({ agent: step.agent, goal: step.goal, text: '', imgFail: prompt });
+                      emit({ type: 'done', index: index, step: step, text: 'Image step fail: sirf watermark wali image mili, woh main nahi lagata. Baaki run chalta rahega.', err: true });
+                      return;
+                    }
+                    done.push({ agent: step.agent, goal: step.goal, text: 'Image: ' + url + '\nPrompt: ' + trim(prompt, 200) });
+                    emit({ type: 'done', index: index, step: step, text: 'Image ready, ' + trim(prompt, 120), image: url });
+                  });
                 });
               });
             }
@@ -2834,6 +2845,20 @@
         });
         return out;
       });
+  }
+
+  /* a generator that burns its own name into the picture cannot be used in a
+     video he sends to a client */
+  function watermarked(url) {
+    return /pollinations/i.test(String(url || ''));
+  }
+
+  /* real photos first, and the first source is waited for rather than skipped */
+  function cleanPhoto(q) {
+    return commonsSearch(q).catch(function () { return []; }).then(function (list) {
+      if (list && list.length) return list[0];
+      return openversePhoto(q).catch(function () { return null; });
+    });
   }
 
   function finderSearch(q) {
