@@ -4706,7 +4706,13 @@
     });
   }
 
-  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
-  else boot();
+  function start() {
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+    else boot();
+  }
+  /* the vault opens first: nothing runs on the encrypted data until the passcode
+     is in, so the whole boot waits on it */
+  if (window.GuildBootGate) window.GuildBootGate.then(start).catch(start);
+  else start();
 
 })(typeof window !== 'undefined' ? window : this);
