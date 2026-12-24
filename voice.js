@@ -230,7 +230,13 @@
     var s = synth();
     if (!s || !queue.length) { finish(my); return; }
     var item = queue.shift();
-    var u = utter(item.text, best(item.agent), item.agent);
+    var vv = best(item.agent);
+    if (!vv) {
+      /* the phone had not loaded its voice list yet: load it, then speak */
+      try { refresh(); } catch (e) {}
+      vv = best(item.agent);
+    }
+    var u = utter(item.text, vv, item.agent);
     var done = false;
     u.onstart = function () { if (my === gen) notifyStart(item.agent); };
     function next() {
@@ -445,6 +451,25 @@
     onStart = (opts && typeof opts.onstart === 'function') ? opts.onstart : null;
     /* Android Chrome swallows the first syllable when speak() follows cancel() at once */
     setTimeout(function () { step(my); }, 110);
+    return true;
+  }
+
+  /* Android Chrome only lets speech start from a gesture. A reply arrives
+     seconds after the tap, so the engine is unlocked on the tap itself with a
+     silent utterance; without this the reply is silent on his phone. */
+  var primed = false;
+  function prime() {
+    var s = synth();
+    if (!s) return false;
+    try { s.resume(); } catch (e) {}
+    if (primed) return true;
+    try {
+      var u = new SpeechSynthesisUtterance(' ');
+      u.volume = 0;
+      u.rate = 2;
+      s.speak(u);
+      primed = true;
+    } catch (e) {}
     return true;
   }
 
@@ -727,7 +752,7 @@
   }
 
   window.GuildSpeech = {
-    speak: speak,
+    speak: speak, prime: prime,
     stop: stop,
     hush: hush,
     list: list,
