@@ -2455,7 +2455,7 @@
         state.building = true;
       }
     }
-    window.GuildStart = startRun;
+
     var p = activeProvider();
     var who = deskWho();
     var _prob = state.settings.probe || {};
@@ -3351,6 +3351,7 @@
       });
     }
 
+    window.GuildStart = startRun;
     window.GuildOpenKeys = openSheet;
     window.GuildModels = function (p) { return fetchModels(providerCfg(p || 'groq')); };
     window.GuildToast = toast;
