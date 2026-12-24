@@ -16,11 +16,6 @@
     voice: 'hi-IN-SwaraNeural', rate: '+0%',
     music: { on: true, db: -20 }
   };
-  var CHANNELS = [
-    { id: 'default', name: 'Default' },
-    { id: 'channel-a', name: 'Science' },
-    { id: 'channel-b', name: 'History' }
-  ];
   var VOICES = [
     ['hi-IN-SwaraNeural', 'Hindi · Swara'],
     ['hi-IN-MadhurNeural', 'Hindi · Madhur'],
@@ -29,26 +24,25 @@
   ];
   var SIZES = { '9:16': [1080, 1920], '1:1': [1080, 1080], '16:9': [1920, 1080] };
 
+  /* one profile for every render. Older builds kept one per channel; that is
+     folded into a single set of numbers here, once. */
   var all = read();
-  /* v155 briefly shipped 44px with no box; that was reverted, so undo it where it ran */
-  if (all._v === 2) {
-    Object.keys(all).forEach(function (k) {
-      if (k === '_last' || !all[k] || !all[k].cap) return;
-      if (all[k].cap.size === 44) all[k].cap.size = 64;
-      if (all[k].cap.box === false) all[k].cap.box = true;
-    });
-    all._v = 3;
+  if (!all.profile) {
+    var seed = all._last && all[all._last] ? all[all._last] : (all['default'] || null);
+    if (!seed) {
+      var keys = Object.keys(all).filter(function (k) { return k.charAt(0) !== '_'; });
+      seed = keys.length ? all[keys[0]] : null;
+    }
+    all = { _v: 4, profile: seed || JSON.parse(JSON.stringify(DEFAULT)) };
     write(all);
   }
-  var chan = all._last || 'default';
   function profile() {
-    if (!all[chan]) all[chan] = JSON.parse(JSON.stringify(DEFAULT));
-    var p = all[chan];
+    var p = all.profile;
     p.cap = p.cap || JSON.parse(JSON.stringify(DEFAULT.cap));
     p.music = p.music || JSON.parse(JSON.stringify(DEFAULT.music));
     return p;
   }
-  function save() { all._last = chan; write(all); }
+  function save() { all._v = 4; write(all); }
 
   /* ---------- one row: label on the left, control on the right ---------- */
   function row(label, control) {
@@ -124,19 +118,6 @@
     var wrap = $('edBody');
     if (!wrap) return;
     wrap.innerHTML = '';
-
-    /* channel chips */
-    var chips = document.createElement('div');
-    chips.className = 'edchans';
-    CHANNELS.forEach(function (c) {
-      var b = document.createElement('button');
-      b.type = 'button';
-      b.className = 'edchip' + (c.id === chan ? ' on' : '');
-      b.textContent = c.name;
-      b.addEventListener('click', function () { chan = c.id; save(); paint(); });
-      chips.appendChild(b);
-    });
-    wrap.appendChild(chips);
 
     /* live preview */
     var prev = document.createElement('div');
