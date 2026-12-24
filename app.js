@@ -880,6 +880,14 @@
       state.settings.models = set.models || {};
       state.settings.modelList = set.modelList || {};
     }
+    if (set) {
+      /* what the probe found last time: kept so it is never re-run on every message */
+      state.settings.probe = set.probe || {};
+      state.settings.probeSig = set.probeSig || {};
+      state.settings.ready = set.ready || null;
+      if (set.models) state.settings.models = set.models;
+      if (set.modelList) state.settings.modelList = set.modelList;
+    }
     state.assignments = readJSON(LS_ASSIGN, []) || [];
     state.threads = readJSON(LS_THREADS, {}) || {};
     state.messages = state.threads[state.desk] || readJSON(LS_CHAT, []) || [];
@@ -983,6 +991,127 @@
       if (fast) cfg.model = fast;
     }
     return cfg;
+  }
+
+  /* --------------------------------------------------------------- key probe
+     He pastes a key and the app finds the model itself: no list to choose from,
+     no dropdown. The first model that answers is the one it keeps, and it is
+     probed once, not on every message. Only two things can be said when it fails:
+     the key is wrong, or the provider is not answering. Nothing else. */
+  var PROBE_ORDER = ['groq', 'gemini', 'zai', 'cohere', 'openrouter', 'cerebras', 'huggingface'];
+  var PROBE_MAX = 3;
+  var PROBE_TIMEOUT = 12000;
+  var MSG_BAD_KEY = 'the key is wrong';
+  var MSG_NO_NET = 'the provider is not reachable right now';
+
+  function probeOnce(id, model) {
+    var cfg = providerCfg(id);
+    cfg.model = model;
+    return apiChatOnce(cfg, [{ role: 'user', content: 'Reply with OK' }], { maxTokens: 8, temperature: 0, timeout: PROBE_TIMEOUT })
+      .then(function () { return { ok: true }; })
+      .catch(function (e) {
+        var st = (e && e.status) || 0;
+        var m = String((e && e.message) || '');
+        if (/api key not valid|invalid api key|incorrect api key|invalid_api_key|unauthori[sz]ed|authentication|permission denied|forbidden|no auth credentials/i.test(m)) return { bad: true };
+        if (st === 401 || st === 403) return { bad: true };
+        if (/network ne roka|failed to fetch|load failed|cors|timed out/i.test(m)) return { net: true };
+        if (st === 429 || st === 402) return { limited: true };
+        if (st >= 500) return { net: true };
+        return { nomodel: true };
+      });
+  }
+
+  /* the models this provider will be asked for, in the order they are tried */
+  function probeList(id) {
+    var p = PROVIDERS[id] || {}, out = [];
+    function push(m) { if (m && out.indexOf(m) < 0) out.push(m); }
+    (p.models || []).forEach(push);
+    (p.fallback || []).forEach(push);
+    ((state.settings.modelList || {})[id] || []).forEach(push);
+    return out;
+  }
+
+  function probeProvider(id) {
+    var queue = probeList(id).slice(0, PROBE_MAX);
+    var net = false, limited = null, asked = false;
+    function attempt() {
+      var model = queue.shift();
+      if (!model) {
+        if (limited) return Promise.resolve({ ok: true, model: limited });
+        if (net) return Promise.resolve({ net: true });
+        if (asked) return Promise.resolve({ net: true });
+        /* none of the known ids answered: ask the provider what it serves now */
+        asked = true;
+        return fetchModels(providerCfg(id)).then(function (m) {
+          if (m.error) return /rejected \(40[13]\)/i.test(m.error) ? { bad: true } : { net: true };
+          state.settings.modelList[id] = m.models;
+          writeJSON(LS_SET, state.settings);
+          m.models.slice(0, PROBE_MAX).forEach(function (x) { if (queue.indexOf(x) < 0) queue.push(x); });
+          return attempt();
+        });
+      }
+      return probeOnce(id, model).then(function (r) {
+        if (r.ok) return { ok: true, model: model };
+        if (r.bad) return { bad: true };
+        if (r.net) net = true;
+        if (r.limited && !limited) limited = model;
+        return attempt();
+      });
+    }
+    return attempt();
+  }
+
+  function probeSigOf(id) { var k = String(state.keys[id] || ''); return k.slice(-4) + ':' + k.length; }
+
+  function probeRun(ids) {
+    state.settings.probe = state.settings.probe || {};
+    state.settings.probeSig = state.settings.probeSig || {};
+    var order = PROBE_ORDER.filter(function (x) { return ids.indexOf(x) >= 0 && state.keys[x]; });
+    var i = 0, net = false, bad = false;
+    function step() {
+      if (i >= order.length) return Promise.resolve({ ok: false, net: net, bad: bad });
+      var id = order[i++];
+      setStat(id, '', 'checking the key...');
+      return probeProvider(id).then(function (r) {
+        state.settings.probeSig[id] = probeSigOf(id);
+        if (r && r.ok) { state.settings.probe[id] = 'ok'; return { ok: true, provider: id, model: r.model }; }
+        if (r && r.bad) { bad = true; state.settings.probe[id] = 'key'; }
+        else { net = true; state.settings.probe[id] = 'net'; }
+        setStat(id, state.settings.probe[id], null);
+        return step();
+      });
+    }
+    return step().then(function (res) {
+      if (res.ok) {
+        state.settings.provider = res.provider;
+        state.settings.models[res.provider] = res.model;
+        state.settings.ready = res.provider;
+        state.settings.probe[res.provider] = 'ok';
+        state.settings.probeSig[res.provider] = probeSigOf(res.provider);
+      }
+      writeJSON(LS_SET, state.settings);
+      if (typeof $ === 'function' && $('sheet') && !$('sheet').hidden) renderProviders();
+      updateKeyDot(); updateTally(); renderKeybar();
+      return res;
+    });
+  }
+
+  function probeText(id) {
+    var st = (state.settings.probe || {})[id];
+    if (st === 'ok') return 'Ready';
+    if (st === 'key') return MSG_BAD_KEY;
+    if (st === 'net') return MSG_NO_NET;
+    return state.keys[id] ? 'not checked yet' : 'no key';
+  }
+  function probeClass(id) {
+    var st = (state.settings.probe || {})[id];
+    return st === 'ok' ? ' ok' : (st === 'key' ? ' bad' : '');
+  }
+  function setStat(id, kind, text) {
+    var el = $('stat-' + id);
+    if (!el) return;
+    el.className = 'pstat big' + (kind === 'ok' ? ' ok' : (kind === 'key' ? ' bad' : ''));
+    el.textContent = text || probeText(id);
   }
 
   function usableProviders() {
@@ -1686,6 +1815,19 @@
   function startRun(job) {
     var p = activeProvider();
     var who = deskWho();
+    var _prob = state.settings.probe || {};
+    var _keyed = Object.keys(state.keys).filter(function (k) { return PROVIDERS[k] && !PROVIDERS[k].keyless; });
+    if (_keyed.length && !state.settings.ready) {
+      var _bad = _keyed.some(function (k) { return _prob[k] === 'key'; });
+      var _net = _keyed.some(function (k) { return _prob[k] === 'net'; });
+      var _msg = _bad ? MSG_BAD_KEY : (_net ? MSG_NO_NET : '');
+      if (_msg) {
+        toast(_msg);
+        addMsg({ who: 'guild', label: who, text: _msg });
+        openSheet();
+        return;
+      }
+    }
     if (!p) {
       var keyed = firstKeyed();
       if (keyed) {
@@ -1932,6 +2074,7 @@
   var showAllProviders = false;
   setTimeout(updateOnDot, 1200);
   setTimeout(loadAssignments, 900);
+  setTimeout(probeSaved, 2200);
 
   function renderProviders() {
     var box = $('plist');
@@ -1971,28 +2114,10 @@
         row.appendChild(inp);
       }
 
-      var sel = document.createElement('select');
-      var haveKey = !!state.keys[id];
-      var list = state.settings.modelList[id] || [];
-      if (!haveKey) list = [''];
-      else if (!list.length) list = [];
-      var current = state.settings.models[id] || list[0] || '';
-      if (!list.length) list = [''];
-      list.forEach(function (m) {
-        var o = document.createElement('option');
-        o.value = m;
-        o.textContent = m || (haveKey ? 'Fetching the list...' : 'add a key first, then the list appears');
-        if (m === current) o.selected = true;
-        sel.appendChild(o);
-      });
-      if (!haveKey || !state.settings.modelList[id]) sel.disabled = true;
-      sel.addEventListener('change', function () { state.settings.models[id] = sel.value; });
-      row.appendChild(sel);
-
       var st = document.createElement('div');
-      st.className = 'pstat';
+      st.className = 'pstat' + (p.keyless ? '' : probeClass(id));
       st.id = 'stat-' + id;
-      st.textContent = p.keyless ? 'works without a key' : (state.keys[id] ? 'key saved' : 'no key');
+      st.textContent = p.keyless ? 'works without a key' : probeText(id);
       row.appendChild(st);
 
       if (p.terms) {
@@ -2037,53 +2162,33 @@
 
   function saveKeys(only) {
     writeJSON(LS_KEYS, state.keys);
+    state.settings.probe = state.settings.probe || {};
+    var ids = (only ? [only] : Object.keys(state.keys)).filter(function (k) {
+      return PROVIDERS[k] && !PROVIDERS[k].keyless;
+    });
+    ids.forEach(function (id) { delete state.settings.probe[id]; delete (state.settings.probeSig || {})[id]; });
     writeJSON(LS_SET, state.settings);
-    var p = activeProvider() || firstKeyed();
-    if (p) { state.settings.provider = p; writeJSON(LS_SET, state.settings); }
     updateKeyDot(); updateTally(); renderKeybar();
-    toast(only ? 'Saved, checking now' : 'Saved');
-
-    (only ? [only] : Object.keys(state.keys)).forEach(function (id) {
-      checkProvider(id);
+    if (!ids.length) { toast('Saved'); return; }
+    if (state.settings.ready && ids.indexOf(state.settings.ready) >= 0) state.settings.ready = null;
+    probeRun(ids).then(function (res) {
+      toast(res.ok ? 'Ready' : (res.bad ? MSG_BAD_KEY : MSG_NO_NET));
+      if (!$('sheet').hidden) renderProviders();
     });
   }
 
-  /* models first, then one small chat call with the model the provider actually serves */
-  function checkProvider(id) {
-    var pcfg = PROVIDERS[id];
-    if (!pcfg || pcfg.keyless) return;
-    var stat = $('stat-' + id);
-    if (stat) { stat.className = 'pstat big'; stat.textContent = 'Fetching the model list...'; }
-    var cfg = providerCfg(id);
-    if (!cfg.key) {
-      if (stat) { stat.className = 'pstat bad big'; stat.textContent = 'Paste a key first'; }
-      return;
-    }
-    fetchModels(cfg).then(function (res) {
-      if (res.error || !res.models.length) {
-        var st0 = $('stat-' + id);
-        if (st0) { st0.className = 'pstat bad big'; st0.textContent = res.error || 'Models list khali aayi'; }
-        return;
-      }
-      state.settings.modelList[id] = res.models;
-      if (!state.settings.models[id] || res.models.indexOf(state.settings.models[id]) < 0) {
-        state.settings.models[id] = res.models[0];
-      }
-      writeJSON(LS_SET, state.settings);
-      renderProviders();
-      var st1 = $('stat-' + id);
-      if (st1) { st1.className = 'pstat big'; st1.textContent = res.models.length + ' models found, testing...'; }
-      var cfg2 = providerCfg(id);
-      apiChat(cfg2, [{ role: 'user', content: 'Reply with: OK' }], { maxTokens: 8, temperature: 0, timeout: 30000 })
-        .then(function () {
-          var st2 = $('stat-' + id);
-          if (st2) { st2.className = 'pstat ok big'; st2.textContent = 'Working: ' + state.settings.models[id]; }
-          updateKeyDot(); updateTally(); renderKeybar();
-        })
-        .catch(function (e) {
-          var st3 = $('stat-' + id);
-          if (st3) { st3.className = 'pstat bad big'; st3.textContent = 'The key is fine, but ' + state.settings.models[id] + ' did not reply: ' + trim((e && e.message) || String(e), 80); }
-        });
+  /* a saved key that has never been checked: probe it once, quietly, at startup */
+  function probeSaved() {
+    var ids = Object.keys(state.keys).filter(function (k) { return PROVIDERS[k] && !PROVIDERS[k].keyless; });
+    if (!ids.length) return;
+    state.settings.probe = state.settings.probe || {};
+    state.settings.probeSig = state.settings.probeSig || {};
+    var ready = state.settings.ready;
+    if (ready && state.keys[ready] && state.settings.probe[ready] === 'ok') return;
+    var todo = ids.filter(function (id) { return state.settings.probeSig[id] !== probeSigOf(id); });
+    if (!todo.length) return;
+    probeRun(todo).then(function (res) {
+      if (!res.ok && !$('sheet').hidden) renderProviders();
     });
   }
 
