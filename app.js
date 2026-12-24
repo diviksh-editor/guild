@@ -1721,6 +1721,15 @@
   }
 
   /* one voice per agent desk, remembered, so episodes keep sounding the same */
+  /* his line, not the machinery's: no provider names, no error codes */
+  function plainWhy(m) {
+    var t = String(m || '').toLowerCase();
+    if (/limit|402|429|wait \d+s|quota/.test(t)) return 'thodi der ke liye limit par hai, abhi jawab nahi aaya. Ek minute baad dobara.';
+    if (/network|cors|failed to fetch|offline/.test(t)) return 'connection nahi mil raha. Net check karke dobara bolo.';
+    if (/key|401|403/.test(t)) return 'jawab nahi aa paya. Dobara bolo.';
+    return 'jawab nahi aa paya. Dobara bolo.';
+  }
+
   function mmss(sec) {
     var s2 = Math.max(0, Math.round(sec || 0));
     return Math.floor(s2 / 60) + ':' + (s2 % 60 < 10 ? '0' : '') + (s2 % 60);
@@ -3085,9 +3094,9 @@
         } else if (ev.type === 'error') {
           dropTyping();
           answerShown = true;
-          addMsg({ who: 'guild', label: who, text: 'Stopped: ' + ev.message, err: true }); deskState('failed');
+          addMsg({ who: 'guild', label: who, text: 'Ruk gaya: ' + plainWhy(ev.message), err: true }); deskState('failed');
           if (window.GuildReact) window.GuildReact('anvil', 'sad');
-          toast('Stopped: ' + trim(ev.message, 60));
+          toast('Ruk gaya: ' + plainWhy(ev.message));
         }
       }, tools).then(function (res) {
         return settle(res).then(function (ans) { sayAnswer(ans.text, ans); });
@@ -3147,7 +3156,7 @@
       status('stuck', 'done');
       if (!answerShown) {
         answerShown = true;
-        addMsg({ who: 'guild', label: who, text: 'Stopped: ' + ((e && e.message) || String(e)), err: true }); deskState('failed');
+        addMsg({ who: 'guild', label: who, text: 'Ruk gaya: ' + plainWhy((e && e.message) || String(e)), err: true }); deskState('failed');
         saveThreads();
       }
     });
@@ -3183,7 +3192,7 @@
         status(ev.clean ? 'fixed now' : 'something is still off', 'done');
         addMsg({ who: 'guild', label: who, text: ev.text });
       } else if (ev.type === 'error') {
-        addMsg({ who: 'guild', label: 'Guild', text: 'Stopped: ' + ev.message, err: true }); deskState('failed');
+        addMsg({ who: 'guild', label: 'Guild', text: 'Ruk gaya: ' + plainWhy(ev.message), err: true }); deskState('failed');
       }
     }).then(function () {
       setBusy(false);
