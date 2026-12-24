@@ -12,7 +12,7 @@
 
   var DEFAULT = {
     aspect: '9:16', res: 1080, fps: 30, zoom: 'in',
-    cap: { on: true, size: 44, pos: 'bottom', box: false, upper: false, color: '#FFFFFF' },
+    cap: { on: true, size: 64, pos: 'bottom', box: true, upper: false, color: '#FFFFFF' },
     voice: 'hi-IN-SwaraNeural', rate: '+0%',
     music: { on: true, db: -20 }
   };
@@ -30,13 +30,14 @@
   var SIZES = { '9:16': [1080, 1920], '1:1': [1080, 1080], '16:9': [1920, 1080] };
 
   var all = read();
-  if (all._v !== 2) {
+  /* v155 briefly shipped 44px with no box; that was reverted, so undo it where it ran */
+  if (all._v === 2) {
     Object.keys(all).forEach(function (k) {
       if (k === '_last' || !all[k] || !all[k].cap) return;
-      if (all[k].cap.size === 64) all[k].cap.size = 44;
-      if (all[k].cap.box === true) all[k].cap.box = false;
+      if (all[k].cap.size === 44) all[k].cap.size = 64;
+      if (all[k].cap.box === false) all[k].cap.box = true;
     });
-    all._v = 2;
+    all._v = 3;
     write(all);
   }
   var chan = all._last || 'default';
