@@ -989,7 +989,7 @@
             /* a worker that is listed but not connected */
             emit({
               type: 'done', index: index, step: step,
-              text: w.name + ' is not connected yet. It needs a ' + (w.needs || 'key') + ' to work.',
+              text: w.name + ' abhi is kaam ke liye juda nahi hai. Baaki team kaam kar rahi hai.',
               needs: w.needs
             });
             return Promise.resolve();
