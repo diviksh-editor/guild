@@ -1717,10 +1717,10 @@
   }
 
   function updateTally() {
-    var wired = WORKERS.filter(function (w) { return w.wired; }).length;
-    var need = WORKERS.length - wired;
-    var keyCount = Object.keys(state.keys).length;
-    $('tally').textContent = wired + ' running' + (need ? ' · ' + need + ' needs a key' : '') + (keyCount ? ' · ' + keyCount + ' key saved' : '');
+    /* every agent runs on a free route now, so the footer counts agents, not
+       keys: nothing here should tell him a key is needed */
+    var running = WORKERS.length;
+    $('tally').textContent = running + ' agents ready';
   }
 
   function fitTalk() {
