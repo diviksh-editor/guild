@@ -43,8 +43,20 @@
   function fmt(s) { s = Math.max(0, s); var m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ':' + (r < 10 ? '0' : '') + r; }
   function r2(n) { return Math.round(n * 100) / 100; }
   function byStart(a, b) { return a.start - b.start; }
+  /* the preset decides typeface and structure; the colours come from the
+     project's own colour settings, so changing a colour in the panel reaches the
+     export instead of being overridden by the preset */
   function preset() {
-    try { return (window.GuildPresetById && window.GuildPresetById(state && state.capStyle)) || null; } catch (e) { return null; }
+    var p = null;
+    try { p = (window.GuildPresetById && window.GuildPresetById(state && state.capStyle)) || null; } catch (e) { p = null; }
+    if (!p) return null;
+    var q = null;
+    try { q = JSON.parse(JSON.stringify(p)); } catch (e) { q = p; }
+    q.cap = q.cap || {};
+    var c = (state && state.colors) || {};
+    if (c.text) { q.cap.color = c.text; q.style = q.style || {}; q.style.base = c.text; }
+    if (c.hi) { q.cap.highlight = c.hi; q.style = q.style || {}; q.style.accent = c.hi; }
+    return q;
   }
 
   function prof() { try { return (window.GuildEditProfile && window.GuildEditProfile()) || {}; } catch (e) { return {}; } }
@@ -105,6 +117,7 @@
     if (map[key] && map[key].tracks) {
       map[key].key = key;
       if (!map[key].capStyle) map[key].capStyle = 'guild-box';
+      if (!map[key].colors) map[key].colors = { text: '#FFFFFF', hi: '#FFD400' };
       return map[key];
     }
     var p = prof();
@@ -138,7 +151,7 @@
     if (p.music_gain_db != null || (p.music && p.music.on)) tr.music.blocks = [{ id: uid('m'), start: 0, dur: dur, label: 'Bed', src: '' }];
     if (p.image && p.image.data) tr.image.blocks = [{ id: uid('i'), start: 0, dur: dur, label: p.image.name || 'Image', src: p.image.data }];
 
-    var st = { key: key, dur: dur, pps: 0, tracks: tr, capStyle: 'guild-box' };
+    var st = { key: key, dur: dur, pps: 0, tracks: tr, capStyle: 'guild-box', colors: { text: '#FFFFFF', hi: '#FFD400' } };
     map[key] = st; saveMap(map);
     return st;
   }
@@ -588,6 +601,50 @@
       persist(); draw();
     });
     box.appendChild(name);
+
+    /* colour is the user's, so it lives here and not in the preset: two colour
+       inputs and a row of swatches, and whatever is picked is what the export
+       draws because the block carries it into the renderer. */
+    if (tr.kind === 'cap') {
+      var SWT = ['#FFFFFF', '#16130f', '#FFD400', '#C6F24E', '#FF3B30', '#4DA3FF', '#7BE0C6'];
+      function colourRow(label, key, defKey) {
+        var r = el('div', 'edrow');
+        r.appendChild(el('span', 'edlbl', label));
+        var inp = document.createElement('input');
+        inp.type = 'color';
+        inp.value = b[key] || (state.colors && state.colors[defKey]) || '#FFFFFF';
+        inp.setAttribute('aria-label', label);
+        inp.addEventListener('input', function () {
+          b[key] = inp.value;
+          if (!state.colors) state.colors = { text: '#FFFFFF', hi: '#FFD400' };
+          state.colors[defKey] = inp.value;
+          persist(); draw();
+        });
+        r.appendChild(inp);
+        var sw = el('div', 'tlseg');
+        SWT.forEach(function (col) {
+          var btn = el('button', '', '');
+          btn.type = 'button';
+          btn.setAttribute('aria-label', label + ' ' + col);
+          btn.style.background = col;
+          btn.style.width = '20px'; btn.style.height = '20px';
+          btn.style.minWidth = '20px'; btn.style.padding = '0';
+          btn.style.borderRadius = '50%';
+          btn.style.border = '1px solid #d8d5cf';
+          btn.addEventListener('click', function () {
+            b[key] = col;
+            if (!state.colors) state.colors = { text: '#FFFFFF', hi: '#FFD400' };
+            state.colors[defKey] = col;
+            persist(); pick(trackId, id); draw();
+          });
+          sw.appendChild(btn);
+        });
+        r.appendChild(sw);
+        return r;
+      }
+      box.appendChild(colourRow('Text colour', 'color', 'text'));
+      box.appendChild(colourRow('Highlight', 'highlight', 'hi'));
+    }
 
     if (tr.kind === 'fx') {
       var fx = document.createElement('div');
