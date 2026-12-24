@@ -204,6 +204,7 @@
       if (ttl) ttl.textContent = NAMES[target] || target;
     }
     reactAll('thinking');
+    logLine('he', text);
     setLine('Soch raha hoon…');
     var sayEl = document.getElementById('callSay');
     if (sayEl) { sayEl.textContent = 'You: ' + String(text || '').slice(0, 200); sayEl.classList.add('on'); }
@@ -230,6 +231,7 @@
         /* the words come first: if speech is unavailable the call still answers
            him in text instead of sitting silent */
         sayText(ans, target || agents[0]);
+        logLine('agent', ans);
         setLine('Ready');
         try { speak(ans, target || agents[0]); } catch (e) {}
       }
@@ -671,6 +673,74 @@
     setClock(fmt(sec));
   }
 
+  /* ---- what was said in a call: kept so a new call starts clean and the old
+     conversation is still there in the menu, as text ---- */
+  var CALLS_KEY = 'guild.calls.v1';
+  var log = [];
+  function callsRead() {
+    try { var v = JSON.parse(localStorage.getItem(CALLS_KEY) || '[]'); return Array.isArray(v) ? v : []; } catch (e) { return []; }
+  }
+  function callsWrite(list) { try { localStorage.setItem(CALLS_KEY, JSON.stringify(list.slice(0, 20))); } catch (e) {} }
+  function logLine(who, text) {
+    var t = String(text || '').replace(/\s+/g, ' ').trim();
+    if (!t) return;
+    log.push({ who: who, text: t.slice(0, 600), at: Date.now() });
+  }
+  function saveCall() {
+    if (!log.length) { log = []; return; }
+    var list = callsRead();
+    list.unshift({
+      agent: agents[0] || 'anvil',
+      startedAt: started || Date.now(),
+      endedAt: Date.now(),
+      seconds: Math.max(1, Math.round((Date.now() - (started || Date.now())) / 1000)),
+      lines: log.slice(-60)
+    });
+    callsWrite(list);
+    log = [];
+  }
+  window.GuildCalls = callsRead;
+  function fmtWhen(ts) {
+    var d = new Date(ts), now = new Date();
+    var same = d.toDateString() === now.toDateString();
+    var hh = d.getHours(), mm = d.getMinutes();
+    var ap = hh < 12 ? 'am' : 'pm';
+    hh = hh % 12; if (!hh) hh = 12;
+    var t = hh + ':' + (mm < 10 ? '0' : '') + mm + ' ' + ap;
+    return same ? 'Today ' + t : (d.getDate() + '/' + (d.getMonth() + 1) + ' ' + t);
+  }
+  window.GuildCallHistoryNode = function () {
+    var wrap = document.createElement('div');
+    wrap.className = 'callhist';
+    var h = document.createElement('h3');
+    h.textContent = 'Call history';
+    wrap.appendChild(h);
+    var list = callsRead();
+    if (!list.length) {
+      var p0 = document.createElement('p');
+      p0.className = 'chempty';
+      p0.textContent = 'Abhi koi call nahi hui.';
+      wrap.appendChild(p0);
+      return wrap;
+    }
+    list.forEach(function (c) {
+      var row = document.createElement('details');
+      row.className = 'chrow';
+      var sum = document.createElement('summary');
+      var who = NAMES[c.agent] || 'Agent';
+      sum.textContent = who + ' · ' + fmtWhen(c.startedAt) + ' · ' + fmt(c.seconds || 0);
+      row.appendChild(sum);
+      (c.lines || []).forEach(function (l) {
+        var p = document.createElement('p');
+        p.className = 'chline ' + (l.who === 'he' ? 'me' : 'ag');
+        p.textContent = (l.who === 'he' ? 'He' : (NAMES[c.agent] || 'Agent')) + ': ' + l.text;
+        row.appendChild(p);
+      });
+      wrap.appendChild(row);
+    });
+    return wrap;
+  };
+
   function barShow() {
     var bar = document.getElementById('callBar');
     if (!bar) return;
@@ -724,6 +794,7 @@
   };
 
   window.GuildCallEnd = function () {
+    try { saveCall(); } catch (e) {}
     window.GuildCallActive = false;
     stopListening();
     clearInterval(timer);
