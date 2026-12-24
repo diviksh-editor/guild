@@ -933,3 +933,19 @@ body.editing { overflow-x: hidden; }
 .tlblk.cap.pick:before, .tlblk.cap.pick:after { background: #16130f; }
 .tlblk.fx.pick:before, .tlblk.fx.pick:after { background: #16130f; }
 .tlblk.audio.pick:before, .tlblk.audio.pick:after { background: #16130f; }
+
+/* ---------- caption style picker ---------- */
+.pkpanel { position: fixed; inset: 0; z-index: 80; background: #f7f5f2; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 16px 40px; }
+.pkhead { position: sticky; top: 0; background: #f7f5f2; display: flex; align-items: center; justify-content: space-between; padding: 14px 0 8px; }
+.pktitle { margin: 0; font: 600 22px/1.1 Inter, sans-serif; color: #16130f; }
+.pkx { border: 0; background: none; font-size: 26px; line-height: 1; color: #16130f; padding: 2px 6px; }
+.pknote { margin: 0 0 12px; font: 400 12px/1.45 Inter, sans-serif; color: #6f6a62; }
+.pkcat { margin: 16px 0 8px; font: 600 10px/1 Inter, sans-serif; letter-spacing: .09em; text-transform: uppercase; color: #8b857c; }
+.pkgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.pkcard { display: block; width: 100%; padding: 0; border: 1px solid #e4e0da; background: #fff; border-radius: 12px; overflow: hidden; text-align: left; }
+.pkcard.on { border-color: #16130f; box-shadow: inset 0 0 0 1px #16130f; }
+.pkdemo { height: 74px; display: flex; align-items: center; justify-content: center; padding: 6px; }
+.pkline { font-size: 13px; line-height: 1.2; text-align: center; }
+.pkline span { display: inline-block; margin: 0 .14em; }
+.pkname { display: block; padding: 7px 9px 2px; font: 600 12px/1.2 Inter, sans-serif; color: #16130f; }
+.pktag { display: block; padding: 0 9px 8px; font: 500 9px/1 Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #8b857c; }
