@@ -2151,7 +2151,7 @@
         /* none of the known ids answered: ask the provider what it serves now */
         asked = true;
         return fetchModels(providerCfg(id)).then(function (m) {
-          if (m.error) return /rejected \(40[13]\)/i.test(m.error) ? { bad: true } : { net: true };
+          if (m.error) return /rejected \(40[13]\)/i.test(m.error) ? { bad: true, msg: m.error } : { net: true, msg: m.error };
           state.settings.modelList[id] = m.models;
           writeJSON(LS_SET, state.settings);
           m.models.slice(0, PROBE_MAX).forEach(function (x) { if (queue.indexOf(x) < 0) queue.push(x); });
