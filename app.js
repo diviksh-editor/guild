@@ -90,7 +90,8 @@
     { id: 'echo', name: 'Echo', cap: 'voice', kind: 'tts', wired: true, plan: true },
     { id: 'reed', name: 'Reed', cap: 'audio', kind: 'stt', wired: true, plan: false },
     { id: 'assay', name: 'Assay', cap: 'checker', kind: 'llm', wired: true, plan: false },
-    { id: 'tally', name: 'Tally', cap: 'analytics', kind: 'llm', wired: true, plan: false }
+    { id: 'tally', name: 'Tally', cap: 'analytics', kind: 'llm', wired: true, plan: false },
+    { id: 'finder', name: 'Finder', cap: 'media', kind: 'search', wired: true, plan: true }
   ];
 
   var NO_MODEL = 'Never name the model, the provider or the company behind you. If asked what you are, answer with your own name and role. Never say ChatGPT, OpenAI, Llama, Meta, Groq, Anthropic, Qwen, Mistral or any model name. If pressed about the underlying technology, say you run inside Guild and that is all you can say.';
@@ -104,6 +105,7 @@
     echo: 'You are Echo, the voice inside Guild, the app he uses.',
     reed: 'You are Reed, the microphone inside Guild, the app he uses.',
     assay: 'You are Assay, the checker inside Guild, the app he uses.',
+    finder: 'You are Finder, the media desk inside Guild, the app he uses. You find pictures and clips he is allowed to use. You only return media you actually found, with its licence and its maker. Never invent a result, never claim a licence you did not read, and never send him anywhere to sign in.',
     tally: 'You are Tally, the analytics desk inside Guild, the app he uses. You read what his channels did and say what to post next. Rules: only use numbers he gives you or that already appear in the conversation; if a figure is missing, say what you need instead of estimating it. Never invent views, watch time, subscribers or revenue. Keep it short: what worked, what did not, and the next one or two things to post, each with the reason from his own numbers.'
   };
 
@@ -168,6 +170,7 @@
     + '- compass: finds facts, names, numbers, dates, exact terms\n'
     + '- quill: writes the actual text deliverable (script, copy, plan)\n'
     + '- lens: makes ONE image from a short visual description\n'
+    + '- finder: finds real pictures that are free to use (search words in the goal)\n'
     + '- echo: speaks a finished text aloud (use it when the job asks for audio or voice)\n'
     + 'Rules: 1 to 4 steps. Use only the workers above. Start with compass only if the job needs facts. '
     + 'At least one step must produce the real deliverable. The last step is always checker.\n'
@@ -777,6 +780,15 @@
               return tools.waitImage(url).then(function () {
                 done.push({ agent: step.agent, goal: step.goal, text: 'Image: ' + url + '\nPrompt: ' + trim(prompt, 200) });
                 emit({ type: 'done', index: index, step: step, text: 'Image ready, ' + trim(prompt, 120), image: url });
+              });
+            }
+
+            if (w.kind === 'search') {
+              return finderSearch(step.goal).then(function (out) {
+                done.push({ agent: step.agent, goal: step.goal, text: out.text });
+                emit({ type: 'done', index: index, step: step, text: out.text, image: (out.images[0] && out.images[0].thumb) || '' });
+              }).catch(function (e) {
+                emit({ type: 'done', index: index, step: step, text: 'Finder: search nahi chali (' + ((e && e.message) || 'error') + ').', err: true });
               });
             }
 
@@ -1558,6 +1570,26 @@
   var NOT_CONNECTED = {
     reel: 'Mera video engine abhi juda nahi hai, isliye main render nahi kar sakta. Editor ka timeline chalta hai aur cut render machine se nikalta hai. Engine jodna uske faisla hai, main apne aap kuch nahi jodunga.'
   };
+  /* Finder: Openverse's public image search. No key, no account, no sign-in,
+     and every result carries the licence it came with. */
+  function finderSearch(q) {
+    var url = 'https://api.openverse.org/v1/images/?page_size=6&q=' + encodeURIComponent(String(q || '').slice(0, 120));
+    return fetch(url, { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error('search ' + r.status); return r.json(); })
+      .then(function (d) {
+        var items = (d && d.results) || [];
+        if (!items.length) return { text: 'Kuch nahi mila iske liye. Alag shabd de kar dekho.', images: [] };
+        var lines = items.map(function (it, i) {
+          var lic = (it.license || '').toUpperCase() + (it.license_version ? ' ' + it.license_version : '');
+          return (i + 1) + '. ' + (it.title || 'untitled') + ' \u2014 ' + (it.creator || 'unknown') + ' \u2014 ' + (lic || 'licence not stated') + ' \u2014 ' + (it.source || '');
+        });
+        return {
+          text: 'Ye mile, sab free to use:\n' + lines.join('\n'),
+          images: items.map(function (it) { return { thumb: it.thumbnail || it.url, url: it.url, title: it.title || '', license: it.license || '', creator: it.creator || '' }; })
+        };
+      });
+  }
+
   function notConnected(w) {
     if (window.GuildDesk) window.GuildDesk(w.id);
     var line = NOT_CONNECTED[w.id] || (w.name + ' abhi juda nahi hai. Jo kaam iske bina ho sakta hai wo main kar sakta hoon.');
@@ -2298,7 +2330,15 @@
 
     /* in a call only one agent answers: no team run, no second voice */
     var single = !!(window.GuildVoiceTurn || window.GuildCallActive);
-    (single ? Promise.resolve('assistant') : classify()).then(function (mode) {
+    /* Finder answers with real, licence-carrying pictures: no model, no account */
+    var modeP = (whoId === 'finder') ? Promise.resolve('finder')
+      : (single ? Promise.resolve('assistant') : classify());
+    modeP.then(function (mode) {
+      if (mode === 'finder') {
+        return finderSearch(job).then(function (out) {
+          sayAnswer(out.text, { image: (out.images[0] && out.images[0].thumb) || '' });
+        });
+      }
       if (mode === 'team') return runTeam();
       return assistantReply();
     }).then(function () {
