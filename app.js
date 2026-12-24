@@ -1355,11 +1355,27 @@
      finds nothing, and a wrong page gives a confidently wrong answer. The
      question is turned into a short English query first, proper nouns first. */
   var Q_STOP = /^(kya|kaun|kab|kahan|kitna|kitni|kitne|hai|hain|tha|the|ka|ki|ke|ko|se|mein|me|par|aur|bhi|batao|bata|do|de|karo|kaise|kyun|kyu|why|what|who|when|where|how|much|many|is|are|was|were|of|the|a|an)$/i;
-  function queryFallback(q) {
-    var words = String(q || '').replace(/[?.,!]/g, ' ').split(/\s+/).filter(function (w) {
-      return w && !Q_STOP.test(w) && w.length > 1;
+  var Q_HINGLISH = /^(kisne|kiska|kiski|kis|kaun|kya|kitna|kitni|kitne|kahan|kab|hua|hui|hain|hai|tha|the|batao|bata|karo|kaise|kyun|kyu|nikalti|nikalta|banwaya|banaya|likha|jeeta|sabse|bahut|aur|par)$/i;
+  function properNouns(q) {
+    return String(q || '').replace(/[?.,!]/g, ' ').split(/\s+/).filter(function (w) {
+      return w && /^[A-Z]/.test(w) && w.length > 1;
     });
-    return words.slice(0, 6).join(' ');
+  }
+  function queryFallback(q) {
+    var all = String(q || '').replace(/[?.,!]/g, ' ').split(/\s+/).filter(function (w) {
+      return w && !Q_STOP.test(w) && !Q_HINGLISH.test(w) && w.length > 1;
+    });
+    var caps = all.filter(function (w) { return /^[A-Z]/.test(w); });
+    var rest = all.filter(function (w) { return caps.indexOf(w) < 0; });
+    return caps.concat(rest).slice(0, 5).join(' ');
+  }
+  /* the page has to be about what he asked: a wrong page gives a confident
+     wrong answer, which is worse than none */
+  function titleFits(q, title) {
+    var want = properNouns(q);
+    if (!want.length) return true;
+    var t = String(title || '').toLowerCase();
+    return want.some(function (w) { return t.indexOf(String(w).toLowerCase()) >= 0; });
   }
   function cleanQuery(t) {
     return String(t || '').replace(/^["'\s]+|["'.\s]+$/g, '').split(/\n/)[0].slice(0, 80);
@@ -1385,7 +1401,7 @@
     }
     return searchQueryFor(q, cfg).then(function (query) {
       return wikiFacts(query).then(function (list) {
-        var good = (list || []).filter(function (f) { return f && f.text; });
+        var good = (list || []).filter(function (f) { return f && f.text && titleFits(q, f.title); });
         if (!good.length) return { sentences: [], title: '', url: '', lawNo: 0, query: query };
         var all = good.map(function (f) { return f.text; }).join(' ');
         var sents = pickSentences(q + ' ' + query, all, 3);
