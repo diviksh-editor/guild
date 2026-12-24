@@ -70,11 +70,26 @@
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     /* words wrap into lines that fit the frame */
+    var maxW = W * 0.86;
     var lines = [], cur = '';
+    function breakLong(word) {
+      /* a 120-character URL must not draw one 2,773 px line: break it by characters */
+      var piece = '';
+      for (var k = 0; k < word.length; k++) {
+        var t2 = piece + word.charAt(k);
+        if (ctx.measureText(t2).width > maxW && piece) { lines.push(piece); piece = word.charAt(k); }
+        else piece = t2;
+      }
+      cur = piece;
+    }
     for (var i = 0; i < c.words.length; i++) {
-      var test = cur ? cur + ' ' + c.words[i] : c.words[i];
-      if (ctx.measureText(test).width > W * 0.86 && cur) { lines.push(cur); cur = c.words[i]; }
-      else cur = test;
+      var w1 = c.words[i];
+      var test = cur ? cur + ' ' + w1 : w1;
+      if (ctx.measureText(test).width > maxW) {
+        if (cur) { lines.push(cur); cur = ''; }
+        if (ctx.measureText(w1).width > maxW) breakLong(w1);
+        else cur = w1;
+      } else cur = test;
     }
     if (cur) lines.push(cur);
     var lh = size * 1.18;
