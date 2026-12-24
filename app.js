@@ -2265,10 +2265,28 @@
       max_tokens: opts.maxTokens || 400,
       stream: true
     };
-    return fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(body) }).then(function (r) {
+    function once() {
+      return fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(body) });
+    }
+    return once().then(function (r) {
       if (!r.ok || !r.body || !r.body.getReader) {
-        return apiChat(cfg, messages, opts);
+        /* the free queue paces at one reply per 45s: one short retry, then say so */
+        return new Promise(function (res) { setTimeout(res, 2500); }).then(once).then(function (r2) {
+          if (!r2.ok || !r2.body || !r2.body.getReader) {
+            var e = new Error('stream: HTTP ' + r2.status);
+            e.status = r2.status;
+            throw e;
+          }
+          return readStream(r2);
+        });
       }
+      return readStream(r);
+    }).catch(function (e) {
+      if (e && e.status) throw e;
+      return apiChat(cfg, messages, opts);
+    });
+
+    function readStream(r) {
       var reader = r.body.getReader(), dec = new TextDecoder(), buf = '', full = '';
       function pump() {
         return reader.read().then(function (chunk) {
@@ -2291,11 +2309,7 @@
         });
       }
       return pump();
-    }).then(function (t) {
-      var out = String(t || '').trim();
-      if (!out) return apiChat(cfg, messages, opts);
-      return out;
-    }).catch(function () { return apiChat(cfg, messages, opts); });
+    }
   }
   window.GuildApiStream = apiChatStream;
 
