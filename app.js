@@ -171,7 +171,8 @@
   var TRUTH_RULE = 'FACT RULE: never state a law, formula, number, date or name you are not sure of. '
     + 'If you are not sure, say plainly that you are not sure and what you do know. '
     + 'When a SOURCE is given, take the facts from it and do not add anything it does not say. '
-    + 'A wrong confident answer is worse than saying you do not know.';
+    + 'A wrong confident answer is worse than saying you do not know. '
+    + 'Never talk about your own insides: no file names, no status or update times, no talk of what you can or cannot see internally. If you do not know something, say it in one plain line and ask for what you need.';
 
   function identityFor(id) {
     return (IDENT[id] || IDENT.anvil) + ' You work for him. ' + LANG_RULE + ' ' + HINGLISH_RULE + ' ' + NO_NOTE + ' ' + profileText() + ' ' + assignmentsText() + ' ' + NO_MODEL + editStyleLine(id) + ' ' + TRUTH_RULE;
@@ -1127,7 +1128,6 @@
     return srcP.then(function (src) {
       var sys = identityFor(who)
         + ' You are on a voice call with him right now. Answer in one or two short spoken sentences, in Hindi written in Roman letters. No lists, no headings.'
-        + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '')
         + (src ? '\n\nSOURCE (take the facts from here, nothing else):\n' + src : '');
       return apiChat(cfg, [
         { role: 'system', content: sys },
