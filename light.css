@@ -1,3 +1,7 @@
+/* Inter is served from this app, not from a third party: a stylesheet from
+   someone else's server runs in the same page as his keys. */
+@font-face { font-family: 'Inter'; font-style: normal; font-weight: 100 900;
+  font-display: swap; src: url(inter-var.woff2) format('woff2'); }
 /* Guild v20 — bright "cards" skin. Overrides the dark base in style.css. */
 html, body.light {
   --bg: #f7f5f2;
