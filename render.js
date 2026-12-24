@@ -206,7 +206,10 @@
         var W2t = win(gi);
         var pr = Math.max(0, Math.min(1, (t2 - W2t.s) / Math.max(0.001, W2t.e - W2t.s)));
         var started = t2 >= W2t.s;
-        var isOn = (wi === on);
+        /* when only one word is on screen, that word IS the caption: it takes
+           the text colour, not the highlight, or a one-word preset would show
+           nothing but the highlight colour */
+        var isOn = (cap.perLine === 1) ? false : (wi === on);
         var px = size;
         if (isOn && cap.scaleWord) px = size * cap.scaleWord;
         if (px !== size) setFont(px);
