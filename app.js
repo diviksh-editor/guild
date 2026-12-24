@@ -1457,7 +1457,14 @@
       if (stagger) row.style.animationDelay = (i * 35) + 'ms';
 
       var face = document.createElement('span'); face.className = 'rface';
-      var img = document.createElement('img'); img.src = w.id + '-512.webp?v=2'; img.alt = ''; img.loading = 'lazy';
+      var img = document.createElement('img'); img.alt = ''; img.loading = 'lazy';
+      img.onerror = function () {
+        img.onerror = null;
+        var letter = String(w.name || w.id || '?').charAt(0).toUpperCase();
+        var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#f2efeb"/><text x="32" y="43" font-family="Inter,Arial,sans-serif" font-size="30" font-weight="600" fill="#16130f" text-anchor="middle">' + letter + '</text></svg>';
+        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+      };
+      img.src = w.id + '-512.webp?v=2';
       face.appendChild(img);
       if (on && w.wired) { var dot = document.createElement('i'); dot.className = 'rdot'; face.appendChild(dot); }
 
