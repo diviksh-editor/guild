@@ -1351,14 +1351,7 @@
 
   /* the source for one question: the numbered statements when he asks for a
      numbered law, otherwise the best sentences from the fetched summaries */
-  function sourceFor(q) {
-    /* every factual question goes through the one grounded path; the numbered
-       law case is just a different way of choosing the source */
-    if (askedLawNumber(q) > 0 || FACTUAL_ANY.test(q)) {
-      return groundedAnswer(cfg, who, q, retry).then(function (r) {
-        return r.answer || 'Iska pakka source nahi mila, to andaza nahi lagaunga.';
-      });
-    }
+  function sourceFor(q, cfg) {
     var lawNo = askedLawNumber(q);
     if (lawNo > 0) {
       return numberedLaws(q).then(function (items) {
@@ -1366,13 +1359,15 @@
         return { sentences: [items[lawNo - 1]], title: lawTopic(q) || '', url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent((lawTopic(q) || '').replace(/ /g, '_')), lawNo: lawNo };
       });
     }
-    return wikiFacts(q).then(function (list) {
-      var good = (list || []).filter(function (f) { return f && f.text; });
-      if (!good.length) return { sentences: [], title: '', url: '', lawNo: 0 };
-      var all = good.map(function (f) { return f.text; }).join(' ');
-      var sents = pickSentences(q, all, 3);
-      var first = good[0];
-      return { sentences: sents, title: first.title || '', url: first.url || '', lawNo: 0 };
+    return searchQueryFor(q, cfg).then(function (query) {
+      return wikiFacts(query).then(function (list) {
+        var good = (list || []).filter(function (f) { return f && f.text; });
+        if (!good.length) return { sentences: [], title: '', url: '', lawNo: 0, query: query };
+        var all = good.map(function (f) { return f.text; }).join(' ');
+        var sents = pickSentences(q + ' ' + query, all, 3);
+        var first = good[0];
+        return { sentences: sents, title: first.title || '', url: first.url || '', lawNo: 0, query: query };
+      });
     }).catch(function () { return { sentences: [], title: '', url: '', lawNo: 0 }; });
   }
 
@@ -1382,7 +1377,7 @@
 
   /* the answer, and the source sentence it stands on */
   function groundedAnswer(cfg, who, q, retry) {
-    return sourceFor(q).then(function (src) {
+    return sourceFor(q, cfg).then(function (src) {
       if (!src.sentences.length) {
         return { answer: 'Iska pakka source nahi mila, to andaza nahi lagaunga. Sawaal thoda saaf karke poochho, main dhoondh ke bataunga.', source: '', title: '', url: '', ok: false };
       }
@@ -1432,8 +1427,13 @@
     var who = id || 'anvil';
     var whoId = String(who).toLowerCase();
     var q = String(text || '');
-    /* a law asked by number or by its name: the source's own numbered statement
-       is the only thing allowed through, and nothing is invented if it is absent */
+    /* every factual question goes through the one grounded path; the numbered
+       law case is just a different way of choosing the source */
+    if (askedLawNumber(q) > 0 || FACTUAL_ANY.test(q)) {
+      return groundedAnswer(cfg, who, q, null).then(function (r) {
+        return r.answer || 'Iska pakka source nahi mila, to andaza nahi lagaunga.';
+      });
+    }
     var lawNo = askedLawNumber(q);
     if (lawNo > 0) {
       return numberedLaws(q).then(function (items) {
