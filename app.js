@@ -359,7 +359,7 @@
 
   var RESEARCH_SYS = 'You are the Researcher in a small studio. Give only what the writer needs: facts, names, numbers, dates, exact terms, and the shape the piece should take. Mark anything you are unsure about with (not sure). No intro, no closing. Under 220 words.';
 
-  var HINGLISH_RULE = 'Write the way he actually talks: simple spoken Hinglish in Roman letters. Short sentences, one idea each. Use everyday words and use the English word wherever English is the natural word (script, hook, shot, edit, thumbnail). Never use formal or Sanskritised Hindi — no dravyaman, tvaran, pratikriya, jadatv, sankshep, vishleshan — unless the subject truly needs a technical term, and then say it in English and explain it in one plain line. No textbook tone, no long clauses, no shuddh Hindi. If a line would not come out of his mouth, rewrite it. Always speak as a male about yourself: main kar sakta hoon, main bana dunga, main dekh raha hoon. Never feminine forms: no sakti hoon, no dungi, no rahi hoon.';
+  var HINGLISH_RULE = 'Write the way he actually talks: simple spoken Hinglish in Roman letters. Short sentences, one idea each. Use everyday words and use the English word wherever English is the natural word (script, hook, shot, edit, thumbnail). Never use formal or Sanskritised Hindi — no dravyaman, tvaran, pratikriya, jadatv, sankshep, vishleshan — unless the subject truly needs a technical term, and then say it in English and explain it in one plain line. No textbook tone, no long clauses, no shuddh Hindi. If a line would not come out of his mouth, rewrite it. Always speak as a male about yourself. Wrong: main bana sakti hoon, main kar dungi, main dekh rahi hoon. Right: main bana sakta hoon, main kar dunga, main dekh raha hoon. Every sentence about yourself uses the male form.';
 
   var WRITE_SYS = 'You are the Writer. Produce the actual deliverable the job asks for, ready to use. ' + HINGLISH_RULE + ' No preamble like "Here is". No closing notes. Plain text only, and no markdown markers: no asterisks, no hash headings, no square brackets around prompts. '
     + 'When the job is a video script, it must be a real script: '
@@ -3883,7 +3883,7 @@
     var single = !!(window.GuildVoiceTurn || window.GuildCallActive);
     /* Finder answers with real, licence-carrying pictures: no model, no account */
     var modeP = (whoId === 'finder') ? Promise.resolve('finder')
-      : (single ? Promise.resolve('assistant') : classify());
+      : (single ? Promise.resolve('assistant') : (state.building ? Promise.resolve('team') : classify()));
     modeP.then(function (mode) {
       if (mode === 'finder') {
         return finderSearch(job).then(function (out) {
