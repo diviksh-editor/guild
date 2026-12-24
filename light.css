@@ -960,3 +960,22 @@ body.editing { overflow-x: hidden; }
 .rdbar { height: 10px; border-radius: 6px; background: #e4e0da; overflow: hidden; margin: 6px 0 10px; }
 .rdfill { height: 100%; width: 0; background: #16130f; transition: width .2s linear; }
 .rdvid { width: 100%; max-height: 42vh; border-radius: 12px; background: #000; display: block; margin-bottom: 10px; }
+
+/* ---------- effect cards ---------- */
+.fx-demo { font: 700 12px/1.2 Inter, sans-serif; color: #fff; }
+.fx-sq { width: 26px; height: 26px; border-radius: 5px; background: #8fa3b5; }
+.fx-fade { animation: fxFade 1.6s ease-in-out infinite; }
+.fx-pop { animation: fxPop 1.6s ease-in-out infinite; }
+.fx-slide { animation: fxSlide 1.6s ease-in-out infinite; }
+.fx-type { animation: fxType 1.6s steps(7) infinite; }
+.fx-glow { text-shadow: 0 0 10px #FFD400, 0 0 18px #FFD400; }
+.fx-shake { animation: fxShake .6s linear infinite; }
+.fx-m-zoom { animation: fxZoom 2.4s ease-in-out infinite; }
+.fx-m-slide { animation: fxSlide 1.8s ease-in-out infinite; }
+.fx-m-fade { animation: fxFade 1.8s ease-in-out infinite; }
+@keyframes fxFade { 0%, 100% { opacity: .15 } 50% { opacity: 1 } }
+@keyframes fxPop { 0% { transform: scale(.7) } 30% { transform: scale(1) } 100% { transform: scale(1) } }
+@keyframes fxSlide { 0% { transform: translateY(10px); opacity: .2 } 40% { transform: translateY(0); opacity: 1 } 100% { transform: translateY(0); opacity: 1 } }
+@keyframes fxType { 0% { opacity: .1 } 100% { opacity: 1 } }
+@keyframes fxShake { 0%, 100% { transform: translateX(0) } 25% { transform: translateX(-2px) } 75% { transform: translateX(2px) } }
+@keyframes fxZoom { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.35) } }
