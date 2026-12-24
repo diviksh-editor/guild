@@ -718,6 +718,46 @@
     return out.length > 8000 ? out.slice(0, 8000) : out;
   }
 
+  var LENS_VISUAL = 'You turn a script into ONE image prompt, in English. '
+    + 'Name the exact thing the script is about at this point: the subject, what it is doing, and the place. '
+    + 'Use the words of the subject itself (for example: a wooden ramp, a ball rolling down it, a spring stretched). '
+    + 'No text, no lettering, no logos, no brand names. No style words, no camera talk, no mention of video. '
+    + 'One line, under 25 words. If the script has no concrete subject at all, reply exactly: NONE';
+
+  function styleWords() {
+    var st = (state.brief && state.brief.style) || '';
+    if (/fast|energetic/i.test(st)) return 'bold contrast, dynamic angle';
+    if (/slow|calm/i.test(st)) return 'calm, soft light, wide shot';
+    if (/clean|simple/i.test(st)) return 'clean minimal composition, soft daylight';
+    return '';
+  }
+
+  function cleanVisual(v) {
+    var t = String(v || '').replace(/^[\s"'`*]+|[\s"'`*]+$/g, '').split('\n')[0].trim();
+    if (!t || /^none\b/i.test(t)) return '';
+    t = t.replace(/^(image|prompt|visual)\s*:\s*/i, '');
+    if (t.split(/\s+/).length < 3) return '';
+    return t;
+  }
+
+  /* the picture must be about what is being said, so the prompt is written from
+     the script and the video's style, and no picture is made when it cannot be */
+  function visualPrompt(cfg, job, scriptText, retry) {
+    var basis = String(scriptText || '').trim() || String(job || '').trim();
+    if (!basis) return Promise.resolve('');
+    return apiChat(cfg, [
+      { role: 'system', content: LENS_VISUAL },
+      { role: 'user', content: 'VIDEO: ' + trim(job, 300) + '\n\nSCRIPT:\n' + trim(basis, 1800) }
+    ], { temperature: 0.4, maxTokens: 90, onRetry: retry })
+      .then(function (v) {
+        var p = cleanVisual(v);
+        if (!p) return '';
+        var sw = styleWords();
+        return sw ? p + ', ' + sw : p;
+      })
+      .catch(function () { return ''; });
+  }
+
   function imageUrl(prompt) {
     var seed = Math.floor(Math.random() * 999999);
     return 'https://image.pollinations.ai/prompt/' + encodeURIComponent(trim(prompt, 400))
@@ -950,9 +990,18 @@
             }
 
             if (w.kind === 'image') {
-              var prompt = step.goal;
-              if (done.length) prompt = prompt + '. ' + trim(done[done.length - 1].text, 260);
-              return imageTry(prompt).then(function (res) {
+              var scriptText = '';
+              for (var di = done.length - 1; di >= 0; di--) {
+                if (done[di].agent === 'quill' || done[di].agent === 'compass') { scriptText = done[di].text; break; }
+              }
+              if (!scriptText && done.length) scriptText = done[done.length - 1].text;
+              return visualPrompt(cfg, job, scriptText, retry).then(function (prompt) {
+                if (!prompt) {
+                  done.push({ agent: step.agent, goal: step.goal, text: '', imgFail: '' });
+                  emit({ type: 'done', index: index, step: step, text: 'Is line ke liye tasveer ka saaf vishay nahi mila, isliye banaayi nahi.', err: true });
+                  return;
+                }
+                return imageTry(prompt).then(function (res) {
                 var url = res && res.url;
                 if (!url) {
                   state.lastImageError = (res && res.error) || '';
@@ -962,6 +1011,7 @@
                 }
                 done.push({ agent: step.agent, goal: step.goal, text: 'Image: ' + url + '\nPrompt: ' + trim(prompt, 200) });
                 emit({ type: 'done', index: index, step: step, text: 'Image ready, ' + trim(prompt, 120), image: url });
+                });
               });
             }
 
@@ -1051,7 +1101,7 @@
     parseKeysBlock: parseKeysBlock, mapKeys: mapKeys, providerForName: providerForName,
     providerForKey: providerForKey, parsePlan: parsePlan, fallbackPlan: fallbackPlan,
     apiChat: apiChat, discoverModels: discoverModels, runGuild: runGuild, runFix: runFix,
-    rankModels: rankModels, imageUrl: imageUrl, imageTry: imageTry, imageDecodes: imageDecodes, wikiFacts: wikiFacts, wikiQuery: wikiQuery
+    rankModels: rankModels, imageUrl: imageUrl, imageTry: imageTry, visualPrompt: visualPrompt, cleanImg: cleanImg, imageDecodes: imageDecodes, wikiFacts: wikiFacts, wikiQuery: wikiQuery
   };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
@@ -1873,6 +1923,7 @@
         setTimeout(function () { window.GuildVoiceover(autoText, autoLabel); }, 400);
       }
     }
+    if (rec.who === 'guild' && rec.text) window.GuildLastReply = { text: String(rec.text), at: Date.now(), label: rec.label || '' };
     document.body.classList.add('has-msgs');
     var talk = $('talk');
     var empty = talk.querySelector('.empty');
@@ -2021,7 +2072,7 @@
       var fig = document.createElement('figure');
       fig.className = 'gen';
       var img = document.createElement('img');
-      img.src = rec.image;
+      cleanImg(img, rec.image);
       img.alt = 'Guild ka banaya hua image';
       img.loading = 'lazy';
       img.addEventListener('error', function () { if (fig.parentNode) fig.parentNode.removeChild(fig); });
@@ -2176,6 +2227,29 @@
       if (typeof onEnd === 'function') onEnd();
     }
   }
+
+  /* Pollinations stamps "pollinations.ai" into the bottom band of every free
+     image, with or without nologo. The band is cropped before the picture is
+     shown, so nothing on screen or in a video carries another service's name. */
+  var MARK_KEEP = 0.905;
+  function cleanImg(img, url) {
+    img.addEventListener('load', function once() {
+      img.removeEventListener('load', once);
+      try {
+        var w = img.naturalWidth, h = img.naturalHeight;
+        if (!w || !h || img.src.indexOf('data:') === 0) return;
+        var keep = Math.max(1, Math.round(h * MARK_KEEP));
+        var c = document.createElement('canvas');
+        c.width = w; c.height = keep;
+        c.getContext('2d').drawImage(img, 0, 0, w, keep, 0, 0, w, keep);
+        var out = c.toDataURL('image/jpeg', 0.86);
+        if (out && out.length > 2000) img.src = out;
+      } catch (e) { /* canvas blocked: the picture still shows */ }
+    });
+    try { img.crossOrigin = 'anonymous'; } catch (e) {}
+    img.src = url;
+  }
+  window.GuildCleanImg = cleanImg;
 
   function waitImage(url) {
     return new Promise(function (resolve) {
