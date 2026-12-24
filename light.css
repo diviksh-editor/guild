@@ -949,3 +949,14 @@ body.editing { overflow-x: hidden; }
 .pkline span { display: inline-block; margin: 0 .14em; }
 .pkname { display: block; padding: 7px 9px 2px; font: 600 12px/1.2 Inter, sans-serif; color: #16130f; }
 .pktag { display: block; padding: 0 9px 8px; font: 500 9px/1 Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #8b857c; }
+
+/* ---------- export sheet ---------- */
+.rdsheet-wrap { position: fixed; inset: 0; z-index: 90; }
+.rdscrim { position: absolute; inset: 0; background: rgba(10,10,10,.45); }
+.rdsheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 86%; overflow-y: auto; background: #f7f5f2; border-radius: 18px 18px 0 0; padding: 16px 16px 24px; }
+.rdtitle { margin: 0 0 6px; font: 600 22px/1.1 Inter, sans-serif; color: #16130f; }
+.rdnote { margin: 0 0 12px; font: 400 12px/1.45 Inter, sans-serif; color: #6f6a62; }
+.rdline { margin: 8px 0; font: 400 13px/1.45 Inter, sans-serif; color: #16130f; }
+.rdbar { height: 10px; border-radius: 6px; background: #e4e0da; overflow: hidden; margin: 6px 0 10px; }
+.rdfill { height: 100%; width: 0; background: #16130f; transition: width .2s linear; }
+.rdvid { width: 100%; max-height: 42vh; border-radius: 12px; background: #000; display: block; margin-bottom: 10px; }
