@@ -66,6 +66,28 @@
     return best.replace(/\s+/g, ' ').trim();
   }
 
+  /* split into spoken lines: sentence ends first, commas inside a long sentence,
+     and never a line longer than seven words */
+  function captionLines(words) {
+    var sents = [], cur = [];
+    words.forEach(function (w) {
+      cur.push(w);
+      if (/[.!?\u0964]$/.test(w)) { sents.push(cur); cur = []; }
+    });
+    if (cur.length) sents.push(cur);
+    var out = [];
+    sents.forEach(function (sen) {
+      var chunk = [];
+      sen.forEach(function (w) {
+        chunk.push(w);
+        var endsComma = /,$/.test(w);
+        if (chunk.length >= 7 || (endsComma && chunk.length >= 3)) { out.push(chunk); chunk = []; }
+      });
+      if (chunk.length) out.push(chunk);
+    });
+    return out;
+  }
+
   function emptyTracks() {
     var o = {};
     TRACKS.forEach(function (tr) { o[tr.id] = { blocks: [] }; });
@@ -85,15 +107,24 @@
     var words = src.split(' ').filter(Boolean).slice(0, 60);
     if (!words.length) words = ['cut'];
 
-    var caps = [], i = 0, at = 0.4;
-    while (i < words.length) {
-      var take = Math.min(CAPWORDS, words.length - i);
-      var d = take * WORD;
-      caps.push({ id: 'c' + caps.length, text: words.slice(i, i + take).join(' '), words: words.slice(i, i + take), start: r2(at), dur: r2(d), src: '' });
+    /* Captions break where a person would pause: at the end of a sentence, and
+       inside a long sentence at a comma. A fixed four-word cut produced lines
+       like "Kahaan hai wohaan jaa", which is not a line anyone says. */
+    var lines = captionLines(words);
+    var caps = [], at = 0.4;
+    lines.forEach(function (ln) {
+      var d = ln.length * WORD;
+      caps.push({ id: 'c' + caps.length, text: ln.join(' '), words: ln.slice(0), start: r2(at), dur: r2(d), src: '' });
       at += d + 0.06;
-      i += take;
+    });
+    /* the last caption holds to the end: a dead tail with no words on screen
+       looks like the video broke, not like it ended */
+    var dur = r2(at + 0.4);
+    if (caps.length) {
+      var lastC = caps[caps.length - 1];
+      var endWant = r2(dur - 0.2);
+      if (lastC.start + lastC.dur < endWant) lastC.dur = r2(endWant - lastC.start);
     }
-    var dur = r2(at + 0.5);
 
     var tr = emptyTracks();
     tr.video.blocks = [{ id: uid('v'), start: 0, dur: dur, label: 'Cut', src: '' }];
