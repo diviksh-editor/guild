@@ -528,30 +528,39 @@
     return step().then(function (t) { return romanize(t); });
   }
 
+  /* A long prompt in the query string of the plain route comes back 404: the
+     URL is too long for it. The OpenAI-shaped route takes the same prompt in a
+     POST body, so that is the one to use when the text is more than a line. */
+  function pllPost(messages, model) {
+    var msgs = messages.map(function (x) { return { role: x.role, content: String(x.content || '') }; });
+    return fetch('https://text.pollinations.ai/openai', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ model: model || 'openai', messages: msgs })
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        if (!r.ok) { var e = new Error('Pollinations: HTTP ' + r.status); e.status = r.status; throw e; }
+        var j = null;
+        try { j = JSON.parse(t); } catch (e2) {}
+        var c = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+        if (!c || !String(c).trim()) throw new Error('Pollinations sent an empty reply');
+        return String(c).trim();
+      });
+    });
+  }
+
   function apiChatOnce(cfg, messages, opts) {
     if (cfg.id === 'pollinations-oa') {
       /* the same free service, its OpenAI-shaped route: a separate queue from
          the plain one, so a 402 on one does not stop the app */
       var msgsO = messages.map(function (x) { return { role: x.role, content: x.content }; });
-      return fetch('https://text.pollinations.ai/openai', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ model: 'openai-fast', messages: msgsO })
-      }).then(function (r) {
-        return r.text().then(function (t) {
-          if (!r.ok) { var e3 = new Error('Pollinations OA: HTTP ' + r.status); e3.status = r.status; throw e3; }
-          var j = null;
-          try { j = JSON.parse(t); } catch (e4) {}
-          var c = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
-          if (!c || !String(c).trim()) throw new Error('Pollinations OA sent an empty reply');
-          return String(c).trim();
-        });
-      });
+      return pllPost(msgsO, 'openai-fast').catch(function () { return pllPost(msgsO, 'openai'); });
     }
     if (cfg.id === 'pollinations') {
-      /* the /openai route now needs an account; the plain route still answers */
       var mergedP = messages.map(function (x) { return (x.role === 'system' ? 'INSTRUCTIONS: ' : '') + x.content; }).join('\n\n');
-      return fetch('https://text.pollinations.ai/' + encodeURIComponent(mergedP.slice(0, 3500)) + '?model=openai')
+      return pllPost(messages, 'openai').catch(function (eP) {
+        if (mergedP.length > 900) throw eP;
+        return fetch('https://text.pollinations.ai/' + encodeURIComponent(mergedP.slice(0, 900)) + '?model=openai')
         .then(function (g) {
           if (!g.ok) {
             /* 402 here is the free queue: one reply every 45s per network */
@@ -565,6 +574,7 @@
           if (!t || !t.trim()) throw new Error('Pollinations sent an empty reply');
           return t.trim();
         });
+      });
     }
     var url = cfg.base.replace(/\/+$/, '') + '/chat/completions';
     var headers = { 'content-type': 'application/json' };
