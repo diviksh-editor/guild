@@ -1,26 +1,42 @@
-/* Guild — timeline editor. A cut opens as tracks on a timeline: a clip track
-   and a caption track, each edited on its own, with a playhead that runs them
-   together. It replaces the settings panel behind the Edit button; if anything
-   in here fails, the panel underneath stays on screen and still works. */
+/* Guild — timeline editor. A cut opens as layers on one shared timeline: video,
+   image, PNG overlay, line animation, captions, voice, music. Every layer is a
+   row with its own in and out, and one playhead runs them together.
+   It replaces the settings panel behind the Edit button; if anything here
+   throws, the panel underneath stays on screen and still works. */
 (function () {
   'use strict';
-  var LS = 'guild.tl.v1';
+  var LS = 'guild.tl.v2';
   var WORD = 0.42;      /* seconds per word, the pace the renderer uses */
-  var CAPWORDS = 4;     /* words in one caption block */
-  var MINPPS = 26, MAXPPS = 90;
+  var CAPWORDS = 4;
+  var MINPPS = 22, MAXPPS = 90;
+
+  var TRACKS = [
+    { id: 'video', label: 'Video', kind: 'clip' },
+    { id: 'image', label: 'Image', kind: 'media' },
+    { id: 'png', label: 'PNG', kind: 'media' },
+    { id: 'line', label: 'Line', kind: 'fx' },
+    { id: 'caption', label: 'Caption', kind: 'cap' },
+    { id: 'voice', label: 'Voice', kind: 'audio' },
+    { id: 'music', label: 'Music', kind: 'audio' }
+  ];
 
   var state = null, t = 0, playing = false, raf = 0, lastMs = 0, sel = null;
-  var els = { cap: [], clip: [] };
+  var nodes = {};            /* blockId -> element */
+  var capSig = '';           /* what the preview caption last showed */
 
   function $(id) { return document.getElementById(id); }
   function el(tag, cls, txt) { var d = document.createElement(tag); if (cls) d.className = cls; if (txt != null) d.textContent = txt; return d; }
   function hash(s) { var h = 5381; s = String(s || ''); for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return 'k' + (h >>> 0).toString(36); }
   function readMap() { try { return JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { return {}; } }
   function saveMap(m) { try { localStorage.setItem(LS, JSON.stringify(m)); } catch (e) {} }
+  function persist() { if (!state) return; var m = readMap(); m[state.key] = state; saveMap(m); }
   function fmt(s) { s = Math.max(0, s); var m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ':' + (r < 10 ? '0' : '') + r; }
+  function r2(n) { return Math.round(n * 100) / 100; }
+  function byStart(a, b) { return a.start - b.start; }
+  function prof() { try { return (window.GuildEditProfile && window.GuildEditProfile()) || {}; } catch (e) { return {}; } }
+  function uid(p) { return p + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100).toString(36); }
 
-  /* The words the caption track is built from: the most caption-like line of the
-     delivered cut, falling back to the whole message. */
+  /* the caption-like line of the delivered cut */
   function captionSource(text) {
     var raw = String(text || '').replace(/\r/g, '');
     var lines = raw.split('\n').map(function (x) { return x.trim(); }).filter(Boolean);
@@ -36,56 +52,65 @@
     return best.replace(/\s+/g, ' ').trim();
   }
 
+  function emptyTracks() {
+    var o = {};
+    TRACKS.forEach(function (tr) { o[tr.id] = { blocks: [] }; });
+    return o;
+  }
+
   function build(text) {
     var key = hash(String(text || 'cut'));
     var map = readMap();
-    if (map[key] && map[key].caps && map[key].clips) { map[key].key = key; return map[key]; }
+    if (map[key] && map[key].tracks) { map[key].key = key; return map[key]; }
+    var p = prof();
     var src = captionSource(text);
     var words = src.split(' ').filter(Boolean).slice(0, 60);
     if (!words.length) words = ['cut'];
+
     var caps = [], i = 0, at = 0.4;
     while (i < words.length) {
       var take = Math.min(CAPWORDS, words.length - i);
       var d = take * WORD;
-      caps.push({
-        id: 'c' + caps.length,
-        text: words.slice(i, i + take).join(' '),
-        words: words.slice(i, i + take),
-        start: +at.toFixed(2),
-        dur: +d.toFixed(2)
-      });
+      caps.push({ id: 'c' + caps.length, text: words.slice(i, i + take).join(' '), words: words.slice(i, i + take), start: r2(at), dur: r2(d), src: '' });
       at += d + 0.06;
       i += take;
     }
-    var dur = +(at + 0.5).toFixed(2);
-    var st = { key: key, dur: dur, pps: 0, clips: [{ id: 'v0', start: 0, dur: dur, label: 'Cut' }], caps: caps };
+    var dur = r2(at + 0.5);
+
+    var tr = emptyTracks();
+    tr.video.blocks = [{ id: uid('v'), start: 0, dur: dur, label: 'Cut', src: '' }];
+    tr.caption.blocks = caps;
+    tr.line.blocks = [{ id: uid('l'), start: caps[0].start, dur: r2(caps[caps.length - 1].start + caps[caps.length - 1].dur - caps[0].start), label: 'Pop', fx: (p.style && p.style.entrance) || 'pop' }];
+    if (p.music && p.music.on) tr.music.blocks = [{ id: uid('m'), start: 0, dur: dur, label: 'Bed', src: '' }];
+    if (p.image && p.image.data) tr.image.blocks = [{ id: uid('i'), start: 0, dur: dur, label: p.image.name || 'Image', src: p.image.data }];
+
+    var st = { key: key, dur: dur, pps: 0, tracks: tr };
     map[key] = st; saveMap(map);
     return st;
   }
 
-  function persist() { if (!state) return; var m = readMap(); m[state.key] = state; saveMap(m); }
-
-  function prof() { try { return (window.GuildEditProfile && window.GuildEditProfile()) || null; } catch (e) { return null; } }
-
-  /* ---------- build the screen ---------- */
+  /* ---------- screen ---------- */
   function paint() {
     var wrap = $('edBody');
     if (!wrap) return;
     wrap.innerHTML = '';
-    els.cap = []; els.clip = [];
+    nodes = {}; capSig = '';
 
     var p = prof();
-    var caps = (p && p.captions) || { on: true, size: 64, color: '#FFFFFF', box: true, position: 'bottom', upper: false };
-    var aspect = (p && p.size) || [1080, 1920];
+    var caps = p.captions || { size: 64, color: '#FFFFFF', box: true, position: 'bottom', upper: false };
+    var aspect = p.size || [1080, 1920];
 
     var box = el('div', 'tlwrap');
 
     /* preview */
     var prev = el('div', 'tlprev');
     var frame = el('div', 'tlframe');
-    var pw = 168, ph = Math.round(pw * aspect[1] / aspect[0]);
+    var pw = 150, ph = Math.round(pw * aspect[1] / aspect[0]);
     frame.style.width = pw + 'px';
     frame.style.height = ph + 'px';
+    var ov = el('div', 'tlov');
+    ov.id = 'tlOv';
+    frame.appendChild(ov);
     var capEl = el('span', 'tlcap');
     capEl.id = 'tlCap';
     var fs = Math.max(9, Math.round((caps.size || 64) / 1080 * pw * 1.9));
@@ -93,7 +118,7 @@
     capEl.style.color = caps.color || '#fff';
     capEl.style.textTransform = caps.upper ? 'uppercase' : 'none';
     capEl.style.background = caps.box ? '#000' : 'transparent';
-    capEl.style.padding = caps.box ? '3px 6px' : '0';
+    capEl.style.padding = caps.box ? '3px 5px' : '0';
     if (caps.position === 'center') { capEl.style.top = '50%'; capEl.style.transform = 'translateY(-50%)'; }
     else if (caps.position === 'top') { capEl.style.top = '12%'; }
     else { capEl.style.bottom = '14%'; }
@@ -104,8 +129,7 @@
     /* transport */
     var bar = el('div', 'tlbar');
     var play = el('button', 'tlplay', '▶');
-    play.id = 'tlPlay';
-    play.type = 'button';
+    play.id = 'tlPlay'; play.type = 'button';
     play.setAttribute('aria-label', 'Play');
     play.addEventListener('click', toggle);
     var time = el('span', 'tltime', '0:00 / ' + fmt(state.dur));
@@ -128,23 +152,15 @@
     ruler.id = 'tlRuler';
     inner.appendChild(ruler);
 
-    var clipTrack = el('div', 'tltrack');
-    clipTrack.appendChild(el('span', 'tltag', 'Clip'));
-    var clipRow = el('div', 'tlrow');
-    clipRow.id = 'tlClips';
-    clipRow.style.position = 'absolute';
-    clipRow.style.inset = '0';
-    clipTrack.appendChild(clipRow);
-    inner.appendChild(clipTrack);
-
-    var capTrack = el('div', 'tltrack');
-    capTrack.appendChild(el('span', 'tltag', 'Caption'));
-    var capRow = el('div', 'tlrow');
-    capRow.id = 'tlCaps';
-    capRow.style.position = 'absolute';
-    capRow.style.inset = '0';
-    capTrack.appendChild(capRow);
-    inner.appendChild(capTrack);
+    TRACKS.forEach(function (tr) {
+      var row = el('div', 'tltrack');
+      row.dataset.track = tr.id;
+      row.appendChild(el('span', 'tltag', tr.label));
+      var lane = el('div', 'tllane');
+      lane.id = 'lane-' + tr.id;
+      row.appendChild(lane);
+      inner.appendChild(row);
+    });
 
     var head = el('div', 'tlhead');
     head.id = 'tlHead';
@@ -153,25 +169,24 @@
     scroll.appendChild(inner);
     box.appendChild(scroll);
 
-    /* what is selected */
     var selBox = el('div', 'tlsel');
     selBox.id = 'tlSel';
     selBox.hidden = true;
     box.appendChild(selBox);
 
-    /* tools */
     var tools = el('div', 'tltools');
-    var split = el('button', '', 'Split clip'); split.type = 'button';
-    split.addEventListener('click', splitClip);
+    var split = el('button', '', 'Split'); split.type = 'button';
+    split.addEventListener('click', splitBlock);
     var addc = el('button', '', 'Add caption'); addc.type = 'button';
-    addc.addEventListener('click', addCaption);
+    addc.addEventListener('click', function () { addBlock('caption'); });
+    var job = el('button', '', 'Copy job'); job.type = 'button';
+    job.addEventListener('click', copyJob);
     var sett = el('button', '', 'Settings'); sett.type = 'button';
     sett.addEventListener('click', showPanel);
-    tools.appendChild(split); tools.appendChild(addc); tools.appendChild(sett);
+    tools.appendChild(split); tools.appendChild(addc); tools.appendChild(job); tools.appendChild(sett);
     box.appendChild(tools);
 
-    var note = el('p', 'ednote', 'Tracks move together on the playhead. Tap the timeline to scrub, drag to move the playhead. Effects are asked for in the chat with Reel.');
-    box.appendChild(note);
+    box.appendChild(el('p', 'ednote', 'One playhead runs every layer. Tap the timeline to scrub, tap a block to trim it. Effects are asked for in the chat with Reel.'));
 
     wrap.appendChild(box);
 
@@ -184,59 +199,51 @@
   function setPps(v, quiet) {
     state.pps = Math.max(MINPPS, Math.min(MAXPPS, Math.round(v)));
     persist();
-    if (!quiet) layout(), draw();
+    if (!quiet) { layout(); draw(); }
   }
 
-  /* blocks and ruler get their geometry from pps */
   function layout() {
     var pps = state.pps, inner = $('tlInner'), ruler = $('tlRuler');
     if (!inner || !ruler) return;
-    var w = Math.ceil(state.dur * pps) + 24;
-    inner.style.width = w + 'px';
+    inner.style.width = Math.ceil(state.dur * pps) + 24 + 'px';
 
     ruler.innerHTML = '';
-    var step = pps >= 60 ? 1 : 2;
+    var step = pps >= 60 ? 1 : (pps >= 34 ? 2 : 4);
     for (var s = 0; s <= state.dur; s += step) {
-      var tick = el('i');
-      tick.style.left = (s * pps) + 'px';
-      ruler.appendChild(tick);
-      var lab = el('b', '', s + 's');
-      lab.style.left = (s * pps + 2) + 'px';
-      ruler.appendChild(lab);
+      var tick = el('i'); tick.style.left = (s * pps) + 'px'; ruler.appendChild(tick);
+      var lab = el('b', '', s + 's'); lab.style.left = (s * pps + 2) + 'px'; ruler.appendChild(lab);
     }
 
-    var clipRow = $('tlClips'), capRow = $('tlCaps');
-    clipRow.innerHTML = ''; capRow.innerHTML = '';
-    els.clip = []; els.cap = [];
-
-    state.clips.forEach(function (c) {
-      var b = el('div', 'tlblk clip', c.label || 'Cut');
-      b.style.left = (c.start * pps) + 'px';
-      b.style.width = Math.max(18, c.dur * pps - 2) + 'px';
-      b.dataset.id = c.id;
-      b.addEventListener('click', function (ev) { ev.stopPropagation(); pick('clip', c.id); });
-      clipRow.appendChild(b);
-      els.clip.push({ id: c.id, node: b });
+    nodes = {};
+    TRACKS.forEach(function (tr) {
+      var lane = $('lane-' + tr.id);
+      if (!lane) return;
+      lane.innerHTML = '';
+      var blocks = (state.tracks[tr.id].blocks || []).slice().sort(byStart);
+      blocks.forEach(function (b) {
+        var node = el('div', 'tlblk ' + tr.kind, b.label || tr.label);
+        node.style.left = (b.start * pps) + 'px';
+        node.style.width = Math.max(14, b.dur * pps - 1) + 'px';
+        node.dataset.id = b.id;
+        node.dataset.track = tr.id;
+        node.addEventListener('click', function (ev) { ev.stopPropagation(); pick(tr.id, b.id); });
+        lane.appendChild(node);
+        nodes[b.id] = node;
+      });
+      if (!blocks.length) {
+        var add = el('button', 'tladd', '+ ' + tr.label);
+        add.type = 'button';
+        add.addEventListener('click', function (ev) { ev.stopPropagation(); addBlock(tr.id); });
+        lane.appendChild(add);
+      }
     });
-
-    state.caps.forEach(function (c) {
-      var b = el('div', 'tlblk cap', c.text);
-      b.style.left = (c.start * pps) + 'px';
-      b.style.width = Math.max(14, c.dur * pps - 1) + 'px';
-      b.dataset.id = c.id;
-      b.addEventListener('click', function (ev) { ev.stopPropagation(); pick('cap', c.id); });
-      capRow.appendChild(b);
-      els.cap.push({ id: c.id, node: b });
-    });
-
-    var head = $('tlHead');
-    if (head) head.style.height = '100%';
   }
 
-  function activeCap() {
-    for (var i = 0; i < state.caps.length; i++) {
-      var c = state.caps[i];
-      if (t >= c.start && t < c.start + c.dur) return c;
+  function activeIn(trackId) {
+    var list = state.tracks[trackId].blocks || [];
+    for (var i = 0; i < list.length; i++) {
+      var b = list[i];
+      if (t >= b.start && t < b.start + b.dur) return b;
     }
     return null;
   }
@@ -246,39 +253,62 @@
     var head = $('tlHead');
     if (head) head.style.left = (t * pps) + 'px';
 
-    els.clip.forEach(function (b) {
-      var c = state.clips.filter(function (x) { return x.id === b.id; })[0];
-      if (!c) return;
-      var on = t >= c.start && t < c.start + c.dur;
-      b.node.className = 'tlblk clip' + (on ? ' on' : '') + (sel && sel.kind === 'clip' && sel.id === c.id ? ' pick' : '');
-    });
-    els.cap.forEach(function (b) {
-      var c = state.caps.filter(function (x) { return x.id === b.id; })[0];
-      if (!c) return;
-      var on = t >= c.start && t < c.start + c.dur;
-      b.node.className = 'tlblk cap' + (on ? ' on' : '') + (sel && sel.kind === 'cap' && sel.id === c.id ? ' pick' : '');
+    TRACKS.forEach(function (tr) {
+      var on = activeIn(tr.id);
+      (state.tracks[tr.id].blocks || []).forEach(function (b) {
+        var node = nodes[b.id];
+        if (!node) return;
+        var cls = 'tlblk ' + tr.kind + ((on && on.id === b.id) ? ' on' : '') + ((sel && sel.id === b.id) ? ' pick' : '');
+        if (node.className !== cls) node.className = cls;
+      });
     });
 
     var time = $('tlTime');
     if (time) time.textContent = fmt(t) + ' / ' + fmt(state.dur);
 
+    /* image / png overlays sit over the frame while their block is live */
+    var ov = $('tlOv');
+    if (ov) {
+      var top = activeIn('png') || activeIn('image');
+      var sig = top ? top.id : '';
+      if (ov.dataset.sig !== sig) {
+        ov.dataset.sig = sig;
+        ov.innerHTML = '';
+        if (top) {
+          if (top.src) {
+            var im = document.createElement('img');
+            im.src = top.src; im.alt = top.label || 'overlay';
+            ov.appendChild(im);
+          } else {
+            ov.appendChild(el('span', 'tlovph', top.label || 'overlay'));
+          }
+        }
+      }
+    }
+
+    /* captions: rebuild only when the live line or the live word changes */
     var capEl = $('tlCap');
     if (capEl) {
-      var c = activeCap();
-      capEl.innerHTML = '';
-      if (!c) { capEl.style.display = 'none'; }
-      else {
-        capEl.style.display = 'inline-block';
-        var k = Math.floor((t - c.start) / WORD);
-        if (k < 0) k = 0;
-        if (k > c.words.length - 1) k = c.words.length - 1;
-        var pr = prof();
-        var accent = (pr && pr.style && pr.style.accent) || '#FFD400';
-        c.words.forEach(function (w, i) {
-          var sp = el('span', '', w + ' ');
-          if (i === k) sp.style.color = accent;
-          capEl.appendChild(sp);
-        });
+      var c = activeIn('caption');
+      var k = c ? Math.min(c.words.length - 1, Math.max(0, Math.floor((t - c.start) / WORD))) : -1;
+      var sig2 = c ? c.id + ':' + k + ':' + (c.text || '') : '';
+      if (sig2 !== capSig) {
+        capSig = sig2;
+        capEl.innerHTML = '';
+        if (!c) { capEl.style.display = 'none'; }
+        else {
+          capEl.style.display = 'inline-block';
+          var p = prof();
+          var accent = (p.style && p.style.accent) || '#FFD400';
+          var fx = activeIn('line');
+          if (fx) capEl.classList.add('anim-' + (fx.fx || 'pop'));
+          else capEl.classList.remove('anim-pop', 'anim-fade');
+          c.words.forEach(function (w, i) {
+            var sp = el('span', i === k ? 'on' : '', w + ' ');
+            if (i === k) sp.style.color = accent;
+            capEl.appendChild(sp);
+          });
+        }
       }
     }
     if (playing) keepVisible();
@@ -288,9 +318,7 @@
     var sc = $('tlScroll');
     if (!sc) return;
     var x = t * state.pps;
-    if (x < sc.scrollLeft + 20 || x > sc.scrollLeft + sc.clientWidth - 30) {
-      sc.scrollLeft = Math.max(0, x - sc.clientWidth * 0.55);
-    }
+    if (x < sc.scrollLeft + 20 || x > sc.scrollLeft + sc.clientWidth - 30) sc.scrollLeft = Math.max(0, x - sc.clientWidth * 0.55);
   }
 
   /* ---------- playhead ---------- */
@@ -298,8 +326,7 @@
     var down = false;
     function at(ev) {
       var r = sc.getBoundingClientRect();
-      var x = ev.clientX - r.left + sc.scrollLeft;
-      t = Math.max(0, Math.min(state.dur, x / state.pps));
+      t = Math.max(0, Math.min(state.dur, (ev.clientX - r.left + sc.scrollLeft) / state.pps));
       draw();
     }
     function start(ev) {
@@ -351,71 +378,156 @@
   }
 
   /* ---------- editing ---------- */
-  function pick(kind, id) {
-    sel = { kind: kind, id: id };
+  function blockOf(trackId, id) {
+    return (state.tracks[trackId].blocks || []).filter(function (b) { return b.id === id; })[0] || null;
+  }
+
+  function pick(trackId, id) {
+    sel = { track: trackId, id: id };
     var box = $('tlSel');
     if (!box) return;
+    var b = blockOf(trackId, id);
+    if (!b) return;
+    var tr = TRACKS.filter(function (x) { return x.id === trackId; })[0] || { label: trackId, kind: 'clip' };
     box.innerHTML = '';
     box.hidden = false;
-    if (kind === 'cap') {
-      var c = state.caps.filter(function (x) { return x.id === id; })[0];
-      if (!c) return;
-      var lbl = el('div', 'tlselh', 'Caption · ' + fmt(c.start) + ' – ' + fmt(c.start + c.dur));
-      var inp = document.createElement('input');
-      inp.type = 'text';
-      inp.value = c.text;
-      inp.setAttribute('aria-label', 'Caption text');
-      inp.addEventListener('input', function () {
-        c.text = inp.value;
-        c.words = inp.value.split(' ').filter(Boolean);
-        var b = els.cap.filter(function (x) { return x.id === c.id; })[0];
-        if (b) b.node.textContent = c.text;
-        persist(); draw();
+    box.appendChild(el('div', 'tlselh', tr.label + ' · ' + fmt(b.start) + ' – ' + fmt(b.start + b.dur)));
+
+    var name = document.createElement('input');
+    name.type = 'text';
+    name.setAttribute('aria-label', tr.label + ' block');
+    name.value = (tr.kind === 'cap') ? b.text : (b.label || '');
+    name.addEventListener('input', function () {
+      if (tr.kind === 'cap') { b.text = name.value; b.words = name.value.split(' ').filter(Boolean); capSig = ''; }
+      else b.label = name.value;
+      var node = nodes[b.id];
+      if (node && tr.kind !== 'cap') node.textContent = b.label;
+      persist(); draw();
+    });
+    box.appendChild(name);
+
+    if (tr.kind === 'fx') {
+      var fx = document.createElement('div');
+      fx.className = 'tlseg';
+      [['pop', 'Pop'], ['fade', 'Fade'], ['none', 'None']].forEach(function (o) {
+        var btn = el('button', (b.fx || 'pop') === o[0] ? 'on' : '', o[1]);
+        btn.type = 'button';
+        btn.addEventListener('click', function () { b.fx = o[0]; capSig = ''; persist(); pick(trackId, id); draw(); });
+        fx.appendChild(btn);
       });
-      var del = el('button', 'tlmini', 'Delete');
-      del.type = 'button';
-      del.addEventListener('click', function () {
-        state.caps = state.caps.filter(function (x) { return x.id !== c.id; });
-        sel = null; box.hidden = true; persist(); layout(); draw();
-      });
-      box.appendChild(lbl); box.appendChild(inp); box.appendChild(del);
-    } else {
-      var k = state.clips.filter(function (x) { return x.id === id; })[0];
-      if (!k) return;
-      var lbl2 = el('div', 'tlselh', 'Clip · ' + fmt(k.start) + ' – ' + fmt(k.start + k.dur));
-      var inp2 = document.createElement('input');
-      inp2.type = 'text';
-      inp2.value = k.label || 'Cut';
-      inp2.setAttribute('aria-label', 'Clip name');
-      inp2.addEventListener('input', function () {
-        k.label = inp2.value;
-        var b = els.clip.filter(function (x) { return x.id === k.id; })[0];
-        if (b) b.node.textContent = k.label;
-        persist();
-      });
-      box.appendChild(lbl2); box.appendChild(inp2);
+      box.appendChild(fx);
     }
+
+    if (tr.kind === 'media') {
+      var lbl = el('label', 'tlfile', b.src ? 'Replace file' : 'Choose file');
+      var inp = document.createElement('input');
+      inp.type = 'file';
+      inp.accept = 'image/*';
+      inp.hidden = true;
+      inp.addEventListener('change', function () {
+        var f = inp.files && inp.files[0];
+        if (!f) return;
+        if (f.size > 3 * 1024 * 1024) { if (window.GuildToast) window.GuildToast('Keep it under 3 MB'); return; }
+        var rd = new FileReader();
+        rd.onload = function () { b.src = String(rd.result); b.label = f.name; persist(); layout(); pick(trackId, id); draw(); };
+        rd.readAsDataURL(f);
+      });
+      lbl.appendChild(inp);
+      box.appendChild(lbl);
+    }
+
+    var row = el('div', 'tlbtns');
+    var startB = el('button', 'tlmini', 'Start here'); startB.type = 'button';
+    startB.addEventListener('click', function () {
+      var end = b.start + b.dur;
+      b.start = r2(Math.min(t, end - 0.2));
+      b.dur = r2(end - b.start);
+      persist(); layout(); pick(trackId, id); draw();
+    });
+    var endB = el('button', 'tlmini', 'End here'); endB.type = 'button';
+    endB.addEventListener('click', function () {
+      b.dur = r2(Math.max(0.2, t - b.start));
+      persist(); layout(); pick(trackId, id); draw();
+    });
+    var del = el('button', 'tlmini', 'Delete'); del.type = 'button';
+    del.addEventListener('click', function () {
+      state.tracks[trackId].blocks = state.tracks[trackId].blocks.filter(function (x) { return x.id !== b.id; });
+      sel = null; box.hidden = true; persist(); layout(); draw();
+    });
+    row.appendChild(startB); row.appendChild(endB); row.appendChild(del);
+    box.appendChild(row);
     draw();
   }
 
-  function splitClip() {
-    var at = Math.round(t * 100) / 100;
-    var hit = state.clips.filter(function (c) { return at > c.start + 0.2 && at < c.start + c.dur - 0.2; })[0];
-    if (!hit) { if (window.GuildToast) window.GuildToast('Put the playhead inside a clip first'); return; }
-    var a = { id: hit.id, start: hit.start, dur: +(at - hit.start).toFixed(2), label: hit.label };
-    var b = { id: 'v' + Date.now().toString(36), start: at, dur: +(hit.start + hit.dur - at).toFixed(2), label: hit.label + ' 2' };
-    state.clips = state.clips.filter(function (c) { return c.id !== hit.id; }).concat([a, b]);
-    state.clips.sort(function (x, y) { return x.start - y.start; });
-    persist(); layout(); draw();
-    if (window.GuildToast) window.GuildToast('Clip split at ' + fmt(at));
+  function addBlock(trackId) {
+    var tr = TRACKS.filter(function (x) { return x.id === trackId; })[0];
+    if (!tr) return;
+    var b = { id: uid(trackId[0]), start: r2(t), dur: 2, label: tr.label, src: '' };
+    if (tr.kind === 'cap') { b.text = 'new line'; b.words = ['new', 'line']; b.dur = 1.2; }
+    if (tr.kind === 'fx') b.fx = 'pop';
+    state.tracks[trackId].blocks.push(b);
+    state.tracks[trackId].blocks.sort(byStart);
+    if (b.start + b.dur > state.dur) state.dur = r2(b.start + b.dur + 0.2);
+    persist(); layout(); pick(trackId, b.id); draw();
   }
 
-  function addCaption() {
-    var at = Math.round(t * 100) / 100;
-    var c = { id: 'c' + Date.now().toString(36), text: 'new line', words: ['new', 'line'], start: at, dur: 1.2 };
-    state.caps.push(c);
-    state.caps.sort(function (x, y) { return x.start - y.start; });
-    persist(); layout(); draw(); pick('cap', c.id);
+  function splitBlock() {
+    var at = r2(t);
+    var hit = null, hitTrack = null;
+    TRACKS.forEach(function (tr) {
+      if (hit) return;
+      (state.tracks[tr.id].blocks || []).forEach(function (b) {
+        if (!hit && at > b.start + 0.2 && at < b.start + b.dur - 0.2) { hit = b; hitTrack = tr.id; }
+      });
+    });
+    if (!hit) { if (window.GuildToast) window.GuildToast('Put the playhead inside a block first'); return; }
+    var a = { id: hit.id, start: hit.start, dur: r2(at - hit.start), label: hit.label, text: hit.text, words: hit.words, src: hit.src, fx: hit.fx };
+    var b2 = { id: uid('s'), start: at, dur: r2(hit.start + hit.dur - at), label: (hit.label || '') + ' 2', text: hit.text, words: hit.words, src: hit.src, fx: hit.fx };
+    state.tracks[hitTrack].blocks = state.tracks[hitTrack].blocks.filter(function (x) { return x.id !== hit.id; }).concat([a, b2]).sort(byStart);
+    persist(); layout(); draw();
+    if (window.GuildToast) window.GuildToast('Split at ' + fmt(at));
+  }
+
+  /* the renderer's job, built from the tracks */
+  function job() {
+    var p = prof() || {};
+    var caps = (state.tracks.caption.blocks || []).slice().sort(byStart);
+    var scenes = (state.tracks.video.blocks || []).slice().sort(byStart).map(function (b) {
+      var txt = caps.filter(function (c) { return c.start >= b.start && c.start < b.start + b.dur; })
+        .map(function (c) { return c.text; }).join(' ');
+      return { image_url: b.src || '', text: txt, min_seconds: b.dur, zoom: p.zoom || 'in' };
+    });
+    var music = (state.tracks.music.blocks || [])[0] || null;
+    return {
+      job_id: state.key,
+      fps: p.fps || 30,
+      size: p.size || [1080, 1920],
+      captions: p.captions || {},
+      style: p.style || {},
+      voice: p.voice || '',
+      voice_rate: p.voice_rate || '+0%',
+      music_url: (music && music.src) || '',
+      music_gain_db: p.music_gain_db == null ? -20 : p.music_gain_db,
+      scenes: scenes,
+      overlays: (state.tracks.image.blocks || []).concat(state.tracks.png.blocks || []).map(function (b) {
+        return { url: b.src || '', label: b.label || '', start: b.start, end: r2(b.start + b.dur) };
+      })
+    };
+  }
+
+  function copyJob() {
+    var text = JSON.stringify(job(), null, 2);
+    function done(ok) { if (window.GuildToast) window.GuildToast(ok ? 'Job copied' : 'Copy failed'); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { done(true); }, fallback);
+    } else fallback();
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select();
+      var ok = false; try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta); done(ok);
+    }
   }
 
   function showPanel() {
@@ -426,17 +538,20 @@
     var back = el('button', 'btn wide', 'Back to timeline');
     back.type = 'button';
     back.addEventListener('click', function () { if (window.GuildTimelineOpen) window.GuildTimelineOpen(); });
-    wrap.insertBefore(back, wrap.firstChild ? wrap.firstChild.nextSibling : null);
+    wrap.insertBefore(back, wrap.firstChild);
   }
 
   /* ---------- entry ---------- */
   function open(text) {
     state = build(text);
-    t = (state.caps[0] && state.caps[0].start) || 0;
+    t = (state.tracks.caption.blocks[0] && state.tracks.caption.blocks[0].start) || 0;
     sel = null; playing = false;
     paint();
   }
-  /* move the playhead to a time, in seconds — used by the transport and by tests */
+  window.GuildTimelineOpen = function (text) {
+    try { if (!text && state) { paint(); return; } open(text); }
+    catch (e) { if (window.GuildEditPaint) window.GuildEditPaint(); }
+  };
   window.GuildTimelineSeek = function (s) {
     if (!state) return null;
     t = Math.max(0, Math.min(state.dur, Number(s) || 0));
@@ -444,10 +559,7 @@
     return t;
   };
   window.GuildTimelineState = function () { return state; };
-  window.GuildTimelineOpen = function (text) {
-    try { if (!text && state) { paint(); return; } open(text); }
-    catch (e) { if (window.GuildEditPaint) window.GuildEditPaint(); }
-  };
+  window.GuildTimelineJob = function () { return job(); };
 
   /* Wrap the panel editor: it paints first, so a failure here leaves it up. */
   var panelOpen = window.GuildEditOpen;
