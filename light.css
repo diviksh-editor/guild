@@ -1010,3 +1010,12 @@ body.editing { overflow-x: hidden; }
 .callsay { margin: 4px 18px 10px; min-height: 20px; text-align: center;
   font: 400 14px/1.45 Inter, sans-serif; color: #d8d3cb; opacity: 0; transition: opacity .18s ease; }
 .callsay.on { opacity: 1; }
+
+/* a typed line in the call: the mic is never the only way in */
+.ctype { display: flex; gap: 8px; margin: 0 16px 18px; }
+.ctype input { flex: 1 1 auto; min-width: 0; height: 42px; padding: 0 14px; border-radius: 21px;
+  border: 1px solid rgba(255,255,255,.22); background: rgba(255,255,255,.10); color: #fff;
+  font: 400 15px Inter, sans-serif; }
+.ctype input::placeholder { color: rgba(255,255,255,.55); }
+.ctype button { flex: 0 0 auto; height: 42px; padding: 0 16px; border-radius: 21px; border: 0;
+  background: #fff; color: #16130f; font: 600 14px Inter, sans-serif; }
