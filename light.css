@@ -790,3 +790,21 @@ body[data-view="chat"] .shell { min-height: 0; height: 100vh; padding-bottom: 0;
 #view-chat .phead { border-bottom: 1px solid var(--line-soft); }
 /* the composer is one pill: no second box inside it */
 .composer .field { box-shadow: none; }
+
+/* ---------- roster is the root; a chat is pushed on top of it ---------- */
+body.light[data-view="agents"] { padding-bottom: 0; }
+#view-agents { min-height: calc(100vh - 46px); }
+@supports (height: 100dvh) { #view-agents { min-height: calc(100dvh - 46px); } }
+#view-agents .phead { position: static; background: none; padding: 16px 0 10px; }
+#view-agents .ptitle { font-size: 26px; }
+#crew { padding-bottom: 28px; }
+
+/* chat header: back left, face centred, call + menu right */
+#view-chat .phead { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px 7px; min-height: 86px; }
+#view-chat .phead .hmid { position: absolute; left: 50%; top: 8px; transform: translateX(-50%);
+  display: flex; flex-direction: column; align-items: center; gap: 1px; pointer-events: none; }
+#view-chat .phead .hmid > * { pointer-events: auto; }
+#view-chat .phead .hacts { display: flex; align-items: center; gap: 6px; margin-left: auto; }
+.hback { width: 40px; height: 40px; flex: none; display: inline-flex; align-items: center; justify-content: center;
+  border: 0; background: transparent; color: #16130f; padding: 0; cursor: pointer; border-radius: 50%; }
+.hback:active { background: rgba(22,19,15,.07); }
