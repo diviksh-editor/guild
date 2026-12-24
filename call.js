@@ -221,7 +221,9 @@
       /* the app marks every reply it adds; that is the truth, the DOM is only
          a fallback for a reply rendered before this poll started */
       var lr = window.GuildLastReply;
-      var ans = (lr && lr.at >= sentAt && lr.text) ? String(lr.text) : lastAnswer();
+      /* only a reply made after this question counts: an older bubble is not
+         an answer to it */
+      var ans = (lr && lr.at >= sentAt && lr.text) ? String(lr.text) : '';
       if (ans) {
         clearInterval(iv);
         window.GuildVoiceTurn = false;
