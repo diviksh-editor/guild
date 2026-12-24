@@ -155,9 +155,12 @@
        vp9+opus into it, which most phone galleries then refuse to open */
     /* asking for an audio codec when the stream has no audio track gives a
        recorder that produces nothing at all, so the list depends on that */
+    /* mp4 first: on this Chrome the webm recorder returns an empty file, and an
+       empty file is worse than an odd container. The empty-file guard below
+       catches it if that ever changes. */
     var list = hasAudio
-      ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4']
-      : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4;codecs=avc1.42E01E', 'video/mp4'];
+      ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+      : ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
     for (var i = 0; i < list.length; i++) {
       if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(list[i])) return list[i];
     }
@@ -254,11 +257,7 @@
       mime = pickMime(stream.getAudioTracks().length > 0);
       rec = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.min(6000000, W * H * 4) })
                  : new MediaRecorder(stream);
-      /* if the browser ignored the request and built an mp4 out of vp9+opus,
-         rebuild as webm: that file plays everywhere, the odd mp4 does not */
-      if (/mp4/.test(rec.mimeType || '') && /vp8|vp9|opus/.test(rec.mimeType || '')) {
-        try { rec = new MediaRecorder(stream, { mimeType: 'video/webm' }); } catch (e) {}
-      }
+
       rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
       rec.onstop = finish;
       rec.start(500);
