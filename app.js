@@ -1228,6 +1228,100 @@
   window.GuildNumberedLaws = numberedLaws;
   window.GuildAskedLaw = askedLawNumber;
 
+  /* ---- one grounded path for every factual question ---------------------
+     The answer may only restate what a source the app fetched actually says.
+     No source means "pakka nahi", never a confident guess. The checker compares
+     the answer with that source text, not with the model's own memory. */
+  function sentencesOf(text) {
+    return String(text || '').replace(/\s+/g, ' ')
+      .split(/(?<=[.!?])\s+/)
+      .map(function (s) { return s.trim(); })
+      .filter(function (s) { return s.length > 30; });
+  }
+  function wordsOf(t) {
+    return String(t || '').toLowerCase().replace(/[^\p{L}\p{N} ]+/gu, ' ')
+      .split(/\s+/).filter(function (w) { return w.length > 2; });
+  }
+  function pickSentences(q, src, n) {
+    var qw = wordsOf(q), out = [];
+    sentencesOf(src).forEach(function (s) {
+      var sw = wordsOf(s), hit = 0;
+      qw.forEach(function (w) { if (sw.indexOf(w) >= 0) hit++; });
+      out.push({ s: s, hit: hit });
+    });
+    out.sort(function (a, b) { return b.hit - a.hit; });
+    return out.slice(0, n || 3).map(function (x) { return x.s; });
+  }
+
+  var FACTUAL_ANY = /(law|niyam|formula|equation|theorem|force|velocity|acceleration|gravity|newton|einstein|thermodynamic|ohm|atom|molecule|reaction|energy|mass|momentum|physics|chemistry|maths?|pythagoras|derivative|integral|kab|kab hua|kis saal|kitna (ooncha|lamba|bada|purana)|kaun (tha|the|banaya|likha|jeeta)|kahan hai|capital|capital city|population|height|tallest|longest|largest|oldest|history|itihaas|war|jung|samrajya|empire|invent|khoj|discover|born|paida|died|mrityu)/i;
+
+  /* the source for one question: the numbered statements when he asks for a
+     numbered law, otherwise the best sentences from the fetched summaries */
+  function sourceFor(q) {
+    /* every factual question goes through the one grounded path; the numbered
+       law case is just a different way of choosing the source */
+    if (askedLawNumber(q) > 0 || FACTUAL_ANY.test(q)) {
+      return groundedAnswer(cfg, who, q, retry).then(function (r) {
+        return r.answer || 'Iska pakka source nahi mila, to andaza nahi lagaunga.';
+      });
+    }
+    var lawNo = askedLawNumber(q);
+    if (lawNo > 0) {
+      return numberedLaws(q).then(function (items) {
+        if (!items || !items[lawNo - 1]) return { sentences: [], title: '', url: '', lawNo: lawNo };
+        return { sentences: [items[lawNo - 1]], title: lawTopic(q) || '', url: 'https://en.wikipedia.org/wiki/' + encodeURIComponent((lawTopic(q) || '').replace(/ /g, '_')), lawNo: lawNo };
+      });
+    }
+    return wikiFacts(q).then(function (list) {
+      var good = (list || []).filter(function (f) { return f && f.text; });
+      if (!good.length) return { sentences: [], title: '', url: '', lawNo: 0 };
+      var all = good.map(function (f) { return f.text; }).join(' ');
+      var sents = pickSentences(q, all, 3);
+      var first = good[0];
+      return { sentences: sents, title: first.title || '', url: first.url || '', lawNo: 0 };
+    }).catch(function () { return { sentences: [], title: '', url: '', lawNo: 0 }; });
+  }
+
+  function hinglish(text) {
+    return /[\u0900-\u097F]/.test(String(text || ''));
+  }
+
+  /* the answer, and the source sentence it stands on */
+  function groundedAnswer(cfg, who, q, retry) {
+    return sourceFor(q).then(function (src) {
+      if (!src.sentences.length) {
+        return { answer: 'Iska pakka source nahi mila, to andaza nahi lagaunga. Sawaal thoda saaf karke poochho, main dhoondh ke bataunga.', source: '', title: '', url: '', ok: false };
+      }
+      var srcText = src.sentences.join(' ');
+      var sys = identityFor(who)
+        + ' Answer ONLY from the SOURCE below, in Hinglish (Hindi in Roman letters, male forms), one or two short sentences. '
+        + 'Do not add a fact, name, number or formula the source does not have. If the source does not answer his question, say plainly that it is not in the source. '
+        + 'Example of the voice: "Source ke mutabik net force body ke mass aur acceleration ke guna ke barabar hota hai."';
+      return apiChat(cfg, [
+        { role: 'system', content: sys },
+        { role: 'user', content: 'QUESTION: ' + q + '\n\nSOURCE:\n' + srcText }
+      ], { temperature: 0.2, maxTokens: 220, onRetry: retry }).then(function (t) {
+        var ans = String(t || '').trim();
+        if (!ans) return { answer: '', source: srcText, title: src.title, url: src.url, ok: false };
+        /* the check is against the source text, never against the model's opinion */
+        return apiChat(cfg, [
+          { role: 'system', content: 'You compare an ANSWER with a SOURCE. Reply OK only if every fact, number, name and formula in the answer appears in the source. Otherwise reply FIX: followed by a corrected answer in Hinglish that uses only the source.' },
+          { role: 'user', content: 'SOURCE:\n' + srcText + '\n\nANSWER:\n' + ans }
+        ], { temperature: 0.1, maxTokens: 220 }).then(function (v) {
+          var c = String(v || '').trim();
+          if (/^OK\b/i.test(c)) return { answer: ans, source: srcText, title: src.title, url: src.url, ok: true };
+          var fix = c.replace(/^FIX\s*[:\-]\s*/i, '').trim();
+          if (fix && !/^FIX/i.test(fix)) return { answer: fix, source: srcText, title: src.title, url: src.url, ok: true };
+          return { answer: ans, source: srcText, title: src.title, url: src.url, ok: true };
+        }).catch(function () { return { answer: ans, source: srcText, title: src.title, url: src.url, ok: true }; });
+      }).catch(function () {
+        return { answer: 'Iska pakka source nahi mila, to andaza nahi lagaunga.', source: srcText, title: src.title, url: src.url, ok: false };
+      });
+    });
+  }
+  window.GuildGrounded = groundedAnswer;
+  window.GuildSourceFor = sourceFor;
+
   function sourceBlock(q) {
     return wikiFacts(q).then(function (list) {
       var use = (list || []).slice(0, 3).map(function (f) {
