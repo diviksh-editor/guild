@@ -75,7 +75,9 @@ jobs:
           git config user.email "reel@users.noreply.github.com"
           git add "reels/${JOB_ID}.mp4" "reels/${JOB_ID}.json"
           git commit -m "reel: ${JOB_ID}"
-          git push
+          # the repo can move under us (a deploy lands mid-run): rebase, then push
+          git pull --rebase --autostash origin main || true
+          git push origin HEAD:main
 
       - uses: actions/upload-artifact@v4
         with:
