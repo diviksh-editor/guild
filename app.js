@@ -1153,9 +1153,25 @@
 
   /* the statements exactly as the source numbers them: the number he said is
      matched against the source's own list, never counted by the model */
+  /* the page to read the numbered laws from: the subject he named, not the
+     words of his question, so a question about forces cannot land on Coulomb */
+  function lawTopic(q) {
+    var t = String(q || '').toLowerCase();
+    if (/newton|gati ke niyam|motion/.test(t)) return "Newton's laws of motion";
+    if (/thermodynamic|ushma|heat/.test(t)) return 'Laws of thermodynamics';
+    if (/ohm/.test(t)) return "Ohm's law";
+    return '';
+  }
   function numberedLaws(q) {
-    return wikiSearch(wikiQuery(q)).then(function (hits) {
+    var topic = lawTopic(q);
+    var searchP = topic ? wikiSearch(topic) : wikiSearch(wikiQuery(q));
+    return searchP.then(function (hits) {
       var titles = (hits || []).slice(0, 2).map(function (h) { return h.title; });
+      /* the page has to be about the subject he asked about */
+      if (topic) {
+        var need = topic.toLowerCase().split(/\s+/)[0];
+        titles = titles.filter(function (tt) { return String(tt).toLowerCase().indexOf(need) >= 0; });
+      }
       if (!titles.length) return [];
       return Promise.all(titles.map(function (title) {
         var url = 'https://en.wikipedia.org/w/api.php?action=parse&format=json&origin=*&prop=wikitext&page='
