@@ -926,3 +926,10 @@ body.editing { overflow-x: hidden; }
 #view-edit .edwrap { width: 100%; max-width: 100%; box-sizing: border-box; overflow-x: hidden; }
 .tlwrap { width: 100%; max-width: 100%; box-sizing: border-box; }
 .tltools button { min-width: 0; }
+.tlgl { font-style: normal; font-size: 9px; opacity: .8; }
+.tlblk.pick:before, .tlblk.pick:after { content: ''; position: absolute; top: 0; bottom: 0; width: 5px; border-radius: 2px; background: #FFD400; }
+.tlblk.pick:before { left: 0; }
+.tlblk.pick:after { right: 0; }
+.tlblk.cap.pick:before, .tlblk.cap.pick:after { background: #16130f; }
+.tlblk.fx.pick:before, .tlblk.fx.pick:after { background: #16130f; }
+.tlblk.audio.pick:before, .tlblk.audio.pick:after { background: #16130f; }
