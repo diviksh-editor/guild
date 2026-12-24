@@ -12,7 +12,7 @@
   var W = 0, H = 0, fps = 30, dur = 0;
   var canvas, ctx, rec, chunks = [], raf = 0, t0 = 0, running = false;
   var drawn = 0, drawMs = 0, worstMs = 0;
-  var imgs = {}, audioCtx = null, audioNodes = [], sheet = null;
+  var imgs = {}, videos = [], audioCtx = null, audioNodes = [], sheet = null;
   var src = null;
 
   function $(id) { return document.getElementById(id); }
@@ -26,10 +26,25 @@
     return null;
   }
 
+  function isVideoSrc(url) { return /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(url || '')); }
   function loadImage(url) {
     return new Promise(function (res) {
       if (!url) return res(null);
       if (imgs[url] !== undefined) return res(imgs[url]);
+      if (isVideoSrc(url)) {
+        /* filmed footage: a video element is drawn frame by frame, so a caption
+           can sit on real footage instead of only on pictures */
+        var v = document.createElement('video');
+        v.src = url; v.muted = true; v.playsInline = true; v.loop = true;
+        v.setAttribute('playsinline', ''); v.preload = 'auto';
+        var done = false;
+        function ok() { if (done) return; done = true; imgs[url] = v; videos.push(v); res(v); }
+        v.addEventListener('loadeddata', ok);
+        v.addEventListener('canplay', ok);
+        v.addEventListener('error', function () { if (done) return; done = true; imgs[url] = null; res(null); });
+        setTimeout(ok, 4000);
+        return;
+      }
       var im = new Image();
       im.onload = function () { imgs[url] = im; res(im); };
       im.onerror = function () { imgs[url] = null; res(null); };
@@ -38,7 +53,7 @@
   }
 
   function drawCover(im, zoom) {
-    var iw = im.width, ih = im.height;
+    var iw = im.videoWidth || im.width, ih = im.videoHeight || im.height;
     var scale = Math.max(W / iw, H / ih) * zoom;
     var dw = iw * scale, dh = ih * scale;
     ctx.drawImage(im, (W - dw) / 2, (H - dh) / 2, dw, dh);
@@ -54,6 +69,29 @@
      word is drawn exactly once, with its final colour chosen before the draw, so
      there is no second copy behind it. Readability comes from weight, size, a
      tight stroke and a soft shadow only. */
+  /* Legibility guard: the caption samples the picture behind it. On a light
+     area a white caption disappears, so the guard adds a dark stroke and a soft
+     shadow when the text would otherwise sit on something too bright. It runs
+     for every style, not for one of them. */
+  function hexLum(col) {
+    var c = String(col || '#FFFFFF').replace('#', '');
+    if (c.length === 3) c = c.charAt(0) + c.charAt(0) + c.charAt(1) + c.charAt(1) + c.charAt(2) + c.charAt(2);
+    var r = parseInt(c.slice(0, 2), 16) / 255, g = parseInt(c.slice(2, 4), 16) / 255, b = parseInt(c.slice(4, 6), 16) / 255;
+    if (isNaN(r) || isNaN(g) || isNaN(b)) return 1;
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  }
+  function regionLum(c2, x, y, w, h, W2, H2) {
+    var x0 = Math.max(0, Math.floor(x)), y0 = Math.max(0, Math.floor(y - h / 2));
+    var ww = Math.min(W2 - x0, Math.ceil(w)), hh = Math.min(H2 - y0, Math.ceil(h));
+    if (ww <= 2 || hh <= 2) return 0.5;
+    try {
+      var d = c2.getImageData(x0, y0, ww, hh).data;
+      var sum = 0, n = 0;
+      for (var i = 0; i < d.length; i += 28) { sum += (0.2126 * d[i] + 0.7152 * d[i + 1] + 0.0722 * d[i + 2]) / 255; n++; }
+      return n ? sum / n : 0.5;
+    } catch (e) { return 0.5; }
+  }
+
   function drawCaptionOn(c2, W2, H2, preset, block, t2) {
     var cap = preset.cap || {};
     var look = preset.look || {};
@@ -187,8 +225,19 @@
         c2.fill();
         c2.restore();
       }
-      if (cap.shadow) {
-        c2.shadowColor = 'rgba(0,0,0,.55)';
+    /* the guard: sample the picture behind this line and harden the text if the
+       area is bright and the text colour is light */
+    var gLum = regionLum(c2, x0 - size * 0.25, y, total + size * 0.5, size * 1.55, W2, H2);
+    var textLight = hexLum(base) > 0.55;
+    var guardOn = textLight && gLum > 0.52;
+    var effStroke = stroke;
+    var effShadow = !!cap.shadow;
+    if (guardOn) {
+      if (effStroke < 0.045) effStroke = 0.055;
+      effShadow = true;
+    }
+      if (effShadow) {
+        c2.shadowColor = 'rgba(0,0,0,.62)';
         c2.shadowBlur = Math.max(2, size * 0.12);
         c2.shadowOffsetY = Math.max(1, size * 0.035);
       } else { c2.shadowColor = 'transparent'; c2.shadowBlur = 0; c2.shadowOffsetY = 0; }
@@ -274,9 +323,9 @@
           c2.strokeStyle = (ANIM === 'karaoke' && clipW >= 0 && isOn) ? hi : col;
           c2.strokeText(text, x, yy);
         } else {
-          if (stroke) {
+          if (effStroke) {
             c2.lineJoin = 'round';
-            c2.lineWidth = Math.max(1, px * stroke);
+            c2.lineWidth = Math.max(1, px * effStroke);
             c2.strokeStyle = cap.strokeColor || 'rgba(0,0,0,.8)';
             c2.strokeText(text, x, yy);
           }
@@ -370,7 +419,8 @@
       /* a photo fills the frame; a cut-out graphic (png track) is fitted whole so
          nothing of it is cropped. A block can override it with `fit`. */
       var fit = o.fit || (tr === 'image' ? 'cover' : 'contain');
-      var sc = fit === 'cover' ? Math.max(W / im.width, H / im.height) : Math.min(W / im.width, H / im.height);
+      var iw2 = im.videoWidth || im.width, ih2 = im.videoHeight || im.height;
+      var sc = fit === 'cover' ? Math.max(W / iw2, H / ih2) : Math.min(W / iw2, H / ih2);
       if (o.z) sc *= Math.max(0.2, Math.min(3, o.z));
       var dx = 0, a = 1;
       if (mfx === 'm-zoom') sc *= 1 + 0.14 * Math.min(1, age / Math.max(0.001, o.dur));
@@ -381,7 +431,7 @@
       var dy = k ? k.y * H : 0;
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, a * (alpha == null ? 1 : alpha)));
-      ctx.drawImage(im, (W - im.width * sc) / 2 + dx, (H - im.height * sc) / 2 + dy, im.width * sc, im.height * sc);
+      ctx.drawImage(im, (W - iw2 * sc) / 2 + dx, (H - ih2 * sc) / 2 + dy, iw2 * sc, ih2 * sc);
       ctx.restore();
     }
     ['png', 'image'].forEach(function (tr) {
@@ -563,6 +613,9 @@
       return fail('This phone could not start the recorder: ' + (e && e.message ? e.message : e));
     }
 
+    for (var vi = 0; vi < videos.length; vi++) {
+      try { videos[vi].currentTime = 0; videos[vi].play(); } catch (e) {}
+    }
     function loop(ms) {
       if (!running) return;
       if (!t0ms) t0ms = ms;
