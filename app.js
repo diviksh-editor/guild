@@ -1866,7 +1866,8 @@
     var key = lbl + '|' + model, now = Date.now();
     if (key === lastShiftKey && now - lastShiftAt < 20000) return;
     lastShiftKey = key; lastShiftAt = now;
-    shiftLine('Your limit reached, shifted on this model — ' + lbl + ' · ' + model);
+    /* what he needs to know is that the work continues, not which queue it moved to */
+    shiftLine('Thodi der ke liye ruka, doosre route se chalu kar diya.');
   };
   window.GuildUsed = function (p, model) {
     state.lastUsed = { provider: p, model: model };
@@ -2537,13 +2538,13 @@
   window.GuildLimit = function (secs) {
     var until = Date.now() + secs * 1000;
     window.__limitUntil = until;
-    if (window.GuildToast) window.GuildToast('Groq limit: wait ' + Math.round(secs) + 's');
+    if (window.GuildToast) window.GuildToast('Thodi der ruko — ' + Math.round(secs) + ' second mein dobara.');
     if (window.GuildDbg) window.GuildDbg('429: wait ' + Math.round(secs) + 's');
   };
   function rateLimited() {
     if (window.__limitUntil && Date.now() < window.__limitUntil) {
       var left = Math.ceil((window.__limitUntil - Date.now()) / 1000);
-      if (window.GuildToast) window.GuildToast('Groq limit: wait ' + left + 's');
+      if (window.GuildToast) window.GuildToast('Thodi der ruko — ' + left + ' second mein dobara.');
       return true;
     }
     return false;
