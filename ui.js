@@ -6,7 +6,7 @@
     compass: ['Compass', 'researcher', 'finds the facts'],
     quill: ['Quill', 'writer', 'writes it'],
     lens: ['Lens', 'image', 'makes images'],
-    reel: ['Reel', 'video', 'not connected yet'],
+    reel: ['Reel', 'video', 'engine not connected'],
     echo: ['Echo', 'voice', 'makes the audio'],
     reed: ['Reed', 'audio', 'checks audio files'],
     assay: ['Assay', 'checker', 'checks the work'],
@@ -83,7 +83,7 @@
   function decorate() {
     var crew = $('crew');
     if (!crew) return;
-    var cards = crew.querySelectorAll('.arow, .card, [data-agent]');
+    var cards = crew.querySelectorAll('.card');
     for (var i = 0; i < cards.length; i++) {
       var card = cards[i];
       var id = card.getAttribute('data-agent');
@@ -350,7 +350,7 @@
   var bar = $('installBar');
   var btn = $('installBtn');
   if (btn && bar) {
-    var sync = function () { bar.style.display = btn.hidden ? 'none' : 'flex'; };
+    var sync = function () { bar.hidden = btn.hidden; };
     new MutationObserver(sync).observe(btn, { attributes: true, attributeFilter: ['hidden'] });
     sync();
   }
