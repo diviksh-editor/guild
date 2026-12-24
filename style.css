@@ -402,3 +402,13 @@ body {
 /* limit fallback line + optional tag */
 .shiftnote{margin:0 auto 12px;max-width:88%;font-size:12px;line-height:1.35;color:#6b6259;text-align:center}
 .popt{margin-left:6px;font-size:11px;color:#8a7f74;border:1px solid #e2dcd4;border-radius:999px;padding:1px 6px}
+
+/* caption faces: seven real typefaces, so the presets differ by type and not
+   only by colour. Latin subsets only, ~144 KB for all seven. */
+@font-face{font-family:'GuildDisplay';src:url('fonts/archivo-black.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'GuildCondensed';src:url('fonts/oswald-700.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'GuildRound';src:url('fonts/nunito-800.woff2') format('woff2');font-weight:800;font-display:swap}
+@font-face{font-family:'GuildSlab';src:url('fonts/roboto-slab-700.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'GuildScript';src:url('fonts/caveat-700.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'GuildMono';src:url('fonts/space-mono-700.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'GuildBebas';src:url('fonts/bebas-neue.woff2') format('woff2');font-weight:400;font-display:swap}
