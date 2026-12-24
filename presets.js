@@ -6,15 +6,14 @@
   'use strict';
   window.GuildCaptionPresets = [
  {
-  "id": "r1",
-  "code": "R1",
-  "name": "Insider Bold",
-  "category": "Bold Reel",
+  "id": "a1",
+  "code": "A1",
+  "name": "One Word Huge",
+  "category": "One Word",
   "source": "guild",
-  "note": "Insider Bold",
+  "note": "One Word Huge",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 78,
+   "size": 150,
    "box": false,
    "upper": true,
    "title": false,
@@ -22,10 +21,11 @@
    "outline": 0,
    "position": "bottom",
    "align": "center",
-   "stroke": 0.06,
+   "stroke": 0.07,
    "shadow": false,
-   "highlight": "#FFD400",
-   "spacing": 0
+   "spacing": 0,
+   "perLine": 1,
+   "anim": "reveal"
   },
   "style": {
    "accent": "#FFD400",
@@ -43,100 +43,26 @@
   }
  },
  {
-  "id": "r2",
-  "code": "R2",
-  "name": "Left Kicker",
-  "category": "Bold Reel",
+  "id": "a2",
+  "code": "A2",
+  "name": "One Word Massive",
+  "category": "One Word",
   "source": "guild",
-  "note": "Left Kicker",
+  "note": "One Word Massive",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 74,
+   "size": 240,
    "box": false,
    "upper": true,
    "title": false,
    "lower": false,
    "outline": 0,
-   "position": "bottom",
-   "align": "left",
-   "stroke": 0.06,
-   "shadow": false,
-   "highlight": "#C6F24E",
-   "spacing": 0
-  },
-  "style": {
-   "accent": "#C6F24E",
-   "base": "#FFFFFF",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildDisplay",
-   "weight": 400,
-   "italic": false,
-   "glow": "none",
-   "shadow": "none"
-  }
- },
- {
-  "id": "r3",
-  "code": "R3",
-  "name": "Red Punch",
-  "category": "Bold Reel",
-  "source": "guild",
-  "note": "Red Punch",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 80,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0.07,
-   "shadow": false,
-   "highlight": "#FF3B30",
-   "spacing": 0
-  },
-  "style": {
-   "accent": "#FF3B30",
-   "base": "#FFFFFF",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildDisplay",
-   "weight": 400,
-   "italic": false,
-   "glow": "none",
-   "shadow": "none"
-  }
- },
- {
-  "id": "r4",
-  "code": "R4",
-  "name": "Bebas Tight",
-  "category": "Bold Reel",
-  "source": "guild",
-  "note": "Bebas Tight",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 92,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
+   "position": "center",
    "align": "center",
    "stroke": 0.05,
    "shadow": false,
-   "highlight": "#FFD400",
-   "spacing": 0
+   "spacing": 0,
+   "perLine": 1,
+   "anim": "type"
   },
   "style": {
    "accent": "#FFD400",
@@ -154,29 +80,29 @@
   }
  },
  {
-  "id": "r5",
-  "code": "R5",
-  "name": "Condensed Stack",
-  "category": "Bold Reel",
+  "id": "a3",
+  "code": "A3",
+  "name": "One Word Condensed",
+  "category": "One Word",
   "source": "guild",
-  "note": "Condensed Stack",
+  "note": "One Word Condensed",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 84,
+   "size": 132,
    "box": false,
    "upper": true,
    "title": false,
    "lower": false,
    "outline": 0,
-   "position": "bottom",
-   "align": "left",
+   "position": "top",
+   "align": "center",
    "stroke": 0.05,
    "shadow": false,
-   "highlight": "#FF7A3D",
-   "spacing": 0
+   "spacing": 0,
+   "perLine": 1,
+   "anim": "pop"
   },
   "style": {
-   "accent": "#FF7A3D",
+   "accent": "#FFD400",
    "base": "#FFFFFF",
    "bold": true,
    "words_at_once": 1,
@@ -191,63 +117,26 @@
   }
  },
  {
-  "id": "r6",
-  "code": "R6",
-  "name": "Heavy White",
-  "category": "Bold Reel",
+  "id": "a4",
+  "code": "A4",
+  "name": "One Word Script",
+  "category": "One Word",
   "source": "guild",
-  "note": "Heavy White",
+  "note": "One Word Script",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 82,
+   "size": 150,
    "box": false,
-   "upper": true,
+   "upper": false,
    "title": false,
    "lower": false,
    "outline": 0,
    "position": "bottom",
    "align": "center",
-   "stroke": 0.08,
-   "shadow": false,
-   "highlight": "#FFFFFF",
-   "spacing": 0
-  },
-  "style": {
-   "accent": "#FFFFFF",
-   "base": "#FFFFFF",
-   "bold": true,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "Inter, sans-serif",
-   "weight": 900,
-   "italic": false,
-   "glow": "none",
-   "shadow": "none"
-  }
- },
- {
-  "id": "r7",
-  "code": "R7",
-  "name": "Slab Punch",
-  "category": "Bold Reel",
-  "source": "guild",
-  "note": "Slab Punch",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 76,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0.06,
-   "shadow": false,
-   "highlight": "#FFD400",
-   "spacing": 0
+   "stroke": 0,
+   "shadow": true,
+   "spacing": 0,
+   "perLine": 1,
+   "anim": "slide"
   },
   "style": {
    "accent": "#FFD400",
@@ -257,7 +146,118 @@
    "entrance": "none"
   },
   "look": {
-   "font": "GuildSlab",
+   "font": "GuildScript",
+   "weight": 700,
+   "italic": false,
+   "glow": "none",
+   "shadow": "soft"
+  }
+ },
+ {
+  "id": "a5",
+  "code": "A5",
+  "name": "One Word Left",
+  "category": "One Word",
+  "source": "guild",
+  "note": "One Word Left",
+  "cap": {
+   "size": 124,
+   "box": false,
+   "upper": true,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "bottom",
+   "align": "left",
+   "stroke": 0.06,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 1,
+   "anim": "scale"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": false,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildDisplay",
+   "weight": 400,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "b1",
+  "code": "B1",
+  "name": "Two Words Stacked",
+  "category": "Stack",
+  "source": "guild",
+  "note": "Two Words Stacked",
+  "cap": {
+   "size": 92,
+   "box": false,
+   "upper": true,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "bottom",
+   "align": "center",
+   "stroke": 0.06,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 2,
+   "anim": "blur"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": false,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildDisplay",
+   "weight": 400,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "b2",
+  "code": "B2",
+  "name": "Two Words Left",
+  "category": "Stack",
+  "source": "guild",
+  "note": "Two Words Left",
+  "cap": {
+   "size": 88,
+   "box": false,
+   "upper": true,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "bottom",
+   "align": "left",
+   "stroke": 0.05,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 2,
+   "anim": "sweep"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": true,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildCondensed",
    "weight": 700,
    "italic": false,
    "glow": "none",
@@ -265,52 +265,90 @@
   }
  },
  {
-  "id": "r8",
-  "code": "R8",
-  "name": "Round Bold",
-  "category": "Bold Reel",
+  "id": "b3",
+  "code": "B3",
+  "name": "Three Stacked",
+  "category": "Stack",
   "source": "guild",
-  "note": "Round Bold",
+  "note": "Three Stacked",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 78,
+   "size": 96,
    "box": false,
    "upper": true,
    "title": false,
    "lower": false,
    "outline": 0,
-   "position": "bottom",
-   "align": "center",
+   "position": "center",
+   "align": "left",
    "stroke": 0.05,
    "shadow": false,
-   "highlight": "#7BE0C6",
-   "spacing": 0
+   "spacing": 0,
+   "perLine": 1,
+   "showAll": true,
+   "anim": "karaoke"
   },
   "style": {
-   "accent": "#7BE0C6",
+   "accent": "#FFD400",
    "base": "#FFFFFF",
    "bold": true,
    "words_at_once": 1,
    "entrance": "none"
   },
   "look": {
-   "font": "GuildRound",
-   "weight": 800,
+   "font": "GuildCondensed",
+   "weight": 700,
    "italic": false,
    "glow": "none",
    "shadow": "none"
   }
  },
  {
-  "id": "r9",
-  "code": "R9",
-  "name": "Mono Kicker",
-  "category": "Bold Reel",
+  "id": "b4",
+  "code": "B4",
+  "name": "Three Stacked Serif",
+  "category": "Stack",
   "source": "guild",
-  "note": "Mono Kicker",
+  "note": "Three Stacked Serif",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 62,
+   "size": 84,
+   "box": false,
+   "upper": false,
+   "title": true,
+   "lower": false,
+   "outline": 0,
+   "position": "center",
+   "align": "center",
+   "stroke": 0,
+   "shadow": true,
+   "spacing": 0,
+   "perLine": 1,
+   "showAll": true,
+   "anim": "wipe"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": true,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "Georgia, \"Times New Roman\", serif",
+   "weight": 700,
+   "italic": false,
+   "glow": "none",
+   "shadow": "soft"
+  }
+ },
+ {
+  "id": "b5",
+  "code": "B5",
+  "name": "Lit Second Line",
+  "category": "Stack",
+  "source": "guild",
+  "note": "Lit Second Line",
+  "cap": {
+   "size": 84,
    "box": false,
    "upper": true,
    "title": false,
@@ -318,13 +356,205 @@
    "outline": 0,
    "position": "bottom",
    "align": "center",
-   "stroke": 0.05,
+   "stroke": 0.06,
    "shadow": false,
-   "highlight": "#7BE0C6",
-   "spacing": 4
+   "spacing": 0,
+   "perLine": 2,
+   "scaleWord": 1.35,
+   "litIndex": 1,
+   "anim": "bounce"
   },
   "style": {
-   "accent": "#7BE0C6",
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": false,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildDisplay",
+   "weight": 400,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "c1",
+  "code": "C1",
+  "name": "Top Centre Serif",
+  "category": "Top",
+  "source": "guild",
+  "note": "Top Centre Serif",
+  "cap": {
+   "size": 82,
+   "box": false,
+   "upper": false,
+   "title": true,
+   "lower": false,
+   "outline": 0,
+   "position": "top",
+   "align": "center",
+   "stroke": 0,
+   "shadow": true,
+   "spacing": 0,
+   "perLine": 0,
+   "anim": "reveal"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": true,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "Georgia, \"Times New Roman\", serif",
+   "weight": 700,
+   "italic": false,
+   "glow": "none",
+   "shadow": "soft"
+  }
+ },
+ {
+  "id": "c2",
+  "code": "C2",
+  "name": "Top Condensed",
+  "category": "Top",
+  "source": "guild",
+  "note": "Top Condensed",
+  "cap": {
+   "size": 90,
+   "box": false,
+   "upper": true,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "top",
+   "align": "center",
+   "stroke": 0.05,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 0,
+   "anim": "type"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": true,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildCondensed",
+   "weight": 700,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "c3",
+  "code": "C3",
+  "name": "Top Outline",
+  "category": "Top",
+  "source": "guild",
+  "note": "Top Outline",
+  "cap": {
+   "size": 104,
+   "box": false,
+   "upper": true,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "top",
+   "align": "center",
+   "stroke": 0,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 0,
+   "outlineType": true,
+   "anim": "pop"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": false,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildBebas",
+   "weight": 400,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "c4",
+  "code": "C4",
+  "name": "Top Left Kicker",
+  "category": "Top",
+  "source": "guild",
+  "note": "Top Left Kicker",
+  "cap": {
+   "size": 74,
+   "box": false,
+   "upper": true,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "top",
+   "align": "left",
+   "stroke": 0.05,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 0,
+   "kicker": "Today",
+   "kickerFont": "GuildScript",
+   "anim": "slide"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": true,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildCondensed",
+   "weight": 700,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "d1",
+  "code": "D1",
+  "name": "Corner Label Rule",
+  "category": "Corner",
+  "source": "guild",
+  "note": "Corner Label Rule",
+  "cap": {
+   "size": 46,
+   "box": false,
+   "upper": true,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "top",
+   "align": "left",
+   "stroke": 0,
+   "shadow": false,
+   "spacing": 3,
+   "perLine": 0,
+   "rule": true,
+   "anim": "scale"
+  },
+  "style": {
+   "accent": "#FFD400",
    "base": "#FFFFFF",
    "bold": true,
    "words_at_once": 1,
@@ -339,65 +569,26 @@
   }
  },
  {
-  "id": "r10",
-  "code": "R10",
-  "name": "Numbered Tag",
-  "category": "Bold Reel",
+  "id": "d2",
+  "code": "D2",
+  "name": "Corner Two Words",
+  "category": "Corner",
   "source": "guild",
-  "note": "Numbered Tag",
+  "note": "Corner Two Words",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 72,
+   "size": 54,
    "box": false,
    "upper": true,
    "title": false,
    "lower": false,
    "outline": 0,
-   "position": "bottom",
+   "position": "top",
    "align": "left",
-   "stroke": 0.06,
-   "shadow": false,
-   "highlight": "#FFD400",
+   "stroke": 0,
+   "shadow": true,
    "spacing": 0,
-   "tag": "01"
-  },
-  "style": {
-   "accent": "#FFD400",
-   "base": "#FFFFFF",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildDisplay",
-   "weight": 400,
-   "italic": false,
-   "glow": "none",
-   "shadow": "none"
-  }
- },
- {
-  "id": "r11",
-  "code": "R11",
-  "name": "Kicker Over Line",
-  "category": "Bold Reel",
-  "source": "guild",
-  "note": "Kicker Over Line",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 76,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0.05,
-   "shadow": false,
-   "highlight": "#FFD400",
-   "spacing": 0,
-   "kicker": "Cafe Log"
+   "perLine": 2,
+   "anim": "blur"
   },
   "style": {
    "accent": "#FFD400",
@@ -411,71 +602,34 @@
    "weight": 700,
    "italic": false,
    "glow": "none",
-   "shadow": "none"
-  }
- },
- {
-  "id": "r12",
-  "code": "R12",
-  "name": "Wide Track",
-  "category": "Bold Reel",
-  "source": "guild",
-  "note": "Wide Track",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 58,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#C6F24E",
-   "spacing": 8
-  },
-  "style": {
-   "accent": "#C6F24E",
-   "base": "#FFFFFF",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "Inter, sans-serif",
-   "weight": 600,
-   "italic": false,
-   "glow": "none",
    "shadow": "soft"
   }
  },
  {
-  "id": "r13",
-  "code": "R13",
-  "name": "Glow Blue",
-  "category": "Bold Reel",
+  "id": "d3",
+  "code": "D3",
+  "name": "Bottom Left Rule",
+  "category": "Corner",
   "source": "guild",
-  "note": "Glow Blue",
+  "note": "Bottom Left Rule",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 76,
+   "size": 52,
    "box": false,
    "upper": true,
    "title": false,
    "lower": false,
    "outline": 0,
    "position": "bottom",
-   "align": "center",
+   "align": "left",
    "stroke": 0,
    "shadow": false,
-   "highlight": "#4DA3FF",
-   "spacing": 0,
-   "glow": "#4DA3FF"
+   "spacing": 2,
+   "perLine": 0,
+   "rule": true,
+   "anim": "sweep"
   },
   "style": {
-   "accent": "#4DA3FF",
+   "accent": "#FFD400",
    "base": "#FFFFFF",
    "bold": true,
    "words_at_once": 1,
@@ -483,76 +637,37 @@
   },
   "look": {
    "font": "Inter, sans-serif",
-   "weight": 800,
+   "weight": 700,
    "italic": false,
    "glow": "none",
    "shadow": "none"
   }
  },
  {
-  "id": "r14",
-  "code": "R14",
-  "name": "Hi-Block Yellow",
-  "category": "Bold Reel",
+  "id": "d4",
+  "code": "D4",
+  "name": "Small Corner Serif",
+  "category": "Corner",
   "source": "guild",
-  "note": "Hi-Block Yellow",
+  "note": "Small Corner Serif",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 74,
+   "size": 44,
    "box": false,
-   "upper": true,
-   "title": false,
+   "upper": false,
+   "title": true,
    "lower": false,
    "outline": 0,
    "position": "bottom",
-   "align": "center",
+   "align": "right",
    "stroke": 0,
-   "shadow": false,
-   "highlight": "#FFD400",
+   "shadow": true,
    "spacing": 0,
-   "hiBlock": true,
-   "hiText": "#16130f"
+   "perLine": 3,
+   "anim": "karaoke"
   },
   "style": {
    "accent": "#FFD400",
    "base": "#FFFFFF",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildDisplay",
-   "weight": 400,
-   "italic": false,
-   "glow": "none",
-   "shadow": "none"
-  }
- },
- {
-  "id": "e1",
-  "code": "E1",
-  "name": "Editorial Serif",
-  "category": "Editorial",
-  "source": "guild",
-  "note": "Editorial Serif",
-  "cap": {
-   "color": "#FFF3E0",
-   "size": 72,
-   "box": false,
-   "upper": false,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#D9B26A",
-   "spacing": 0
-  },
-  "style": {
-   "accent": "#D9B26A",
-   "base": "#FFF3E0",
    "bold": true,
    "words_at_once": 1,
    "entrance": "none"
@@ -566,29 +681,72 @@
   }
  },
  {
-  "id": "e2",
-  "code": "E2",
-  "name": "Serif Caps",
-  "category": "Editorial",
+  "id": "e1",
+  "code": "E1",
+  "name": "Number Tag Beside",
+  "category": "Tag",
   "source": "guild",
-  "note": "Serif Caps",
+  "note": "Number Tag Beside",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 70,
+   "size": 60,
    "box": false,
    "upper": true,
    "title": false,
    "lower": false,
    "outline": 0,
    "position": "bottom",
-   "align": "center",
-   "stroke": 0.05,
+   "align": "left",
+   "stroke": 0,
    "shadow": false,
-   "highlight": "#E8C7A0",
-   "spacing": 0
+   "spacing": 0,
+   "perLine": 0,
+   "tag": "01",
+   "tagInline": true,
+   "tagFont": "GuildDisplay",
+   "anim": "wipe"
   },
   "style": {
-   "accent": "#E8C7A0",
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": true,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildMono",
+   "weight": 700,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "e2",
+  "code": "E2",
+  "name": "Number Tag Beside Serif",
+  "category": "Tag",
+  "source": "guild",
+  "note": "Number Tag Beside Serif",
+  "cap": {
+   "size": 66,
+   "box": false,
+   "upper": false,
+   "title": true,
+   "lower": false,
+   "outline": 0,
+   "position": "bottom",
+   "align": "left",
+   "stroke": 0,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 0,
+   "tag": "07",
+   "tagInline": true,
+   "tagFont": "GuildMono",
+   "anim": "bounce"
+  },
+  "style": {
+   "accent": "#FFD400",
    "base": "#FFFFFF",
    "bold": true,
    "words_at_once": 1,
@@ -605,698 +763,68 @@
  {
   "id": "e3",
   "code": "E3",
-  "name": "Serif Italic",
-  "category": "Editorial",
+  "name": "Kicker Two Faces",
+  "category": "Kicker",
   "source": "guild",
-  "note": "Serif Italic",
+  "note": "Kicker Two Faces",
   "cap": {
-   "color": "#FFF6F8",
-   "size": 70,
+   "size": 86,
    "box": false,
-   "upper": false,
+   "upper": true,
    "title": false,
    "lower": false,
    "outline": 0,
    "position": "bottom",
    "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#F2B8C6",
-   "spacing": 0
+   "stroke": 0.06,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 0,
+   "kicker": "Bachelors Cafe",
+   "kickerFont": "Georgia, \"Times New Roman\", serif",
+   "anim": "reveal"
   },
   "style": {
-   "accent": "#F2B8C6",
-   "base": "#FFF6F8",
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
    "bold": false,
    "words_at_once": 1,
    "entrance": "none"
   },
   "look": {
-   "font": "Georgia, \"Times New Roman\", serif",
+   "font": "GuildDisplay",
    "weight": 400,
-   "italic": true,
+   "italic": false,
    "glow": "none",
-   "shadow": "soft"
+   "shadow": "none"
   }
  },
  {
   "id": "e4",
   "code": "E4",
-  "name": "Slab Editorial",
-  "category": "Editorial",
+  "name": "Kicker Script Over Sans",
+  "category": "Kicker",
   "source": "guild",
-  "note": "Slab Editorial",
+  "note": "Kicker Script Over Sans",
   "cap": {
-   "color": "#FFF3E0",
-   "size": 68,
-   "box": false,
-   "upper": false,
-   "title": true,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "left",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#FFB35C",
-   "spacing": 0
-  },
-  "style": {
-   "accent": "#FFB35C",
-   "base": "#FFF3E0",
-   "bold": true,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildSlab",
-   "weight": 700,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "e5",
-  "code": "E5",
-  "name": "Playfair Kicker",
-  "category": "Editorial",
-  "source": "guild",
-  "note": "Playfair Kicker",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 70,
-   "box": false,
-   "upper": false,
-   "title": true,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#D9B26A",
-   "spacing": 0,
-   "kicker": "Bachelors Cafe"
-  },
-  "style": {
-   "accent": "#D9B26A",
-   "base": "#FFFFFF",
-   "bold": true,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "Georgia, \"Times New Roman\", serif",
-   "weight": 700,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "e6",
-  "code": "E6",
-  "name": "Script Note",
-  "category": "Editorial",
-  "source": "guild",
-  "note": "Script Note",
-  "cap": {
-   "color": "#FFFFFF",
    "size": 88,
    "box": false,
-   "upper": false,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#F2B8C6",
-   "spacing": 0
-  },
-  "style": {
-   "accent": "#F2B8C6",
-   "base": "#FFFFFF",
-   "bold": true,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildScript",
-   "weight": 700,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "e7",
-  "code": "E7",
-  "name": "Script Underline",
-  "category": "Editorial",
-  "source": "guild",
-  "note": "Script Underline",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 84,
-   "box": false,
-   "upper": false,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "left",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#FFD400",
-   "spacing": 0,
-   "underline": true
-  },
-  "style": {
-   "accent": "#FFD400",
-   "base": "#FFFFFF",
-   "bold": true,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildScript",
-   "weight": 700,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "e8",
-  "code": "E8",
-  "name": "Cream Dim",
-  "category": "Editorial",
-  "source": "guild",
-  "note": "Cream Dim",
-  "cap": {
-   "color": "#FFF3E0",
-   "size": 72,
-   "box": false,
-   "upper": false,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#D9B26A",
-   "spacing": 0,
-   "dim": 0.55
-  },
-  "style": {
-   "accent": "#D9B26A",
-   "base": "#FFF3E0",
-   "bold": true,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "Georgia, \"Times New Roman\", serif",
-   "weight": 700,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "e9",
-  "code": "E9",
-  "name": "Top Serif",
-  "category": "Editorial",
-  "source": "guild",
-  "note": "Top Serif",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 68,
-   "box": false,
-   "upper": false,
-   "title": true,
-   "lower": false,
-   "outline": 0,
-   "position": "top",
-   "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#E8C7A0",
-   "spacing": 0
-  },
-  "style": {
-   "accent": "#E8C7A0",
-   "base": "#FFFFFF",
-   "bold": true,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "Georgia, \"Times New Roman\", serif",
-   "weight": 700,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "e10",
-  "code": "E10",
-  "name": "Left Serif Small",
-  "category": "Editorial",
-  "source": "guild",
-  "note": "Left Serif Small",
-  "cap": {
-   "color": "#FFF3E0",
-   "size": 58,
-   "box": false,
-   "upper": false,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "left",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#D9B26A",
-   "spacing": 2
-  },
-  "style": {
-   "accent": "#D9B26A",
-   "base": "#FFF3E0",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "Georgia, \"Times New Roman\", serif",
-   "weight": 400,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "e11",
-  "code": "E11",
-  "name": "Slab Caps Wide",
-  "category": "Editorial",
-  "source": "guild",
-  "note": "Slab Caps Wide",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 62,
-   "box": false,
    "upper": true,
    "title": false,
    "lower": false,
    "outline": 0,
    "position": "bottom",
-   "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#FFB35C",
-   "spacing": 6
-  },
-  "style": {
-   "accent": "#FFB35C",
-   "base": "#FFFFFF",
-   "bold": true,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildSlab",
-   "weight": 700,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "e12",
-  "code": "E12",
-  "name": "Serif Outline",
-  "category": "Editorial",
-  "source": "guild",
-  "note": "Serif Outline",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 74,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0.04,
+   "align": "left",
+   "stroke": 0.05,
    "shadow": false,
-   "highlight": "#FFD400",
    "spacing": 0,
-   "outlineType": true
+   "perLine": 0,
+   "kicker": "aaj",
+   "kickerFont": "GuildScript",
+   "anim": "type"
   },
   "style": {
    "accent": "#FFD400",
-   "base": "#FFFFFF",
-   "bold": true,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "Georgia, \"Times New Roman\", serif",
-   "weight": 700,
-   "italic": false,
-   "glow": "none",
-   "shadow": "none"
-  }
- },
- {
-  "id": "m1",
-  "code": "M1",
-  "name": "Clean Caption",
-  "category": "Minimal",
-  "source": "guild",
-  "note": "Clean Caption",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 66,
-   "box": false,
-   "upper": false,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#FFFFFF",
-   "spacing": 0
-  },
-  "style": {
-   "accent": "#FFFFFF",
-   "base": "#FFFFFF",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "Inter, sans-serif",
-   "weight": 600,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "m2",
-  "code": "M2",
-  "name": "Thin Outline",
-  "category": "Minimal",
-  "source": "guild",
-  "note": "Thin Outline",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 68,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0.035,
-   "shadow": false,
-   "highlight": "#FFFFFF",
-   "spacing": 0,
-   "outlineType": true
-  },
-  "style": {
-   "accent": "#FFFFFF",
-   "base": "#FFFFFF",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "Inter, sans-serif",
-   "weight": 400,
-   "italic": false,
-   "glow": "none",
-   "shadow": "none"
-  }
- },
- {
-  "id": "m3",
-  "code": "M3",
-  "name": "Small Caps Left",
-  "category": "Minimal",
-  "source": "guild",
-  "note": "Small Caps Left",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 56,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "left",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#FFD400",
-   "spacing": 5
-  },
-  "style": {
-   "accent": "#FFD400",
-   "base": "#FFFFFF",
-   "bold": true,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "Inter, sans-serif",
-   "weight": 700,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "m4",
-  "code": "M4",
-  "name": "Quiet Grey",
-  "category": "Minimal",
-  "source": "guild",
-  "note": "Quiet Grey",
-  "cap": {
-   "color": "#C9C9C9",
-   "size": 62,
-   "box": false,
-   "upper": false,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#D8D5CF",
-   "spacing": 0
-  },
-  "style": {
-   "accent": "#D8D5CF",
-   "base": "#C9C9C9",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "Inter, sans-serif",
-   "weight": 500,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "m5",
-  "code": "M5",
-  "name": "Lowercase Soft",
-  "category": "Minimal",
-  "source": "guild",
-  "note": "Lowercase Soft",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 66,
-   "box": false,
-   "upper": false,
-   "title": false,
-   "lower": true,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#7BE0C6",
-   "spacing": 0
-  },
-  "style": {
-   "accent": "#7BE0C6",
-   "base": "#FFFFFF",
-   "bold": true,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildRound",
-   "weight": 800,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "m6",
-  "code": "M6",
-  "name": "Centre Small",
-  "category": "Minimal",
-  "source": "guild",
-  "note": "Centre Small",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 56,
-   "box": false,
-   "upper": false,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "center",
-   "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#4DA3FF",
-   "spacing": 0
-  },
-  "style": {
-   "accent": "#4DA3FF",
-   "base": "#FFFFFF",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "Inter, sans-serif",
-   "weight": 600,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "m7",
-  "code": "M7",
-  "name": "Top Minimal",
-  "category": "Minimal",
-  "source": "guild",
-  "note": "Top Minimal",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 58,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "top",
-   "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#C6F24E",
-   "spacing": 3
-  },
-  "style": {
-   "accent": "#C6F24E",
-   "base": "#FFFFFF",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "Inter, sans-serif",
-   "weight": 600,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "m8",
-  "code": "M8",
-  "name": "Mono Plain",
-  "category": "Minimal",
-  "source": "guild",
-  "note": "Mono Plain",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 54,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "left",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#FFFFFF",
-   "spacing": 2
-  },
-  "style": {
-   "accent": "#FFFFFF",
-   "base": "#FFFFFF",
-   "bold": true,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildMono",
-   "weight": 700,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "m9",
-  "code": "M9",
-  "name": "Condensed Quiet",
-  "category": "Minimal",
-  "source": "guild",
-  "note": "Condensed Quiet",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 64,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#E9E9E9",
-   "spacing": 4
-  },
-  "style": {
-   "accent": "#E9E9E9",
    "base": "#FFFFFF",
    "bold": true,
    "words_at_once": 1,
@@ -1307,131 +835,18 @@
    "weight": 700,
    "italic": false,
    "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "m10",
-  "code": "M10",
-  "name": "Bebas Quiet",
-  "category": "Minimal",
-  "source": "guild",
-  "note": "Bebas Quiet",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 72,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "left",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#FFFFFF",
-   "spacing": 0
-  },
-  "style": {
-   "accent": "#FFFFFF",
-   "base": "#FFFFFF",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildBebas",
-   "weight": 400,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "m11",
-  "code": "M11",
-  "name": "Slab Small",
-  "category": "Minimal",
-  "source": "guild",
-  "note": "Slab Small",
-  "cap": {
-   "color": "#FFF3E0",
-   "size": 54,
-   "box": false,
-   "upper": false,
-   "title": true,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#D9B26A",
-   "spacing": 0
-  },
-  "style": {
-   "accent": "#D9B26A",
-   "base": "#FFF3E0",
-   "bold": true,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildSlab",
-   "weight": 700,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
-  }
- },
- {
-  "id": "m12",
-  "code": "M12",
-  "name": "Dim Focus",
-  "category": "Minimal",
-  "source": "guild",
-  "note": "Dim Focus",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 64,
-   "box": false,
-   "upper": false,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0,
-   "shadow": true,
-   "highlight": "#FFD400",
-   "spacing": 0,
-   "dim": 0.45
-  },
-  "style": {
-   "accent": "#FFD400",
-   "base": "#FFFFFF",
-   "bold": true,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "Inter, sans-serif",
-   "weight": 700,
-   "italic": false,
-   "glow": "none",
-   "shadow": "soft"
+   "shadow": "none"
   }
  },
  {
   "id": "f1",
   "code": "F1",
-  "name": "Pill Reverse",
-  "category": "Fun",
+  "name": "Pill Line",
+  "category": "Pill",
   "source": "guild",
-  "note": "Pill Reverse",
+  "note": "Pill Line",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 66,
+   "size": 70,
    "box": false,
    "upper": true,
    "title": false,
@@ -1441,53 +856,14 @@
    "align": "center",
    "stroke": 0,
    "shadow": false,
-   "highlight": "#FFD400",
    "spacing": 0,
+   "perLine": 0,
    "pill": true,
-   "hiText": "#16130f"
+   "anim": "pop"
   },
   "style": {
    "accent": "#FFD400",
    "base": "#FFFFFF",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildDisplay",
-   "weight": 400,
-   "italic": false,
-   "glow": "none",
-   "shadow": "none"
-  }
- },
- {
-  "id": "f2",
-  "code": "F2",
-  "name": "Pill Mint",
-  "category": "Fun",
-  "source": "guild",
-  "note": "Pill Mint",
-  "cap": {
-   "color": "#12211c",
-   "size": 62,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "left",
-   "stroke": 0,
-   "shadow": false,
-   "highlight": "#7BE0C6",
-   "spacing": 0,
-   "pill": true,
-   "hiText": "#12211c"
-  },
-  "style": {
-   "accent": "#7BE0C6",
-   "base": "#12211c",
    "bold": true,
    "words_at_once": 1,
    "entrance": "none"
@@ -1501,53 +877,52 @@
   }
  },
  {
+  "id": "f2",
+  "code": "F2",
+  "name": "Pill Small Left",
+  "category": "Pill",
+  "source": "guild",
+  "note": "Pill Small Left",
+  "cap": {
+   "size": 54,
+   "box": false,
+   "upper": false,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "bottom",
+   "align": "left",
+   "stroke": 0,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 0,
+   "pill": true,
+   "anim": "slide"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": true,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "Inter, sans-serif",
+   "weight": 700,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
   "id": "f3",
   "code": "F3",
-  "name": "Scale Word",
-  "category": "Fun",
+  "name": "Block The Word",
+  "category": "Emphasis",
   "source": "guild",
-  "note": "Scale Word",
+  "note": "Block The Word",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 70,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0.05,
-   "shadow": false,
-   "highlight": "#FF3B30",
-   "spacing": 0,
-   "scaleWord": 1.3
-  },
-  "style": {
-   "accent": "#FF3B30",
-   "base": "#FFFFFF",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildDisplay",
-   "weight": 400,
-   "italic": false,
-   "glow": "none",
-   "shadow": "none"
-  }
- },
- {
-  "id": "f4",
-  "code": "F4",
-  "name": "Glow Lime",
-  "category": "Fun",
-  "source": "guild",
-  "note": "Glow Lime",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 74,
+   "size": 76,
    "box": false,
    "upper": true,
    "title": false,
@@ -1557,51 +932,14 @@
    "align": "center",
    "stroke": 0,
    "shadow": false,
-   "highlight": "#C6F24E",
    "spacing": 0,
-   "glow": "#C6F24E"
-  },
-  "style": {
-   "accent": "#C6F24E",
-   "base": "#FFFFFF",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildDisplay",
-   "weight": 400,
-   "italic": false,
-   "glow": "none",
-   "shadow": "none"
-  }
- },
- {
-  "id": "f5",
-  "code": "F5",
-  "name": "Hi-Block Red",
-  "category": "Fun",
-  "source": "guild",
-  "note": "Hi-Block Red",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 70,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
-   "stroke": 0,
-   "shadow": false,
-   "highlight": "#FF3B30",
-   "spacing": 0,
+   "perLine": 0,
    "hiBlock": true,
-   "hiText": "#FFFFFF"
+   "hiText": "#111111",
+   "anim": "scale"
   },
   "style": {
-   "accent": "#FF3B30",
+   "accent": "#FFD400",
    "base": "#FFFFFF",
    "bold": true,
    "words_at_once": 1,
@@ -1616,15 +954,14 @@
   }
  },
  {
-  "id": "f6",
-  "code": "F6",
-  "name": "Tag Number",
-  "category": "Fun",
+  "id": "f4",
+  "code": "F4",
+  "name": "Block Condensed",
+  "category": "Emphasis",
   "source": "guild",
-  "note": "Tag Number",
+  "note": "Block Condensed",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 58,
+   "size": 84,
    "box": false,
    "upper": true,
    "title": false,
@@ -1633,13 +970,168 @@
    "position": "bottom",
    "align": "left",
    "stroke": 0,
-   "shadow": true,
-   "highlight": "#7BE0C6",
+   "shadow": false,
    "spacing": 0,
-   "tag": "07"
+   "perLine": 0,
+   "hiBlock": true,
+   "hiText": "#111111",
+   "anim": "blur"
   },
   "style": {
-   "accent": "#7BE0C6",
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": true,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildCondensed",
+   "weight": 700,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "f5",
+  "code": "F5",
+  "name": "Block Script",
+  "category": "Emphasis",
+  "source": "guild",
+  "note": "Block Script",
+  "cap": {
+   "size": 104,
+   "box": false,
+   "upper": false,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "bottom",
+   "align": "center",
+   "stroke": 0,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 0,
+   "hiBlock": true,
+   "hiText": "#111111",
+   "anim": "sweep"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": true,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildScript",
+   "weight": 700,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "g1",
+  "code": "G1",
+  "name": "Scale The Word",
+  "category": "Emphasis",
+  "source": "guild",
+  "note": "Scale The Word",
+  "cap": {
+   "size": 72,
+   "box": false,
+   "upper": true,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "bottom",
+   "align": "center",
+   "stroke": 0.05,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 0,
+   "scaleWord": 1.5,
+   "anim": "karaoke"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": false,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildDisplay",
+   "weight": 400,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "g2",
+  "code": "G2",
+  "name": "Dim The Rest",
+  "category": "Emphasis",
+  "source": "guild",
+  "note": "Dim The Rest",
+  "cap": {
+   "size": 76,
+   "box": false,
+   "upper": false,
+   "title": true,
+   "lower": false,
+   "outline": 0,
+   "position": "bottom",
+   "align": "center",
+   "stroke": 0,
+   "shadow": true,
+   "spacing": 0,
+   "perLine": 0,
+   "dim": 0.38,
+   "anim": "wipe"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": true,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "Georgia, \"Times New Roman\", serif",
+   "weight": 700,
+   "italic": false,
+   "glow": "none",
+   "shadow": "soft"
+  }
+ },
+ {
+  "id": "g3",
+  "code": "G3",
+  "name": "Dim Mono",
+  "category": "Emphasis",
+  "source": "guild",
+  "note": "Dim Mono",
+  "cap": {
+   "size": 56,
+   "box": false,
+   "upper": true,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "bottom",
+   "align": "center",
+   "stroke": 0,
+   "shadow": true,
+   "spacing": 3,
+   "perLine": 0,
+   "dim": 0.45,
+   "anim": "bounce"
+  },
+  "style": {
+   "accent": "#FFD400",
    "base": "#FFFFFF",
    "bold": true,
    "words_at_once": 1,
@@ -1654,15 +1146,166 @@
   }
  },
  {
-  "id": "f7",
-  "code": "F7",
-  "name": "Kicker Fun",
-  "category": "Fun",
+  "id": "g4",
+  "code": "G4",
+  "name": "Lift The Word",
+  "category": "Emphasis",
   "source": "guild",
-  "note": "Kicker Fun",
+  "note": "Lift The Word",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 64,
+   "size": 78,
+   "box": false,
+   "upper": true,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "bottom",
+   "align": "center",
+   "stroke": 0.06,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 0,
+   "lift": 0.28,
+   "anim": "reveal"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": false,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildDisplay",
+   "weight": 400,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "g5",
+  "code": "G5",
+  "name": "Tilt The Word",
+  "category": "Emphasis",
+  "source": "guild",
+  "note": "Tilt The Word",
+  "cap": {
+   "size": 78,
+   "box": false,
+   "upper": true,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "bottom",
+   "align": "center",
+   "stroke": 0.06,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 0,
+   "tilt": -7,
+   "anim": "type"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": false,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildDisplay",
+   "weight": 400,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "g6",
+  "code": "G6",
+  "name": "Bracket The Word",
+  "category": "Emphasis",
+  "source": "guild",
+  "note": "Bracket The Word",
+  "cap": {
+   "size": 80,
+   "box": false,
+   "upper": true,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "bottom",
+   "align": "center",
+   "stroke": 0.05,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 0,
+   "bracket": true,
+   "anim": "pop"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": true,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildCondensed",
+   "weight": 700,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "g7",
+  "code": "G7",
+  "name": "Two Colour Split",
+  "category": "Emphasis",
+  "source": "guild",
+  "note": "Two Colour Split",
+  "cap": {
+   "size": 74,
+   "box": false,
+   "upper": true,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "bottom",
+   "align": "center",
+   "stroke": 0.05,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 0,
+   "split": true,
+   "anim": "slide"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": false,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildDisplay",
+   "weight": 400,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "h1",
+  "code": "H1",
+  "name": "Outline Only",
+  "category": "Outline",
+  "source": "guild",
+  "note": "Outline Only",
+  "cap": {
+   "size": 104,
    "box": false,
    "upper": true,
    "title": false,
@@ -1671,48 +1314,162 @@
    "position": "bottom",
    "align": "center",
    "stroke": 0,
-   "shadow": true,
-   "highlight": "#FF7A3D",
+   "shadow": false,
    "spacing": 0,
-   "kicker": "Fresh"
+   "perLine": 0,
+   "outlineType": true,
+   "anim": "scale"
   },
   "style": {
-   "accent": "#FF7A3D",
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": false,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildBebas",
+   "weight": 400,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "h2",
+  "code": "H2",
+  "name": "Outline Lit Filled",
+  "category": "Outline",
+  "source": "guild",
+  "note": "Outline Lit Filled",
+  "cap": {
+   "size": 100,
+   "box": false,
+   "upper": true,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "bottom",
+   "align": "center",
+   "stroke": 0,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 0,
+   "outlineType": true,
+   "fillLit": true,
+   "anim": "blur"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": false,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildBebas",
+   "weight": 400,
+   "italic": false,
+   "glow": "none",
+   "shadow": "none"
+  }
+ },
+ {
+  "id": "h3",
+  "code": "H3",
+  "name": "Outline Serif Top",
+  "category": "Outline",
+  "source": "guild",
+  "note": "Outline Serif Top",
+  "cap": {
+   "size": 84,
+   "box": false,
+   "upper": true,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "top",
+   "align": "center",
+   "stroke": 0,
+   "shadow": false,
+   "spacing": 0,
+   "perLine": 0,
+   "outlineType": true,
+   "anim": "sweep"
+  },
+  "style": {
+   "accent": "#FFD400",
    "base": "#FFFFFF",
    "bold": true,
    "words_at_once": 1,
    "entrance": "none"
   },
   "look": {
-   "font": "GuildRound",
-   "weight": 800,
+   "font": "Georgia, \"Times New Roman\", serif",
+   "weight": 700,
    "italic": false,
    "glow": "none",
-   "shadow": "soft"
+   "shadow": "none"
   }
  },
  {
-  "id": "f8",
-  "code": "F8",
-  "name": "Script Fun",
-  "category": "Fun",
+  "id": "i1",
+  "code": "I1",
+  "name": "Slab Title Left",
+  "category": "Editorial",
   "source": "guild",
-  "note": "Script Fun",
+  "note": "Slab Title Left",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 90,
+   "size": 78,
    "box": false,
    "upper": false,
-   "title": false,
+   "title": true,
    "lower": false,
    "outline": 0,
    "position": "bottom",
    "align": "left",
    "stroke": 0,
    "shadow": true,
-   "highlight": "#FFD400",
    "spacing": 0,
-   "scaleWord": 1.15
+   "perLine": 0,
+   "anim": "karaoke"
+  },
+  "style": {
+   "accent": "#FFD400",
+   "base": "#FFFFFF",
+   "bold": true,
+   "words_at_once": 1,
+   "entrance": "none"
+  },
+  "look": {
+   "font": "GuildSlab",
+   "weight": 700,
+   "italic": false,
+   "glow": "none",
+   "shadow": "soft"
+  }
+ },
+ {
+  "id": "i2",
+  "code": "I2",
+  "name": "Script Right",
+  "category": "Editorial",
+  "source": "guild",
+  "note": "Script Right",
+  "cap": {
+   "size": 110,
+   "box": false,
+   "upper": false,
+   "title": false,
+   "lower": false,
+   "outline": 0,
+   "position": "bottom",
+   "align": "right",
+   "stroke": 0,
+   "shadow": true,
+   "spacing": 0,
+   "perLine": 0,
+   "anim": "wipe"
   },
   "style": {
    "accent": "#FFD400",
@@ -1730,15 +1487,14 @@
   }
  },
  {
-  "id": "f9",
-  "code": "F9",
-  "name": "Outline Fun",
-  "category": "Fun",
+  "id": "i3",
+  "code": "I3",
+  "name": "Wide Spaced Caps",
+  "category": "Editorial",
   "source": "guild",
-  "note": "Outline Fun",
+  "note": "Wide Spaced Caps",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 86,
+   "size": 66,
    "box": false,
    "upper": true,
    "title": false,
@@ -1746,14 +1502,14 @@
    "outline": 0,
    "position": "bottom",
    "align": "center",
-   "stroke": 0.05,
-   "shadow": false,
-   "highlight": "#C6F24E",
-   "spacing": 0,
-   "outlineType": true
+   "stroke": 0,
+   "shadow": true,
+   "spacing": 10,
+   "perLine": 0,
+   "anim": "bounce"
   },
   "style": {
-   "accent": "#C6F24E",
+   "accent": "#FFD400",
    "base": "#FFFFFF",
    "bold": false,
    "words_at_once": 1,
@@ -1764,94 +1520,54 @@
    "weight": 400,
    "italic": false,
    "glow": "none",
-   "shadow": "none"
+   "shadow": "soft"
   }
  },
  {
-  "id": "f10",
-  "code": "F10",
-  "name": "Underline Red",
-  "category": "Fun",
+  "id": "i4",
+  "code": "I4",
+  "name": "Mono Caps Left",
+  "category": "Editorial",
   "source": "guild",
-  "note": "Underline Red",
+  "note": "Mono Caps Left",
   "cap": {
-   "color": "#FFFFFF",
-   "size": 68,
+   "size": 50,
    "box": false,
    "upper": true,
    "title": false,
    "lower": false,
    "outline": 0,
    "position": "bottom",
-   "align": "center",
-   "stroke": 0.05,
-   "shadow": false,
-   "highlight": "#FF3B30",
-   "spacing": 0,
-   "underline": true
-  },
-  "style": {
-   "accent": "#FF3B30",
-   "base": "#FFFFFF",
-   "bold": false,
-   "words_at_once": 1,
-   "entrance": "none"
-  },
-  "look": {
-   "font": "GuildDisplay",
-   "weight": 400,
-   "italic": false,
-   "glow": "none",
-   "shadow": "none"
-  }
- },
- {
-  "id": "f11",
-  "code": "F11",
-  "name": "Purple Dim",
-  "category": "Fun",
-  "source": "guild",
-  "note": "Purple Dim",
-  "cap": {
-   "color": "#FFFFFF",
-   "size": 68,
-   "box": false,
-   "upper": true,
-   "title": false,
-   "lower": false,
-   "outline": 0,
-   "position": "bottom",
-   "align": "center",
+   "align": "left",
    "stroke": 0,
    "shadow": true,
-   "highlight": "#B69CFF",
-   "spacing": 0,
-   "dim": 0.5
+   "spacing": 4,
+   "perLine": 0,
+   "anim": "reveal"
   },
   "style": {
-   "accent": "#B69CFF",
+   "accent": "#FFD400",
    "base": "#FFFFFF",
    "bold": true,
    "words_at_once": 1,
    "entrance": "none"
   },
   "look": {
-   "font": "Inter, sans-serif",
-   "weight": 800,
+   "font": "GuildMono",
+   "weight": 700,
    "italic": false,
    "glow": "none",
    "shadow": "soft"
   }
  },
  {
-  "id": "p1",
-  "code": "P1",
+  "id": "i5",
+  "code": "I5",
   "name": "Plain",
   "category": "Plain",
   "source": "guild",
   "note": "Plain",
   "cap": {
-   "color": "#FFFFFF",
    "size": 66,
    "box": false,
    "upper": false,
@@ -1862,11 +1578,12 @@
    "align": "center",
    "stroke": 0,
    "shadow": true,
-   "highlight": "#FFFFFF",
-   "spacing": 0
+   "spacing": 0,
+   "perLine": 0,
+   "anim": "type"
   },
   "style": {
-   "accent": "#FFFFFF",
+   "accent": "#FFD400",
    "base": "#FFFFFF",
    "bold": false,
    "words_at_once": 1,
@@ -1880,14 +1597,14 @@
    "shadow": "soft"
   }
  }
-];;
+];;;;
   /* the default style id the editor asks for resolves here, not to the first
      entry in the list: that is what quietly made the shayari preset the default */
   window.GuildPresetById = function (id) {
     var list = window.GuildCaptionPresets || [];
-    var want = (id === 'guild-box' || !id) ? 'r1' : id;
+    var want = (id === 'guild-box' || !id) ? 'a1' : id;
     for (var i2 = 0; i2 < list.length; i2++) if (list[i2].id === want) return list[i2];
-    for (var i3 = 0; i3 < list.length; i3++) if (list[i3].id === 'r1') return list[i3];
+    for (var i3 = 0; i3 < list.length; i3++) if (list[i3].id === 'a1') return list[i3];
     return list[0] || null;
   };
 })();
