@@ -165,8 +165,16 @@
      labels, no prompts in square brackets, no notes to itself */
   var NO_NOTE = 'Speak to him like a person, never like a note. Never write a label followed by a colon such as "Thumbnail Fix:" or "Prompt:", never put a prompt in square brackets, and never show him the wording you send to another tool. If something failed, say so in one plain sentence and say you can try again.';
 
+  /* A confident wrong fact is worse than an honest gap, and a weak free model
+     invents laws when it is asked to recall them. This is in every agent's
+     identity, so no desk can talk its way past it. */
+  var TRUTH_RULE = 'FACT RULE: never state a law, formula, number, date or name you are not sure of. '
+    + 'If you are not sure, say plainly that you are not sure and what you do know. '
+    + 'When a SOURCE is given, take the facts from it and do not add anything it does not say. '
+    + 'A wrong confident answer is worse than saying you do not know.';
+
   function identityFor(id) {
-    return (IDENT[id] || IDENT.anvil) + ' You work for him. ' + LANG_RULE + ' ' + HINGLISH_RULE + ' ' + NO_NOTE + ' ' + profileText() + ' ' + assignmentsText() + ' ' + NO_MODEL + editStyleLine(id);
+    return (IDENT[id] || IDENT.anvil) + ' You work for him. ' + LANG_RULE + ' ' + HINGLISH_RULE + ' ' + NO_NOTE + ' ' + profileText() + ' ' + assignmentsText() + ' ' + NO_MODEL + editStyleLine(id) + ' ' + TRUTH_RULE;
   }
 
   var HEAD_SYS = 'You are the Head of Guild, a small studio.\n'
@@ -1094,14 +1102,60 @@
       });
   }
 
+  /* a question about the physical world gets the source in front of the model
+     first, and an answer that names a law gets checked against that source */
+  var FACTUAL = /(law|niyam|formula|equation|theorem|force|velocity|acceleration|gravity|newton|einstein|thermodynamic|ohm|atom|molecule|reaction|energy|mass|momentum|physics|chemistry|maths?|pythagoras|derivative|integral)/i;
+  var NAMES_LAW = /(law|niyam|formula|equation|theorem|F\s*=\s*ma|E\s*=\s*mc)/i;
+
+  function sourceBlock(q) {
+    return wikiFacts(q).then(function (list) {
+      var use = (list || []).slice(0, 3).map(function (f) {
+        return '- ' + f.title + ': ' + f.text;
+      }).join('\n');
+      return use;
+    }).catch(function () { return ''; });
+  }
+
   window.GuildCallReply = function (id, text) {
     var p = activeProvider();
     var cfg = p ? providerCfg(p) : null;
     if (!cfg) return Promise.reject(new Error('No route to answer on.'));
     var who = id || 'anvil';
     var whoId = String(who).toLowerCase();
+    var q = String(text || '');
+    var srcP = FACTUAL.test(q) ? sourceBlock(q) : Promise.resolve('');
+    return srcP.then(function (src) {
+      var sys = identityFor(who)
+        + ' You are on a voice call with him right now. Answer in one or two short spoken sentences, in Hindi written in Roman letters. No lists, no headings.'
+        + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '')
+        + (src ? '\n\nSOURCE (take the facts from here, nothing else):\n' + src : '');
+      return apiChat(cfg, [
+        { role: 'system', content: sys },
+        { role: 'user', content: q }
+      ], { temperature: 0.5, maxTokens: 240 }).then(function (t) {
+        var ans = String(t || '').trim();
+        if (!NAMES_LAW.test(ans)) return ans;
+        if (!src) return ans + ' (Yeh verify nahi kar paya.)';
+        /* a named law has to match the source, or it does not go out as fact */
+        return apiChat(cfg, [
+          { role: 'system', content: 'You check one answer against a source. Reply with exactly OK if every law, formula and number in the answer is right according to the source. Otherwise reply with FIX: and then the corrected answer, in Hindi written in Roman letters, one or two short sentences, using only the source.' },
+          { role: 'user', content: 'SOURCE:\n' + src + '\n\nANSWER:\n' + ans }
+        ], { temperature: 0.1, maxTokens: 240 }).then(function (v) {
+          var c = String(v || '').trim();
+          if (/^OK\b/i.test(c)) return ans;
+          var fix = c.replace(/^FIX\s*[:\-]\s*/i, '').trim();
+          return fix || (ans + ' (Yeh verify nahi kar paya.)');
+        }).catch(function () { return ans + ' (Yeh verify nahi kar paya.)'; });
+      });
+    });
+  };
+  window.GuildCallReplyRaw = function (id, text) {
+    var p = activeProvider();
+    var cfg = p ? providerCfg(p) : null;
+    if (!cfg) return Promise.reject(new Error('No route to answer on.'));
+    var who = id || 'anvil';
     return apiChat(cfg, [
-      { role: 'system', content: identityFor(who) + ' You are on a voice call with him right now. Answer in one or two short spoken sentences, in Hindi written in Roman letters. No lists, no headings.' + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '') },
+      { role: 'system', content: identityFor(who) + ' Answer in one or two short sentences, in Hindi written in Roman letters.' },
       { role: 'user', content: String(text || '') }
     ], { temperature: 0.7, maxTokens: 240 }).then(function (t) { return String(t || '').trim(); });
   };
@@ -1345,14 +1399,95 @@
     return { rate: 24000, channels: 1, bits: 16, data: u8 };
   }
 
-  function wavBlob(parts) {
-    var rate = 24000, channels = 1, bits = 16, total = 0, i;
-    for (i = 0; i < parts.length; i++) {
-      total += parts[i].data.length;
-      if (parts[i].rate) rate = parts[i].rate;
-      if (parts[i].channels) channels = parts[i].channels;
-      if (parts[i].bits) bits = parts[i].bits;
+  /* A script carries two kinds of line: what is said, and what is shown. Only
+     the first kind is ever read aloud. Directions are marked DIR: by the writer,
+     and older scripts are still caught by the words they start with. */
+  var DIR_LABEL = /^\s*(?:[-*\u2022]\s*)?(?:DIR|VISUAL|SHOT|SCENE|CAMERA|SOUND(?:\s*EFFECT)?|SFX|MUSIC|B-?ROLL|CUT|TRANSITION|TEXT|ON[-\s]?SCREEN(?:\s*TEXT)?|SCREEN\s*(?:PE|PAR)|TITLE\s*CARD|GRAPHIC|B[-\s]?ROLL)\s*[:\-\u2013]/i;
+  var DIR_WORDS = /^\s*(?:visual|shot|scene|camera|sound effect|sfx|music|b-?roll|cut to|transition|on[-\s]?screen text|screen pe|screen par|text on screen)\b/i;
+  function stripInline(t) {
+    return String(t)
+      .replace(/\*\*([^*]+)\*\*/g, '$1')
+      .replace(/[*_`#]+/g, '')
+      .replace(/\[[^\]]{0,160}\]/g, ' ')
+      .replace(/\((?:visual|shot|scene|camera|sfx|sound|music|b-?roll)[^)]{0,160}\)/gi, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+  function spokenOnly(text) {
+    var lines = String(text == null ? '' : text).split(/\r?\n/);
+    var out = [];
+    lines.forEach(function (line) {
+      var t = String(line || '').trim();
+      if (!t) return;
+      if (/^SAY\s*[:\-\u2013]/i.test(t)) { t = t.replace(/^SAY\s*[:\-\u2013]\s*/i, ''); }
+      else if (DIR_LABEL.test(t) || DIR_WORDS.test(t)) return;
+      t = stripInline(t);
+      if (!t) return;
+      if (t.split(/\s+/).length < 2) return;
+      out.push(t);
+    });
+    return out.join('\n');
+  }
+  window.GuildSpokenOnly = spokenOnly;
+
+  /* ---- pauses: the engine leaves up to 0.8s after a line; halve anything long ---- */
+  function tightenSilence(pcm, rate, keepMs) {
+    var keep = Math.max(60, keepMs || 200);
+    var maxRun = Math.round(rate * keep / 1000);
+    var thr = 0.006 * 32768;               /* -44 dBFS: silence on a spoken track */
+    var src = pcm.data, n = src.length >> 1;
+    var out = new Int16Array(n), o = 0, i = 0;
+    var dv = new DataView(src.buffer, src.byteOffset, src.byteLength);
+    function sample(k) { return dv.getInt16(k << 1, true); }
+    while (i < n) {
+      var v = sample(i);
+      if (Math.abs(v) > thr) { out[o++] = v; i++; continue; }
+      var start = i;
+      while (i < n && Math.abs(sample(i)) <= thr) i++;
+      var run = i - start;
+      var keepN = run > maxRun ? maxRun : run;
+      for (var k = 0; k < keepN; k++) out[o++] = 0;
     }
+    var bytes = new Uint8Array(o << 1);
+    new DataView(bytes.buffer).setInt16(0, 0, true);
+    for (var j = 0; j < o; j++) new DataView(bytes.buffer).setInt16(j << 1, out[j], true);
+    return { rate: pcm.rate, channels: pcm.channels, bits: pcm.bits, data: bytes };
+  }
+
+  /* ---- 44.1 kHz out, whatever the engine sent ---- */
+  function resample16(pcm, to) {
+    var from = pcm.rate || 24000;
+    if (!to || from === to) return pcm;
+    var dv = new DataView(pcm.data.buffer, pcm.data.byteOffset, pcm.data.byteLength);
+    var n = pcm.data.length >> 1;
+    var ratio = from / to;
+    var m = Math.max(1, Math.round(n / ratio));
+    var out = new Uint8Array(m << 1);
+    var odv = new DataView(out.buffer);
+    for (var i = 0; i < m; i++) {
+      var pos = i * ratio, i0 = Math.floor(pos), i1 = Math.min(n - 1, i0 + 1), f = pos - i0;
+      var a = i0 < n ? dv.getInt16(i0 << 1, true) : 0;
+      var b2 = dv.getInt16(i1 << 1, true);
+      odv.setInt16(i << 1, Math.max(-32768, Math.min(32767, Math.round(a + (b2 - a) * f))), true);
+    }
+    return { rate: to, channels: pcm.channels, bits: pcm.bits, data: out };
+  }
+
+  var TTS_RATE = 44100;
+  function wavBlob(parts) {
+    var channels = 1, bits = 16, total = 0, i;
+    var gapN = Math.round(TTS_RATE * 0.12);        /* 120 ms between pieces */
+    var gap = new Uint8Array(gapN * 2);
+    var clean = [];
+    for (i = 0; i < parts.length; i++) {
+      var one = resample16(tightenSilence(parts[i], parts[i].rate || 24000, 200), TTS_RATE);
+      clean.push(one);
+      if (one.channels) channels = one.channels;
+      if (one.bits) bits = one.bits;
+      total += one.data.length + (i ? gap.length : 0);
+    }
+    parts = clean;
+    var rate = TTS_RATE;
     var head = new ArrayBuffer(44), dv = new DataView(head);
     function str(off, t) { for (var k = 0; k < t.length; k++) dv.setUint8(off + k, t.charCodeAt(k)); }
     str(0, 'RIFF'); dv.setUint32(4, 36 + total, true); str(8, 'WAVE'); str(12, 'fmt ');
@@ -1363,7 +1498,10 @@
     var out = new Uint8Array(44 + total);
     out.set(new Uint8Array(head), 0);
     var at = 44;
-    for (i = 0; i < parts.length; i++) { out.set(parts[i].data, at); at += parts[i].data.length; }
+    for (i = 0; i < parts.length; i++) {
+      if (i) { out.set(gap, at); at += gap.length; }
+      out.set(parts[i].data, at); at += parts[i].data.length;
+    }
     return new Blob([out], { type: 'audio/wav' });
   }
 
@@ -1431,6 +1569,21 @@
   }
 
   /* one voice per agent desk, remembered, so episodes keep sounding the same */
+  function mmss(sec) {
+    var s2 = Math.max(0, Math.round(sec || 0));
+    return Math.floor(s2 / 60) + ':' + (s2 % 60 < 10 ? '0' : '') + (s2 % 60);
+  }
+  function briefSeconds() {
+    var t = (state.brief && state.brief.length) || '';
+    var m = String(t).match(/(\d+)\s*[:.]\s*(\d+)/);
+    if (m) return parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
+    m = String(t).match(/(\d+(?:\.\d+)?)\s*(?:sec|s\b|second)/i);
+    if (m) return Math.round(parseFloat(m[1]));
+    m = String(t).match(/(\d+(?:\.\d+)?)\s*(?:min|m\b|minute)/i);
+    if (m) return Math.round(parseFloat(m[1]) * 60);
+    return 0;
+  }
+
   function runVoiceover(text, label) {
     var who = label || (typeof deskWho === 'function' ? deskWho() : 'Guild');
     var cfg = providerCfg('gemini');
@@ -1442,7 +1595,12 @@
     }
     var key = ttsProjectKey();
     var voice = ttsVoiceFor(key);
-    var chunks = ttsChunks(text, TTS.max);
+    var spoken = spokenOnly(text);
+    if (!spoken) {
+      addMsg({ who: 'guild', label: who, text: 'Is script mein bolne wali line nahi mili, sirf directions hain. Awaaz nahi banayi.', err: true });
+      return;
+    }
+    var chunks = ttsChunks(spoken, TTS.max);
     if (!chunks.length) return;
     var typing = addMsg({ who: 'guild', label: who, kind: 'typing' }, { transient: true });
     var parts = [];
@@ -1459,10 +1617,21 @@
       var blob = wavBlob(parts);
       var url = URL.createObjectURL(blob);
       var stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+      var secs = Math.round(parts.reduce(function (n, p) { return n + p.data.length; }, 0) / (TTS_RATE * 2));
       addMsg({
         who: 'guild', label: '', kind: 'audio', text: '',
-        audio: { url: url, name: 'voiceover-' + stamp + '.wav', voice: voice, seconds: Math.round(parts.reduce(function (n, p) { return n + p.data.length; }, 0) / 48000) }
+        audio: { url: url, name: 'voiceover-' + stamp + '.wav', voice: voice, seconds: secs }
       }, { transient: true });
+      /* the length it was asked for and the length it got, said out loud when
+         they disagree: never hand him a 2:37 for a 1:45 without a word */
+      var target = briefSeconds();
+      if (target && secs > target * 1.1) {
+        var over = secs - target;
+        addMsg({
+          who: 'guild', label: who,
+          text: 'Voiceover ' + mmss(secs) + ' hai, target ' + mmss(target) + ' se ' + mmss(over) + ' zyada. Chhota karwana hai to bolo, dobara bana dunga.'
+        });
+      }
       deskState('done');
     }).catch(function (e) {
       if (typing && typing.parentNode) typing.parentNode.removeChild(typing);
