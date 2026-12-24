@@ -173,7 +173,9 @@
     return dur * 1.35 + 2;
   }
 
+  var phase = 'setup';
   function paintSheet(state, note) {
+    phase = state;
     if (!sheet) return;
     var box = sheet.querySelector('.rdsheet');
     if (!box) return;
@@ -381,7 +383,9 @@
           }
         }).then(function () {
           drawFrame(0);
-          paintSheet('setup');
+          /* only repaint if he has not already started: this used to wipe a
+             running render when the images finished loading late */
+          if (phase === 'setup') paintSheet('setup');
         });
       } catch (e) {
         if (window.GuildToast) window.GuildToast('Export could not start: ' + (e && e.message ? e.message : e));
