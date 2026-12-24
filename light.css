@@ -826,4 +826,4 @@ body.light[data-view="agents"] { padding-bottom: 0; }
 /* voiceover: a normal audio player in the thread, plus the download */
 #talk figure.gen audio { width: 100%; display: block; }
 #talk figure.gen a.btn { margin-top: 8px; display: inline-block; }
-#talk .bub.audio { font-size: 12px; color: var(--ink-3); background: transparent; padding: 0 0 2px; }
+#talk .msg .bub.audio { font-size: 11.5px; color: var(--ink-3); background: none; border: 0; padding: 0 0 6px; }
