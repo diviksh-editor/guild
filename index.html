@@ -18,7 +18,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&display=swap">
 <link rel="stylesheet" href="style.css?v=38">
-<link rel="stylesheet" href="light.css?v=114">
+<link rel="stylesheet" href="light.css?v=115">
 </head>
 <body class="light locked" data-view="agents">
 <script>try{if(localStorage.getItem('guild.gate.v1')==='ok')document.body.classList.remove('locked');}catch(e){}</script>
@@ -102,6 +102,7 @@
     <div class="swwrap" aria-label="Sections">
       <button type="button" class="swi on" data-view="agents">Agent</button>
       <button type="button" class="swi" data-view="approvals">Approvals</button>
+      <button type="button" class="swi" data-view="edit">Editing</button>
     </div>
     <section class="grid2" id="crew" aria-label="Agents"></section>
     <p class="tally" id="tally"></p>
@@ -149,11 +150,25 @@
   </section>
 
   <!-- ============ APPROVALS ============ -->
+  <!-- ============ EDITING ============ -->
+  <section class="view" id="view-edit" hidden>
+    <header class="phead phead--plain">
+      <h1 class="ptitle serif">Editing</h1>
+    </header>
+    <div class="swwrap" aria-label="Sections">
+      <button type="button" class="swi" data-view="agents">Agent</button>
+      <button type="button" class="swi" data-view="approvals">Approvals</button>
+      <button type="button" class="swi on" data-view="edit">Editing</button>
+    </div>
+    <div class="edwrap" id="edBody"></div>
+  </section>
+
   <section class="view" id="view-approvals" hidden>
     <header class="phead phead--plain"><h1 class="ptitle serif">Approvals</h1></header>
     <div class="swwrap" aria-label="Sections">
       <button type="button" class="swi" data-view="agents">Agent</button>
-      <button type="button" class="swi on" data-view="approvals">Approvals</button>
+      <button type="button" class="swi" data-view="approvals">Approvals</button>
+      <button type="button" class="swi" data-view="edit">Editing</button>
     </div>
     <div class="stub">
       <p class="stubh">Nothing pending</p>
@@ -197,11 +212,12 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script>window.GUILD_BUILD = "v151";</script>
+<script>window.GUILD_BUILD = "v152";</script>
 <script src="voice.js?v=17"></script>
-<script src="app.js?v=109"></script>
+<script src="app.js?v=110"></script>
 <script src="call.js?v=43"></script>
-<script src="ui.js?v=75"></script>
+<script src="ui.js?v=76"></script>
+<script src="edit.js?v=1"></script>
 <script src="react.js?v=12"></script>
 </body>
 </html>
