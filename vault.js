@@ -83,8 +83,9 @@
         v: 1, kdf: 'PBKDF2-SHA256', iter: meta.iter,
         salt: b64(meta.salt), iv: b64(iv), ct: b64(ct)
       };
-      /* the blob itself is not in SENS, so this is the plain storage write */
-      window.localStorage.setItem(BLOB, JSON.stringify(blob));
+      /* written with the untouched method, so it is always a real disk write */
+      if (OG) OG.set.call(window.localStorage, BLOB, JSON.stringify(blob));
+      else window.localStorage.setItem(BLOB, JSON.stringify(blob));
     });
   }
 
@@ -100,10 +101,12 @@
 
   /* ---- the storage shim: sensitive keys live in memory, and every write is
      re-encrypted. Everything else stays in plain storage as before. ---- */
+  var OG = null;   /* the real storage methods, kept before the shim hides them */
   (function shim() {
     var proto = window.Storage && window.Storage.prototype;
     if (!proto) return;
     var g0 = proto.getItem, s0 = proto.setItem, r0 = proto.removeItem;
+    OG = { get: g0, set: s0, rem: r0 };
     proto.getItem = function (k) {
       if (SENS[k]) return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null;
       return g0.call(this, k);
@@ -118,6 +121,23 @@
     };
     proto.__guildVault = 1;
   })();
+
+  /* Whatever an older build left in plain storage moves into the vault and the
+     plaintext copies are deleted. This has to read the untouched methods: the
+     shim answers null for these keys, which would silently drop his data. */
+  function migratePlain() {
+    if (!OG) return;
+    var moved = 0;
+    Object.keys(SENS).forEach(function (k) {
+      var raw = null;
+      try { raw = OG.get.call(window.localStorage, k); } catch (e) {}
+      if (raw == null) return;
+      if (!Object.prototype.hasOwnProperty.call(mem, k) || !mem[k]) mem[k] = raw;
+      try { OG.rem.call(window.localStorage, k); } catch (e2) {}
+      moved++;
+    });
+    if (moved) flush();
+  }
 
   /* ---- the screen ---- */
   var style = document.createElement('style');
@@ -226,11 +246,7 @@
         ckey = k; meta = { iter: ITER, salt: salt };
         /* migration: whatever is sitting in plain storage right now moves into
            the vault and the plaintext copies are deleted */
-        Object.keys(SENS).forEach(function (key) {
-          var raw = null;
-          try { raw = window.localStorage.getItem(key); } catch (e) {}
-          if (raw != null) { mem[key] = raw; try { window.localStorage.removeItem(key); } catch (e2) {} }
-        });
+        migratePlain();
         unlocked = true;
         return encryptNow();
       }).then(function () {
@@ -255,6 +271,7 @@
         meta = { iter: blob.iter || ITER, salt: unb64(blob.salt) };
         mem = {};
         Object.keys(obj || {}).forEach(function (key) { if (SENS[key]) mem[key] = obj[key]; });
+        migratePlain();
         unlocked = true;
         close();
         if (gateResolve) gateResolve();
