@@ -149,8 +149,16 @@
      in the instructions every agent is built from, so it cannot drift between turns. */
   var LANG_RULE = 'Reply in Hindi, written in Roman (English) letters, the way people text in India. Never write Devanagari characters, not even one word. If he writes in English, still reply in Hindi in Roman letters. Keep product names, code, links and UI labels exactly as they are.';
 
+  function editStyleLine(id) {
+    /* Reel edits to the setup he set on the Editing screen, so it is stated in its prompt */
+    if (String(id).toLowerCase() !== 'reel' || !window.GuildEditProfile) return '';
+    try {
+      var st = window.GuildEditProfile();
+      return ' His editing setup, use it for every reel: ' + JSON.stringify(st) + '.';
+    } catch (e) { return ''; }
+  }
   function identityFor(id) {
-    return (IDENT[id] || IDENT.anvil) + ' You work for him. ' + LANG_RULE + ' ' + profileText() + ' ' + assignmentsText() + ' ' + NO_MODEL;
+    return (IDENT[id] || IDENT.anvil) + ' You work for him. ' + LANG_RULE + ' ' + profileText() + ' ' + assignmentsText() + ' ' + NO_MODEL + editStyleLine(id);
   }
 
   var HEAD_SYS = 'You are the Head of Guild, a small studio.\n'
