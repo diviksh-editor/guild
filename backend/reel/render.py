@@ -32,8 +32,8 @@ FONT = "DejaVu Sans"
 
 # caption look: the app writes this block, the renderer honours every field
 CAP = {
-    "on": True, "font": "DejaVu Sans", "size": 44, "color": "#FFFFFF",
-    "outline": 4, "box": False, "position": "bottom", "upper": False,
+    "on": True, "font": "DejaVu Sans", "size": 62, "color": "#FFFFFF",
+    "outline": 5, "box": False, "position": "bottom", "upper": False,
 }
 POS_ALIGN = {"bottom": 2, "center": 5, "top": 8}
 POS_MARGIN = {"bottom": 300, "center": 0, "top": 260}
