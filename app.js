@@ -3707,6 +3707,22 @@
     return /(chot|chhot|badi|badh|bada|bekaar|bakwas|theek nahi|thik nahi|sudhar|revise|dobara|powerful|strong|improve|acha kar|aur likh)/.test(t);
   }
 
+  /* one queue for jobs: a second ask waits for the first instead of killing it */
+  function queueJob(text) {
+    window.GuildJobQueue = window.GuildJobQueue || [];
+    window.GuildJobQueue.push(String(text || ''));
+    addMsg({ who: 'me', text: text });
+    toast(window.GuildRendering ? 'Render chal raha hai — line queue mein hai.' : 'Ek kaam chal raha hai — line queue mein hai.');
+    setTimeout(function () { if (window.GuildQueueDrain) window.GuildQueueDrain(); }, 300);
+  }
+  window.GuildQueueDrain = function () {
+    if (state.busy || window.GuildRendering) return;
+    var q = window.GuildJobQueue || [];
+    if (!q.length) return;
+    var next = q.shift();
+    try { startRun(next); } catch (e) {}
+  };
+
   function startRun(job) {
     window.GuildLastJob = String(job || '');
     /* A picture asked for in the thread is MADE, by the image desk, and the
@@ -4001,6 +4017,7 @@
     }).then(function () {
       state.building = false;
       setBusy(false);
+      setTimeout(function () { if (window.GuildQueueDrain) window.GuildQueueDrain(); }, 300);
       if (window.GuildReactReset) window.GuildReactReset(6000); else renderCrew({});
       setTimeout(function () { status('ready', 'done'); }, 500);
       saveThreads();
@@ -4559,7 +4576,9 @@
     if (form0 && job0) {
       form0.addEventListener('submit', function (e) {
         e.preventDefault();
-        if (state.busy) { toast('A job is running, wait'); return; }
+        /* a message that arrives while work is running waits its turn: it never
+           cancels the run and the run never swallows it */
+        if (state.busy || window.GuildRendering) { queueJob(text); return; }
         var text = job0.value.trim();
         if (!text) { nudge(); toast('Write the job first'); return; }
         var src = (Date.now() - lastPttAt < 20000) ? 'ptt' : 'gesture';
