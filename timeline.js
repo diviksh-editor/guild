@@ -222,6 +222,15 @@
     var expB = el('button', '', 'Export'); expB.type = 'button';
     expB.addEventListener('click', function () {
       if (!window.GuildRender) { if (window.GuildToast) window.GuildToast('Export is not loaded'); return; }
+      /* nothing to render is not an export: no video and no pictures on the
+         timeline means there is no video to make */
+      var hasMedia = false;
+      try {
+        var vt = (state && state.tracks && state.tracks.video && state.tracks.video.blocks) || [];
+        var it = (state && state.tracks && state.tracks.image && state.tracks.image.blocks) || [];
+        hasMedia = (vt.length + it.length) > 0;
+      } catch (e) { hasMedia = false; }
+      if (!hasMedia) { if (window.GuildToast) window.GuildToast('Timeline khaali hai — pehle video ya image daalo'); return; }
       window.GuildRender.open({ job: job(), tracks: state.tracks, preset: preset(), duration: state.dur });
     });
     var headExp = document.getElementById('edExport');
