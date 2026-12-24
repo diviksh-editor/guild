@@ -93,6 +93,22 @@
       stage.appendChild(tile);
       if (window.GuildReact) setTimeout(function () { window.GuildReact(id, live ? 'listening' : 'idle'); }, 60);
     });
+    /* he is in the call too, so it reads as his call and not a row of agents
+       talking to each other: his own tile, a monogram rather than a mascot */
+    var me = document.createElement('div');
+    me.className = 'ctile me';
+    me.setAttribute('data-agent', 'me');
+    var mon = document.createElement('div');
+    mon.className = 'cme';
+    mon.textContent = 'D';
+    me.appendChild(mon);
+    if (agents.length > 1) {
+      var myName = document.createElement('span');
+      myName.className = 'cname';
+      myName.textContent = 'Diviksh';
+      me.appendChild(myName);
+    }
+    stage.appendChild(me);
     var title = document.getElementById('callNameText');
     if (title) title.textContent = agents.length > 1 ? agents.length + ' agents' : (NAMES[agents[0]] || 'Agent');
   }
