@@ -44,96 +44,96 @@
     ctx.drawImage(im, (W - dw) / 2, (H - dh) / 2, dw, dh);
   }
 
-  function drawCaption(t) {
-    var c = active('caption', t);
-    if (!c || !c.words || !c.words.length) return;
-    var p = src.preset || {};
-    var look = p.look || {};
-    var cap = p.cap || {};
-    var accent = (p.style && p.style.accent) || '#FFD400';
-    var base = (p.style && p.style.base) || cap.color || '#FFFFFF';
-    var per = c.dur / c.words.length;
-    var k = Math.min(c.words.length - 1, Math.max(0, Math.floor((t - c.start) / per)));
-    /* the effect stored on this caption block, drawn here so it is in the file */
-    var fx = c.fx || 'none';
-    var age = Math.max(0, t - c.start);
-    var alpha = 1, scale = 1, dy = 0, glowMul = 1;
-    if (fx === 'fade') alpha = Math.min(1, age / 0.35);
-    else if (fx === 'pop') scale = 1 + 0.35 * (1 - Math.min(1, age / 0.22));
-    else if (fx === 'slide') dy = 26 * (1 - Math.min(1, age / 0.3)) * (H / 960);
-    else if (fx === 'glow') glowMul = 2.2;
-    var size = Math.round((cap.size || 64) * (W / 1080));
+  /* Captions: one drawing routine, shared by the export and by anything that
+     wants to show a style (the style sheet calls the same function, so what the
+     sheet shows is what the export draws).
+
+     Rules he set, in his words: strong typography does the work, not decoration.
+     No entry animation, no pop, no bounce. No black box or band. One line at a
+     time, in the normal place. A highlighted word REPLACES the base word: every
+     word is drawn exactly once, with its final colour chosen before the draw, so
+     there is no second copy behind it. Readability comes from weight, size, a
+     tight stroke and a soft shadow only. */
+  function drawCaptionOn(c2, W2, H2, preset, block, t2) {
+    var cap = preset.cap || {};
+    var look = preset.look || {};
+    var base = cap.color || '#FFFFFF';
+    var hi = cap.highlight || base;
+    var size = Math.round((cap.size || 72) * (W2 / 1080));
     var font = look.font || 'Inter, sans-serif';
     var weight = look.weight || 700;
     var style = look.italic ? 'italic ' : '';
-    ctx.font = style + weight + ' ' + size + 'px ' + font;
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    /* words wrap into lines that fit the frame */
-    var maxW = W * 0.86;
+    c2.font = style + weight + ' ' + size + 'px ' + font;
+    try { c2.letterSpacing = (Math.round((cap.spacing || 0) * (W2 / 1080))) + 'px'; } catch (e) {}
+    c2.textAlign = 'left';
+    c2.textBaseline = 'middle';
+    var maxW = W2 * 0.88;
     var lines = [], cur = '';
     function breakLong(word) {
-      /* a 120-character URL must not draw one 2,773 px line: break it by characters */
       var piece = '';
-      for (var k = 0; k < word.length; k++) {
-        var t2 = piece + word.charAt(k);
-        if (ctx.measureText(t2).width > maxW && piece) { lines.push(piece); piece = word.charAt(k); }
-        else piece = t2;
+      for (var k2 = 0; k2 < word.length; k2++) {
+        var t3 = piece + word.charAt(k2);
+        if (c2.measureText(t3).width > maxW && piece) { lines.push(piece); piece = word.charAt(k2); }
+        else piece = t3;
       }
       cur = piece;
     }
-    for (var i = 0; i < c.words.length; i++) {
-      var w1 = c.words[i];
+    var words = block.words || [];
+    for (var i = 0; i < words.length; i++) {
+      var w1 = words[i];
       var test = cur ? cur + ' ' + w1 : w1;
-      if (ctx.measureText(test).width > maxW) {
+      if (c2.measureText(test).width > maxW) {
         if (cur) { lines.push(cur); cur = ''; }
-        if (ctx.measureText(w1).width > maxW) breakLong(w1);
+        if (c2.measureText(w1).width > maxW) breakLong(w1);
         else cur = w1;
       } else cur = test;
     }
     if (cur) lines.push(cur);
-    var lh = size * 1.18;
-    var y0 = H * (cap.position === 'top' ? 0.16 : (cap.position === 'center' ? 0.5 : 0.78)) - ((lines.length - 1) * lh) / 2;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    if (scale !== 1) {
-      var cy0 = y0 + ((lines.length - 1) * lh) / 2;
-      ctx.translate(W / 2, cy0); ctx.scale(scale, scale); ctx.translate(-W / 2, -cy0);
+    if (!lines.length) return;
+    /* one line at a time: it appears, it holds, the next line replaces it */
+    var per = block.dur / lines.length;
+    var li = Math.min(lines.length - 1, Math.max(0, Math.floor((t2 - block.start) / Math.max(0.001, per))));
+    var line = lines[li];
+    if (cap.upper) line = line.toUpperCase();
+    var lw = line.split(' ');
+    var total = c2.measureText(line).width;
+    var x = (cap.align === 'left') ? W2 * 0.06 : (W2 / 2 - total / 2);
+    var y = H2 * (cap.position === 'top' ? 0.18 : (cap.position === 'center' ? 0.5 : 0.78));
+    /* which word is lit right now, inside this line */
+    var inLine = Math.max(0.001, per / Math.max(1, lw.length));
+    var on = Math.floor(((t2 - block.start) - li * per) / inLine);
+    var stroke = cap.stroke || 0;
+    var space = c2.measureText(' ').width;
+    c2.save();
+    if (cap.shadow) {
+      c2.shadowColor = 'rgba(0,0,0,.55)';
+      c2.shadowBlur = Math.max(2, size * 0.12);
+      c2.shadowOffsetY = Math.max(1, size * 0.035);
+    } else { c2.shadowColor = 'transparent'; c2.shadowBlur = 0; c2.shadowOffsetY = 0; }
+    for (var wi = 0; wi < lw.length; wi++) {
+      var w2 = lw[wi];
+      var ww = c2.measureText(w2).width;
+      if (stroke) {
+        c2.lineJoin = 'round';
+        c2.lineWidth = Math.max(1, size * stroke);
+        c2.strokeStyle = cap.strokeColor || 'rgba(0,0,0,.8)';
+        c2.strokeText(w2, x, y);
+      }
+      c2.fillStyle = (wi === on) ? hi : base;
+      c2.fillText(w2, x, y);
+      x += ww + space;
     }
-    if (dy) ctx.translate(0, dy);
-    var idx = 0;
-    lines.forEach(function (line, li) {
-      var words = line.split(' ');
-      var total = ctx.measureText(line).width;
-      var x = W / 2 - total / 2;
-      var y = y0 + li * lh;
-      words.forEach(function (w) {
-        var ww = ctx.measureText(w).width;
-        var cx = x + ww / 2;
-        var isOn = idx === k;
-        if (fx === 'type' && idx > k) { x += ww + ctx.measureText(' ').width; idx++; return; }
-        var shakeX = (fx === 'shake' && isOn) ? Math.sin(t * 46) * 3 * (W / 540) : 0;
-        if (cap.box) {
-          ctx.fillStyle = '#000';
-          ctx.fillRect(x - size * 0.08, y - size * 0.62, ww + size * 0.16, size * 1.24);
-        }
-        ctx.fillStyle = isOn ? accent : base;
-        if (look.shadow && look.shadow !== 'none') {
-          ctx.shadowColor = 'rgba(0,0,0,.6)';
-          ctx.shadowBlur = Math.max(2, size * 0.12);
-          ctx.shadowOffsetY = Math.max(1, size * 0.04);
-        } else { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
-        if ((isOn && look.glow && look.glow !== 'none') || fx === 'glow') {
-          ctx.shadowColor = accent;
-          ctx.shadowBlur = size * 0.35 * glowMul;
-        }
-        ctx.fillText(w, cx + shakeX, y);
-        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
-        x += ww + ctx.measureText(' ').width;
-        idx++;
-      });
-    });
-    ctx.restore();
+    c2.restore();
+  }
+  /* the style sheet draws through this, so it cannot drift from the export */
+  window.GuildCaptionDraw = function (c2, W2, H2, preset, block, t2) {
+    try { drawCaptionOn(c2, W2, H2, preset || {}, block || { words: [], start: 0, dur: 1 }, t2 || 0); } catch (e) {}
+  };
+
+  function drawCaption(t) {
+    var c = active('caption', t);
+    if (!c || !c.words || !c.words.length) return;
+    drawCaptionOn(ctx, W, H, src.preset || {}, c, t);
   }
 
   function drawFrame(t) {
