@@ -1256,6 +1256,20 @@
 
     function retry(sec) { emit({ type: 'wait', seconds: sec }); }
 
+    /* A step is allowed to fail only after one more try: a 429 on the free route
+       used to kill a whole reel while the other route was still cooling. */
+    function chatStep(cfg2, messages, opts2) {
+      return apiChat(cfg2, messages, opts2).catch(function (e) {
+        var rl = e && (e.rateLimited || e.status === 429 || /limit: wait/i.test(String(e.message || '')));
+        if (!rl) throw e;
+        var secs = retryAfterSeconds(String((e && e.message) || '')) || 30;
+        var wait = Math.max(10, Math.min(45, secs));
+        retry(wait);
+        return new Promise(function (res) { setTimeout(res, wait * 1000); })
+          .then(function () { return apiChat(cfg2, messages, opts2); });
+      });
+    }
+
     return apiChat(cfg, [
       { role: 'system', content: identityFor('anvil') + '\n' + HEAD_SYS },
       { role: 'user', content: 'JOB: ' + job }
@@ -1271,7 +1285,7 @@
 
             if (w.kind === 'llm') {
               var temp = step.agent === 'assay' ? 0.2 : (step.agent === 'compass' ? 0.3 : 0.75);
-              return apiChat(cfg, [
+              return chatStep(cfg, [
                 { role: 'system', content: identityFor(step.agent) + '\n' + SYSTEM[step.agent] },
                 { role: 'user', content: ctx + '\n\nTERA KAAM AB: ' + step.goal }
               ], {
@@ -1281,7 +1295,7 @@
               }).then(function (out) {
                 /* a video script that reads like a summary is a failed step */
                 if (step.agent === 'quill' && /video|reel|script/i.test(String(job)) && !scriptLooksReal(out)) {
-                  return apiChat(cfg, [
+                  return chatStep(cfg, [
                     { role: 'system', content: identityFor('quill') + '\n' + WRITE_SYS },
                     { role: 'user', content: ctx + '\n\nTERA KAAM AB: ' + step.goal
                       + '\n\nYeh pehla draft summary tha, script nahi. Ab poora script likho: hook pehle 3 second mein, phir 8 se 14 beats, har beat mein ek hi idea, kul 60 se 90 second bolne ka, aur aakhir mein ek specific demand. Koi bhi line "like karo" jaisi nahi.' }
@@ -2792,13 +2806,54 @@
   };
   /* Finder: Openverse's public image search. No key, no account, no sign-in,
      and every result carries the licence it came with. */
+  /* Wikimedia Commons: the second free source, and the one that actually has
+     ordinary real-world pictures. No key, and every file carries its licence. */
+  function commonsSearch(q) {
+    var u = 'https://commons.wikimedia.org/w/api.php?action=query&format=json&origin=*'
+      + '&generator=search&gsrnamespace=6&gsrlimit=6&gsrsearch=' + encodeURIComponent(String(q || '').slice(0, 100))
+      + '&prop=imageinfo&iiprop=url|extmetadata&iiurlwidth=480';
+    return fetch(u, { headers: { 'Accept': 'application/json' } })
+      .then(function (r) { if (!r.ok) throw new Error('commons ' + r.status); return r.json(); })
+      .then(function (d) {
+        var pages = (d && d.query && d.query.pages) || {};
+        var list = Object.keys(pages).map(function (k) { return pages[k]; });
+        var out = [];
+        list.forEach(function (p) {
+          var ii = p.imageinfo && p.imageinfo[0];
+          if (!ii) return;
+          var meta = ii.extmetadata || {};
+          var strip = function (v) { return String(v || '').replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim(); };
+          out.push({
+            thumb: ii.thumburl || ii.url,
+            url: ii.url || ii.thumburl,
+            title: String(p.title || '').replace(/^File:/, ''),
+            license: strip((meta.LicenseShortName || {}).value),
+            creator: strip((meta.Artist || {}).value),
+            source: 'Wikimedia Commons'
+          });
+        });
+        return out;
+      });
+  }
+
   function finderSearch(q) {
     var url = 'https://api.openverse.org/v1/images/?page_size=6&q=' + encodeURIComponent(String(q || '').slice(0, 120));
     return fetch(url, { headers: { 'Accept': 'application/json' } })
       .then(function (r) { if (!r.ok) throw new Error('search ' + r.status); return r.json(); })
       .then(function (d) {
         var items = (d && d.results) || [];
-        if (!items.length) return { text: 'Kuch nahi mila iske liye. Alag shabd de kar dekho.', images: [] };
+        if (!items.length) {
+          /* a dead end is not a result: the second free source gets a turn */
+          return commonsSearch(q).catch(function () { return []; }).then(function (cw) {
+            if (!cw || !cw.length) {
+              return { text: 'Dono free source (Openverse aur Wikimedia Commons) mein iske liye kuch nahi mila. Alag shabd de kar dekho, ya main apni taraf se image bana doon.', images: [] };
+            }
+            var cl = cw.map(function (it, i) {
+              return (i + 1) + '. ' + (it.title || 'untitled') + ' \u2014 ' + (it.creator || 'unknown') + ' \u2014 ' + (it.license || 'licence not stated') + ' \u2014 Wikimedia Commons';
+            });
+            return { text: 'Openverse par kuch nahi mila. Wikimedia Commons se ye mile, licence ke saath:\n' + cl.join('\n'), images: cw };
+          });
+        }
         var lines = items.map(function (it, i) {
           var lic = (it.license || '').toUpperCase() + (it.license_version ? ' ' + it.license_version : '');
           return (i + 1) + '. ' + (it.title || 'untitled') + ' \u2014 ' + (it.creator || 'unknown') + ' \u2014 ' + (lic || 'licence not stated') + ' \u2014 ' + (it.source || '');
