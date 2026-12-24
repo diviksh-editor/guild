@@ -1815,9 +1815,17 @@
     /* a voiceover message must never ask for another voiceover: that loop
        rewrote the script and burned the voice quota on every pass */
     if (!opts.transient && !rec.err && rec.text && rec.who === 'guild' && rec.kind !== 'steps' && rec.kind !== 'audio' && !rec.audio && !rec.noVoice) {
-      var asked = '';
+      var asked = '', askedAt = -1;
       for (var mi = state.messages.length - 1; mi >= 0; mi--) {
-        if (state.messages[mi].who === 'me') { asked = String(state.messages[mi].text || ''); break; }
+        if (state.messages[mi].who === 'me') { asked = String(state.messages[mi].text || ''); askedAt = mi; break; }
+      }
+      /* one voiceover per request: if a voiceover already came after that
+         request, later messages in the thread do not start another */
+      if (askedAt >= 0) {
+        for (var mj = askedAt + 1; mj < state.messages.length; mj++) {
+          var mm = state.messages[mj];
+          if (mm && (mm.kind === 'audio' || mm.audio)) { asked = ''; break; }
+        }
       }
       if (asked && /voice ?over|voiceover|awaaz|audio|narrat|tts|dubbing|voice bana/i.test(asked) && state.voiceAutoFor !== rec.ts) {
         state.voiceAutoFor = rec.ts;
