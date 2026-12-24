@@ -3001,6 +3001,19 @@
       afig.appendChild(dl);
       wrap.appendChild(afig);
     }
+    /* a script from Reel gets a door into the editor: that is how a video gets
+       made in the app, and how captions and export become reachable */
+    if (rec.who === 'guild' && !rec.err && rec.text && /reel/i.test(String(rec.label || '')) && String(rec.text).length > 200) {
+      var erow = document.createElement('div');
+      erow.className = 'paste-row';
+      var ebtn = document.createElement('button');
+      ebtn.type = 'button';
+      ebtn.className = 'btn';
+      ebtn.textContent = 'Edit in the editor';
+      ebtn.addEventListener('click', function () { if (window.GuildEditOpen) window.GuildEditOpen(String(rec.text || '')); });
+      erow.appendChild(ebtn);
+      wrap.appendChild(erow);
+    }
     if (!rec.err && rec.text && rec.who !== 'me' && rec.kind !== 'steps' && !rec.noVoice && canVoiceover(rec)) {
       var vrow = document.createElement('div');
       vrow.className = 'paste-row';
