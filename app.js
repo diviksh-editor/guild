@@ -1236,7 +1236,9 @@
         if (!stmt) {
           return 'Iska pakka source nahi mila, to andaza nahi lagaunga. Jo law tum pooch rahe ho, uska number source mein nahi mila.';
         }
-        var sysT = identityFor(who) + ' Turn ONE sentence into Hinglish: Hindi written in Roman letters, male forms, English words only where they are natural. The answer must be in Hinglish, never in English only. Keep the meaning exactly. Do not add another law, number or formula. One short sentence, no lists, no headings.';
+        var sysT = identityFor(who) + ' Turn ONE sentence into Hinglish: Hindi written in Roman letters, male forms, English words only where they are natural. The answer must be in Hinglish, never in English only. Keep the meaning exactly. Do not add another law, number or formula. One short sentence, no lists, no headings.\n'
+          + 'Example of the voice: "Doosra law kehta hai ki net force body ke mass aur acceleration ke guna ke barabar hota hai."\n'
+          + 'Write like that example, not in English.';
         function attempt(k) {
           return apiChat(cfg, [
             { role: 'system', content: sysT },
@@ -1244,8 +1246,11 @@
           ], { temperature: 0.2, maxTokens: 160 }).then(function (t) {
             var out = String(t || '').trim();
             /* an answer in plain English is not what he asked for: try once more */
-            if (k === 0 && out && !/\b(hai|hain|ka|ki|ke|ko|hota|hoti|karta|karti|rahta|rahti|jab|tak|uska|uski|matlab|yaani)\b/i.test(out)) {
-              return attempt(1);
+            if (out && !/\b(hai|hain|ka|ki|ke|ko|hota|hoti|karta|karti|rahta|rahti|jab|tak|uska|uski|matlab|yaani)\b/i.test(out)) {
+              /* still English: one more go with an example of the voice he wants,
+                 then keep the source sentence and say plainly where it came from */
+              if (k < 2) return attempt(k + 1);
+              return 'Source ke shabd: ' + stmt;
             }
             return out || stmt;
           });
