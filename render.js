@@ -71,7 +71,7 @@
     setFont(size);
     c2.textAlign = 'left';
     c2.textBaseline = 'middle';
-    var maxW = W2 * 0.88;
+    var maxW = W2 * 0.82;
     var lines = [], cur = '';
     function breakLong(word) {
       var piece = '';
@@ -82,7 +82,13 @@
       }
       cur = piece;
     }
-    var words = block.words || [];
+    /* case is applied BEFORE the words are measured: uppercasing after the
+       wrap made every line wider than the width it was wrapped to, which is why
+       lines ran past the frame edge */
+    var words = (block.words || []).slice(0);
+    if (cap.upper) for (var iu = 0; iu < words.length; iu++) words[iu] = words[iu].toUpperCase();
+    if (cap.lower) for (var il = 0; il < words.length; il++) words[il] = words[il].toLowerCase();
+    if (cap.title) for (var it = 0; it < words.length; it++) words[it] = words[it].charAt(0).toUpperCase() + words[it].slice(1).toLowerCase();
     for (var i = 0; i < words.length; i++) {
       var w1 = words[i];
       var test = cur ? cur + ' ' + w1 : w1;
@@ -98,9 +104,6 @@
     var per = block.dur / lines.length;
     var li = Math.min(lines.length - 1, Math.max(0, Math.floor((t2 - block.start) / Math.max(0.001, per))));
     var line = lines[li];
-    if (cap.upper) line = line.toUpperCase();
-    if (cap.title) line = line.replace(/\w\S*/g, function (s2) { return s2.charAt(0).toUpperCase() + s2.slice(1).toLowerCase(); });
-    if (cap.lower) line = line.toLowerCase();
     var lw = line.split(' ');
     var total = c2.measureText(line).width;
     var x0 = (cap.align === 'left') ? W2 * 0.06 : (W2 / 2 - total / 2);
