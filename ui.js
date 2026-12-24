@@ -6,7 +6,7 @@
     compass: ['Compass', 'researcher', 'finds the facts'],
     quill: ['Quill', 'writer', 'writes it'],
     lens: ['Lens', 'image', 'makes images'],
-    reel: ['Reel', 'video', 'engine not connected'],
+    reel: ['Reel', 'video', 'builds and exports the video'],
     echo: ['Echo', 'voice', 'makes the audio'],
     reed: ['Reed', 'audio', 'checks audio files'],
     assay: ['Assay', 'checker', 'checks the work'],
