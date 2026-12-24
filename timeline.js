@@ -224,6 +224,8 @@
       if (!window.GuildRender) { if (window.GuildToast) window.GuildToast('Export is not loaded'); return; }
       window.GuildRender.open({ job: job(), tracks: state.tracks, preset: preset(), duration: state.dur });
     });
+    var headExp = document.getElementById('edExport');
+    if (headExp) headExp.onclick = function () { expB.click(); };
     var sett = el('button', '', 'Settings'); sett.type = 'button';
     sett.addEventListener('click', showPanel);
     tools.appendChild(split); tools.appendChild(addc); tools.appendChild(styleBtn); tools.appendChild(expB); tools.appendChild(job); tools.appendChild(sett);
@@ -243,6 +245,82 @@
     state.pps = Math.max(MINPPS, Math.min(MAXPPS, Math.round(v)));
     persist();
     if (!quiet) { layout(); seekTo(t); }
+  }
+
+  /* a video block shows its own frames and an audio block its own peaks, the
+     way CapCut does. Both come from the block's real file; a block with no file
+     stays plain rather than showing a decoration that lies. */
+  var stripCache = {}, waveCache = {};
+
+  function paintFilmstrip(node, b) {
+    var key = 'v|' + String(b.src).slice(0, 80) + '|' + Math.round(b.dur * 10);
+    if (stripCache[key]) { node.style.backgroundImage = stripCache[key]; return; }
+    var v = document.createElement('video');
+    v.muted = true; v.preload = 'auto'; v.playsInline = true; v.src = b.src;
+    v.addEventListener('loadeddata', function () {
+      var frames = Math.max(2, Math.min(8, Math.round((node.offsetWidth || 60) / 34) || 3));
+      var fh = 26, fw = Math.round(fh * 9 / 16);
+      var c = document.createElement('canvas');
+      c.width = fw * frames; c.height = fh;
+      var cx = c.getContext('2d'), i = 0;
+      function finish() {
+        var url;
+        try { url = 'url(' + c.toDataURL('image/jpeg', 0.62) + ')'; } catch (e) { return; }
+        stripCache[key] = url;
+        node.style.backgroundImage = url;
+        node.style.backgroundSize = 'auto 100%';
+        node.style.backgroundRepeat = 'repeat-x';
+      }
+      v.addEventListener('seeked', function () {
+        try { cx.drawImage(v, i * fw, 0, fw, fh); } catch (e) { return; }
+        i++;
+        if (i >= frames) { finish(); return; }
+        v.currentTime = Math.min(Math.max(0, b.dur - 0.05), (i + 0.5) * b.dur / frames);
+      });
+      v.currentTime = Math.min(Math.max(0, b.dur - 0.05), 0.5 * b.dur / frames);
+    });
+  }
+
+  function paintWave(node, b) {
+    var key = 'a|' + String(b.src).slice(0, 80);
+    function draw(peaks) {
+      var w = Math.max(24, Math.round(node.offsetWidth || 60)), h = 26;
+      var c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      var cx = c.getContext('2d');
+      cx.fillStyle = 'rgba(255,255,255,.8)';
+      for (var x = 0; x < w; x++) {
+        var p = peaks[Math.min(peaks.length - 1, Math.floor(x / w * peaks.length))] || 0;
+        var hh = Math.max(1, p * (h - 5));
+        cx.fillRect(x, (h - hh) / 2, 1, hh);
+      }
+      node.style.backgroundImage = 'url(' + c.toDataURL() + ')';
+      node.style.backgroundSize = '100% 100%';
+    }
+    if (waveCache[key]) { draw(waveCache[key]); return; }
+    var Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx || !b.src) return;
+    fetch(b.src).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+      var ac = new Ctx();
+      return ac.decodeAudioData(buf).then(function (ab) {
+        var ch = ab.getChannelData(0), step = Math.max(1, Math.floor(ch.length / 400)), peaks = [];
+        for (var i = 0; i < ch.length; i += step) {
+          var m = 0;
+          for (var j = i; j < Math.min(ch.length, i + step); j += 8) {
+            var val = ch[j] < 0 ? -ch[j] : ch[j];
+            if (val > m) m = val;
+          }
+          peaks.push(m);
+        }
+        var mx = 0;
+        peaks.forEach(function (p) { if (p > mx) mx = p; });
+        mx = mx || 1;
+        peaks = peaks.map(function (p) { return p / mx; });
+        waveCache[key] = peaks;
+        try { ac.close(); } catch (e) {}
+        draw(peaks);
+      });
+    }).catch(function () {});
   }
 
   function layout() {
@@ -280,6 +358,10 @@
         });
         lane.appendChild(node);
         nodes[b.id] = node;
+        if (b.src) {
+          if (tr.kind === 'clip') paintFilmstrip(node, b);
+          else if (tr.kind === 'audio') paintWave(node, b);
+        }
       });
       if (!blocks.length) {
         var add = el('button', 'tladd', '+');
