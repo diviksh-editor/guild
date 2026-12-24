@@ -354,6 +354,17 @@
     var dl = document.createElement('a');
     dl.className = 'btn wide';
     dl.href = url;
+    /* the finished cut goes into the thread, so the Edit button is real and a
+       second export can start from a finished video */
+    try {
+      if (window.GuildMsg && url) {
+        window.GuildMsg({
+          who: 'guild', label: 'Reel', noVoice: true,
+          text: 'Video taiyaar hai — ' + dur.toFixed(1) + 's. Neeche se download karo, ya Edit se dobara khol lo.',
+          videoUrl: url
+        });
+      }
+    } catch (e) { if (window.GuildDbg) window.GuildDbg('post export: ' + ((e && e.message) || e)); }
     dl.download = 'guild-cut-' + Date.now() + '.' + ext;
     dl.textContent = 'Download ' + dl.download;
     box.appendChild(dl);
