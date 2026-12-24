@@ -495,8 +495,11 @@
         return t;
       }).catch(function (e) {
         var msg = (e && e.message) || '';
+        /* a route that is down is as unusable as one that is out of quota: a
+           network error, a timeout or a dead host must move to the next route */
         var limited = e && (e.status === 429 || e.status === 402 || e.status === 401 || e.status === 403
-          || /free limit|retry after|rate limit|too many requests|quota|exceeded|api key not valid|unauthor|invalid.*key|no key/i.test(msg));
+          || e instanceof TypeError
+          || /free limit|retry after|rate limit|too many requests|quota|exceeded|api key not valid|unauthor|invalid.*key|no key|failed to fetch|network|load failed|timed out/i.test(msg));
         if (!limited) throw e;
         var secs = retryAfterSeconds(msg) || 60;
         coolSet(c.id, secs);
