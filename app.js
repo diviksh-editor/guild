@@ -2020,6 +2020,15 @@
           kb.type = 'button'; kb.className = 'btn'; kb.textContent = act.label;
           kb.addEventListener('click', openSheet);
           row.appendChild(kb);
+        } else if (act.act === 'answer') {
+          var ab = document.createElement('button');
+          ab.type = 'button'; ab.className = 'btn'; ab.textContent = act.label;
+          ab.addEventListener('click', function () {
+            if (ab.disabled) return;
+            ab.disabled = true;
+            if (window.GuildStart) window.GuildStart(act.text);
+          });
+          row.appendChild(ab);
         } else if (act.act === 'retryImage') {
           var rb = document.createElement('button');
           rb.type = 'button'; rb.className = 'btn'; rb.textContent = act.label;
@@ -2392,8 +2401,61 @@
     }
   }
 
+  /* Reel never starts building on a topic alone. It asks a few short questions
+     first, one screen at a time, each with real options, and it treats "main
+     khud dunga" as a real answer: if he supplies the voice or the pictures, the
+     flow waits for his files instead of making its own. */
+  var BRIEF_Q = [
+    { key: 'type', ask: 'Kaisa video banana hai?', opts: ['Faceless explainer', 'Talking-head style', 'Story / voiceover wala'] },
+    { key: 'style', ask: 'Style kaunsa rakhna hai?', opts: ['Clean aur simple', 'Fast cuts, energetic', 'Slow aur calm'] },
+    { key: 'length', ask: 'Kitna lamba?', opts: ['30-40 second', '1 minute', '2 minute'] },
+    { key: 'media', ask: 'Voiceover aur images kaun banaye?', opts: ['Aap bana do', 'Main khud dunga'] },
+    { key: 'thumb', ask: 'Thumbnail chahiye?', opts: ['Haan, chahiye', 'Nahi chahiye'] }
+  ];
+
+  function briefStep() {
+    if (!state.brief) state.brief = { i: 0, topic: '' };
+    return state.brief;
+  }
+
+  function askBrief(q, i) {
+    var actions = q.opts.map(function (o) { return { label: o, act: 'answer', text: o }; });
+    addMsg({
+      who: 'guild', label: deskWho(),
+      text: q.ask + '  (' + (i + 1) + '/' + BRIEF_Q.length + ')',
+      actions: actions, noVoice: true
+    });
+  }
+
+  /* returns true when the message was a brief answer and the build must wait */
+  function briefGate(job) {
+    var b = briefStep();
+    var i = b.i;
+    if (i >= BRIEF_Q.length) return false;
+    if (i === 0) { b.topic = String(job || '').trim(); b.i = 1; askBrief(BRIEF_Q[0], 0); return true; }
+    b[BRIEF_Q[i - 1].key] = String(job || '').trim();
+    if (b.i < BRIEF_Q.length) { askBrief(BRIEF_Q[b.i], b.i); b.i++; return true; }
+    return false;
+  }
+
+  function briefJobText() {
+    var b = state.brief || {};
+    return 'Video: ' + (b.topic || '') + '. Type: ' + (b.type || '') + '. Style: ' + (b.style || '') +
+      '. Length: ' + (b.length || '') + '. Voiceover aur images: ' + (b.media || '') +
+      '. Thumbnail: ' + (b.thumb || '') + '.';
+  }
+
   function startRun(job) {
     window.GuildLastJob = String(job || '');
+    if (String(deskWho()).toLowerCase() === 'reel' && !state.building) {
+      if (briefGate(job)) return;
+      if (state.brief && state.brief.i >= BRIEF_Q.length) {
+        job = briefJobText();
+        window.GuildLastJob = job;
+        state.building = true;
+      }
+    }
+    window.GuildStart = startRun;
     var p = activeProvider();
     var who = deskWho();
     var _prob = state.settings.probe || {};
@@ -2605,11 +2667,13 @@
       if (mode === 'team') return runTeam();
       return assistantReply();
     }).then(function () {
+      state.building = false;
       setBusy(false);
       if (window.GuildReactReset) window.GuildReactReset(6000); else renderCrew({});
       setTimeout(function () { status('ready', 'done'); }, 500);
       saveThreads();
     }).catch(function (e) {
+      state.building = false;
       setBusy(false);
       dropTyping();
       if (window.GuildReactReset) window.GuildReactReset(4000); else renderCrew({});
