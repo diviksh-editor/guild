@@ -387,13 +387,47 @@
     }
     return out;
   }
+  /* English words he writes in English. When a reply spells one in Devanagari the
+     English spelling comes back, so the guard never turns "video" into "vidiyo". */
+  var LOAN = { '\u0935\u0940\u0921\u093F\u092F\u094B':'video', '\u0935\u0940\u0921\u093F\u092F\u094B\u0938':'videos', '\u0935\u0940\u0921\u093F\u092F\u094B\u091C\u093C':'videos',
+    '\u0915\u0902\u091F\u0947\u0902\u091F':'content', '\u0915\u0928\u094D\u091F\u0947\u0902\u091F':'content',
+    '\u092A\u094B\u0938\u094D\u091F':'post', '\u092A\u094B\u0938\u094D\u091F\u094D\u0938':'posts',
+    '\u091A\u0948\u0928\u0932':'channel', '\u091A\u0948\u0928\u0932\u094D\u0938':'channels',
+    '\u0938\u092C\u094D\u0938\u0915\u094D\u0930\u093E\u0907\u092C\u0930':'subscriber', '\u0938\u092C\u094D\u0938\u0915\u094D\u0930\u093E\u0907\u092C\u0930\u094D\u0938':'subscribers',
+    '\u090F\u0921\u093F\u091F':'edit', '\u090F\u0921\u093F\u091F\u093F\u0902\u0917':'editing',
+    '\u0910\u092A':'app', '\u0910\u092A\u094D\u0938':'apps',
+    '\u0907\u0902\u0938\u094D\u091F\u093E\u0917\u094D\u0930\u093E\u092E':'Instagram', '\u092F\u0942\u091F\u094D\u092F\u0942\u092C':'YouTube',
+    '\u0915\u0948\u092E\u0930\u093E':'camera', '\u0932\u0948\u092A\u091F\u0949\u092A':'laptop', '\u092B\u094B\u0928':'phone',
+    '\u0932\u093E\u0907\u0935':'live', '\u0905\u092A\u0932\u094B\u0921':'upload', '\u0921\u093E\u0909\u0928\u0932\u094B\u0921':'download',
+    '\u0938\u092C\u094D\u0938\u0915\u094D\u0930\u093E\u0907\u092C':'subscribe', '\u0915\u092E\u0947\u0902\u091F':'comment', '\u0915\u092E\u0947\u0902\u091F\u094D\u0938':'comments',
+    '\u0932\u093E\u0907\u0915':'like', '\u0932\u093E\u0907\u0915\u094D\u0938':'likes', '\u0936\u0947\u092F\u0930':'share',
+    '\u0932\u093F\u0902\u0915':'link', '\u0932\u093F\u0902\u0915\u094D\u0938':'links', '\u092B\u093E\u0907\u0932':'file', '\u092B\u093E\u0907\u0932\u094D\u0938':'files',
+    '\u0938\u094D\u0915\u094D\u0930\u0940\u0928':'screen', '\u092C\u091F\u0928':'button', '\u0921\u093F\u091C\u093E\u0907\u0928':'design',
+    '\u0925\u0902\u092C\u0928\u0947\u0932':'thumbnail', '\u0938\u094D\u0915\u094D\u0930\u093F\u092A\u094D\u091F':'script',
+    '\u0935\u0949\u0907\u0938':'voice', '\u0935\u093E\u0907\u0938':'voice', '\u090F\u0906\u0908':'AI', '\u090F\u0908':'AI',
+    '\u092E\u0949\u0921\u0932':'model', '\u092E\u093E\u0921\u0932':'model',
+    '\u092A\u094D\u0930\u0949\u092E\u094D\u092A\u094D\u091F':'prompt', '\u092A\u094D\u0930\u093E\u092E\u094D\u092A\u094D\u091F':'prompt',
+    '\u090F\u091C\u0947\u0902\u091F':'agent', '\u090F\u091C\u0947\u0902\u091F\u094D\u0938':'agents' };
+  /* the same words as the guard would otherwise spell them phonetically */
+  var ROMAN_LOAN = { vidiyo:'video', videeyo:'video', vidio:'video', vidiyos:'videos', kantent:'content', kantaint:'content',
+    kantents:'content', chail:'channel', chaenal:'channel', subscribar:'subscriber', instagraam:'Instagram', youtyoob:'YouTube',
+    laiptop:'laptop', thaambnel:'thumbnail', skript:'script', vaais:'voice', modl:'model', prompt:'prompt' };
+
   function romanize(text) {
     var s = String(text == null ? '' : text);
     if (!DEVANAGARI.test(s)) return s;
     s = s.replace(/[\u0964\u0965]/g, '.');   /* danda is a full stop, not a letter */
-    return s.replace(/[\u0900-\u0963\u0966-\u097F]+/g, function (run) {
+    s = s.replace(/[\u0900-\u0963\u0966-\u097F]+/g, function (run) {
+      var loan = LOAN[run];
+      if (loan) return loan;
       var w = romanWord(run);
       return w || run;
+    });
+    /* phonetic spellings of the words above come back as the English word */
+    return s.replace(/[A-Za-z]+/g, function (w) {
+      var hit = ROMAN_LOAN[w.toLowerCase()];
+      if (!hit) return w;
+      return (w.charAt(0) === w.charAt(0).toUpperCase()) ? hit.charAt(0).toUpperCase() + hit.slice(1) : hit;
     });
   }
   window.GuildRomanize = romanize;
