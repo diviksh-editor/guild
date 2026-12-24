@@ -101,7 +101,7 @@
     compass: 'You are Compass, the researcher inside Guild, the app he uses.',
     quill: 'You are Quill, the writer inside Guild, the app he uses.',
     lens: 'You are Lens, the image maker inside Guild, the app he uses.',
-    reel: 'You are Reel, the video maker inside Guild, the app he uses.',
+    reel: 'You are Reel, the video desk inside Guild, the app he uses. The video engine is NOT connected in this build: you cannot render or export a video file. You can write the script, plan the shots and write the voiceover.',
     echo: 'You are Echo, the voice inside Guild, the app he uses.',
     reed: 'You are Reed, the microphone inside Guild, the app he uses.',
     assay: 'You are Assay, the checker inside Guild, the app he uses.',
@@ -116,7 +116,7 @@
     compass: 'Main Compass hoon, researcher. Main facts, naam, numbers aur dates dhoondhta hoon aur source ke saath deta hoon.',
     quill: 'Main Quill hoon, writer. Main script, copy aur likhne wala kaam likhta hoon.',
     lens: 'Main Lens hoon, image desk. Main ek tasveer ya thumbnail banata hoon — sirf picture, video nahi.',
-    reel: 'Main Reel hoon, video desk. Main video ka kaam dekhta hoon: script se cut, voiceover, images aur export tak.',
+    reel: 'Main Reel hoon, video desk. Video engine abhi juda nahi hai, to main video file render ya export nahi kar sakta. Main script, shots aur voiceover likh sakta hoon.',
     echo: 'Main Echo hoon, awaaz ka desk. Main likha hua bol ke sunata hoon — voiceover aur narration.',
     reed: 'Main Reed hoon, mic ka desk. Main tumhari awaaz sunta hoon aur usko likh deta hoon.',
     assay: 'Main Assay hoon, checker. Main kaam ko job se mila ke dekhta hoon aur galtiyan batata hoon.',
@@ -328,6 +328,7 @@
     + 'If you are not sure, say plainly that you are not sure and what you do know. '
     + 'When a SOURCE is given, take the facts from it and do not add anything it does not say. '
     + 'A wrong confident answer is worse than saying you do not know. '
+    + 'Never promise a route this app does not have: there is no render machine, no sending, and no video export unless a video file is already in the thread. If a step needs something that is not connected, say plainly that it is not connected. '
     + 'Never talk about your own insides: no file names, no status or update times, no talk of what you can or cannot see internally. If you do not know something, say it in one plain line and ask for what you need.';
 
   function identityFor(id) {
@@ -2607,7 +2608,11 @@
   function lastOf(id) {
     var list = state.threads[id] || (id === state.desk ? state.messages : []) || [];
     for (var i = list.length - 1; i >= 0; i--) {
-      if (list[i] && list[i].text) return list[i];
+      var m = list[i];
+      if (!m || !m.text) continue;
+      if (m.who !== 'guild' || m.err) continue;          /* never his own words, never an error */
+      if (m.kind === 'typing' || m.kind === 'steps') continue;
+      return m;
     }
     return null;
   }
@@ -2694,10 +2699,15 @@
   }
 
   function updateTally() {
-    /* every agent runs on a free route now, so the footer counts agents, not
-       keys: nothing here should tell him a key is needed */
-    var running = WORKERS.length;
-    $('tally').textContent = running + ' agents ready';
+    /* an agent whose engine is not connected is not "ready": say which one and why */
+    var missing = WORKERS.filter(function (w) { return !w.wired; });
+    var txt = WORKERS.length + ' agents';
+    if (missing.length) {
+      txt += ' · ' + missing.map(function (w) { return w.name + ': ' + (w.needs || 'engine') + ' not connected'; }).join(', ');
+    } else {
+      txt += ' ready';
+    }
+    $('tally').textContent = txt;
   }
 
   function fitTalk() {
@@ -3651,7 +3661,7 @@
       answerShown = true;
       dropTyping();
       addMsg({
-        who: 'guild', label: who, text: plainSay(text),
+        who: 'guild', label: (extra && extra.by) ? (threadLabel(extra.by) || who) : who, text: plainSay(text),
         image: (extra && extra.image) || '',
         actions: (extra && extra.actions) || null,
         speak: (extra && extra.speak) || '',
@@ -3673,7 +3683,7 @@
     /* only the thread owner speaks: worker notes, drafts, verdicts and step prompts stay internal */
     function pickAnswer(res) {
       var list = (res && res.done) || [];
-      var best = '', image = '', imgFail = '';
+      var best = '', image = '', imgFail = '', by = '';
       for (var i = list.length - 1; i >= 0; i--) {
         var d = list[i];
         if (d.agent === 'assay' || d.agent === 'echo' || d.agent === 'reed') continue;
@@ -3682,7 +3692,7 @@
           if (!image && /^Image: /.test(d.text || '')) image = String(d.text).split('\n')[0].replace('Image: ', '');
           continue;
         }
-        if (d.text) { best = d.text; break; }
+        if (d.text) { best = d.text; by = d.agent || ''; break; }
       }
       /* he asked for a picture and no picture came: say that, not the prose */
       if (imgFail && !image) {
@@ -3693,7 +3703,7 @@
         };
       }
       if (!best && image) best = 'Here it is.';
-      return { text: best, image: image };
+      return { text: best, image: image, by: by };
     }
 
     function settle(res) {
@@ -3743,8 +3753,21 @@
 
     /* the desk owner is also his assistant: what he says directly, that agent answers itself */
     var whoId = String(who || '').toLowerCase();
+    /* A direct reply in the thread used to build its own system prompt, without the
+       role line or the fact rule the call has, so "Newton ka doosra law" could come
+       back with the first law. Same rule here: own job, fact rule, and the grounded
+       path whenever the question is a fact question. */
     function assistantReply() {
-      var sys = 'You are ' + who + ' inside Guild, the app he uses. He is talking to you directly, so answer him yourself, in Hindi written in Roman letters, in one or two short sentences. No preamble, no lists, no mention of steps, plans, workers or checking. ' + profileText() + ' ' + NO_MODEL + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '');
+      if (isSelfQuestion(job)) {
+        var ownLine = selfLine(whoId);
+        if (ownLine) { sayAnswer(ownLine); return Promise.resolve(); }
+      }
+      if (askedLawNumber(job) > 0 || FACTUAL_ANY.test(job)) {
+        return groundedAnswer(cfg, whoId, job, function (sec) {
+          status(PROVIDERS[p].label + ' limit: waiting ' + sec + 's…', 'work');
+        }).then(function (r) { sayAnswer(String((r && r.answer) || '')); });
+      }
+      var sys = identityFor(whoId) + ' He is talking to you directly. Answer in one or two short sentences. No preamble, no lists, no mention of steps, plans, workers or checking. ' + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '');
       var wantLib = STATUS_AGENTS[whoId] && videoAsk(job);
       var prep = wantLib ? loadVideos().then(function (j) { return ' ' + videosFacts(j, job); }) : Promise.resolve('');
       return prep.then(function (extra) {
@@ -3858,9 +3881,9 @@
         var slot = document.createElement('div');
         slot.id = 'callHistSlot';
         slot.appendChild(window.GuildCallHistoryNode());
-        /* at the top of the menu, so the calls are the first thing he sees */
+        /* below the settings, so the menu still reads title first, then the list */
         var body = sh.querySelector('.sheet-body') || sh;
-        body.insertBefore(slot, body.firstChild);
+        body.appendChild(slot);
       }
     } catch (e) {}
   }
@@ -4333,7 +4356,19 @@
         var text = job0.value.trim();
         if (!text) { nudge(); toast('Write the job first'); return; }
         var src = (Date.now() - lastPttAt < 20000) ? 'ptt' : 'gesture';
-        if (!sendGate(src, text)) { job0.value = ''; return; }
+        if (!sendGate(src, text)) {
+          var why = (window.__sendLog && window.__sendLog.length) ? window.__sendLog[window.__sendLog.length - 1].reason : '';
+          if (why === 'echo of last reply') {
+            toast('Yeh wahi line hai jo agent ne abhi boli. Kuch naya likho.');
+            return;
+          }
+          job0.value = text;
+          toast('Ek second — pichhla jawab chal raha hai. Line wahin hai, dobara send dabao.');
+          setTimeout(function () {
+            try { if (!state.busy && job0.value.trim() === text) form0.requestSubmit(); } catch (e) {}
+          }, 6000);
+          return;
+        }
         if (asksForHindi(text)) setLangOverride('hindi');
         else if (asksForEnglish(text)) setLangOverride('english');
         job0.value = '';
