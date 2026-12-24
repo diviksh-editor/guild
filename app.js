@@ -1009,7 +1009,7 @@
             }
 
             if (w.kind === 'image') {
-              if (state.waitMedia) {
+              if (heSuppliesMedia()) {
                 emit({ type: 'done', index: index, step: step, text: 'Image tum bhej rahe ho, main apni nahi bana raha.' });
                 return;
               }
@@ -2129,7 +2129,7 @@
           if (mm && (mm.kind === 'audio' || mm.audio)) { asked = ''; break; }
         }
       }
-      if (asked && !state.waitMedia && /voice ?over|voiceover|awaaz|audio|narrat|tts|dubbing|voice bana/i.test(asked) && state.voiceAutoFor !== rec.ts) {
+      if (asked && !heSuppliesMedia() && /voice ?over|voiceover|awaaz|audio|narrat|tts|dubbing|voice bana/i.test(asked) && state.voiceAutoFor !== rec.ts) {
         state.voiceAutoFor = rec.ts;
         rec.noVoice = true;
         var autoText = rec.text, autoLabel = rec.label;
@@ -2766,6 +2766,12 @@
     return false;
   }
 
+  /* his answer, read from the brief itself, so no other flag can drift out of sync */
+  function heSuppliesMedia() {
+    return /khud|main dunga|i will|mai dunga/i.test(String((state.brief && state.brief.media) || ''));
+  }
+  window.GuildHeSuppliesMedia = heSuppliesMedia;
+
   function briefJobText() {
     var b = state.brief || {};
     return 'Video: ' + (b.topic || '') + '. Type: ' + (b.type || '') + '. Style: ' + (b.style || '') +
@@ -2786,9 +2792,8 @@
         state.building = true;
         /* he said he is supplying the voice and the pictures: the run writes the
            script and then waits for his files instead of making its own */
-        state.waitMedia = /khud|main dunga|i will|mai dunga/i.test(String(state.brief.media || ''));
         state.waitThumb = /nahi/i.test(String(state.brief.thumb || ''));
-        if (state.waitMedia) {
+        if (heSuppliesMedia()) {
           addMsg({
             who: 'guild', label: deskWho(), noVoice: true,
             text: 'Theek hai. Script main likhta hoon. Voiceover aur images tum bhejo — jab bhejo, unhi se video banaunga, apni taraf se kuch nahi banaunga.'
