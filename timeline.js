@@ -105,7 +105,7 @@
     /* preview */
     var prev = el('div', 'tlprev');
     var frame = el('div', 'tlframe');
-    var pw = 132, ph = Math.round(pw * aspect[1] / aspect[0]);
+    var pw = 116, ph = Math.round(pw * aspect[1] / aspect[0]);
     frame.style.width = pw + 'px';
     frame.style.height = ph + 'px';
     var ov = el('div', 'tlov');
