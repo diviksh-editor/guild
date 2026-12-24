@@ -1124,6 +1124,74 @@
     return out.slice(0, 6);
   }
 
+  /* Which law he is asking about: the number he says, or the words that name
+     that law. Anything not clearly one of them returns 0. */
+  function askedLawNumber(q) {
+    var t = ' ' + String(q || '').toLowerCase() + ' ';
+    if (/\bf\s*=\s*m\s*a\b|force\s*=\s*mass|force ka law|force ka niyam|mass.{0,12}acceleration/.test(t)) return 2;
+    if (/action.{0,6}reaction|reaction.{0,10}equal|equal and opposite/.test(t)) return 3;
+    if (/inertia|jadatva/.test(t)) return 1;
+    if (/\b(pehla|pahla|first|1st)\b/.test(t)) return 1;
+    if (/\b(doosra|dusra|second|2nd)\b/.test(t)) return 2;
+    if (/\b(teesra|tisra|third|3rd)\b/.test(t)) return 3;
+    return 0;
+  }
+
+  function stripWiki(t) {
+    return String(t || '')
+      .replace(/<ref[^>]*>[\s\S]*?<\/ref>/gi, ' ')
+      .replace(/<ref[^>]*\/>/gi, ' ')
+      .replace(/\{\{[^{}]*\}\}/g, ' ')
+      .replace(/\[\[([^\]|]+)\|([^\]]+)\]\]/g, '$2')
+      .replace(/\[\[([^\]]+)\]\]/g, '$1')
+      .replace(/'{2,3}/g, '')
+      .replace(/&nbsp;/g, ' ')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  /* the statements exactly as the source numbers them: the number he said is
+     matched against the source's own list, never counted by the model */
+  function numberedLaws(q) {
+    return wikiSearch(wikiQuery(q)).then(function (hits) {
+      var titles = (hits || []).slice(0, 2).map(function (h) { return h.title; });
+      if (!titles.length) return [];
+      return Promise.all(titles.map(function (title) {
+        var url = 'https://en.wikipedia.org/w/api.php?action=parse&format=json&origin=*&prop=wikitext&page='
+          + encodeURIComponent(title);
+        return fetch(url)
+          .then(function (r) { return r.ok ? r.json() : null; })
+          .then(function (j) {
+            var wt = j && j.parse && j.parse.wikitext && j.parse.wikitext['*'];
+            if (!wt) return null;
+            var lines = String(wt).split(/\n/);
+            var items = [], started = false;
+            for (var i = 0; i < lines.length; i++) {
+              var m = lines[i].match(/^#\s*(.+)$/);
+              if (m) {
+                started = true;
+                var txt = stripWiki(m[1]);
+                if (txt.length > 40) items.push(txt);
+                if (items.length >= 6) break;
+              } else if (started && items.length && /^\s*$/.test(lines[i])) {
+                break;
+              }
+            }
+            return items.length >= 2 ? { title: title, items: items } : null;
+          })
+          .catch(function () { return null; });
+      }));
+    }).then(function (list) {
+      var good = (list || []).filter(Boolean);
+      if (!good.length) return [];
+      good.sort(function (a, b) { return b.items.length - a.items.length; });
+      return good[0].items;
+    }).catch(function () { return []; });
+  }
+  window.GuildNumberedLaws = numberedLaws;
+  window.GuildAskedLaw = askedLawNumber;
+
   function sourceBlock(q) {
     return wikiFacts(q).then(function (list) {
       var use = (list || []).slice(0, 3).map(function (f) {
@@ -1140,6 +1208,24 @@
     var who = id || 'anvil';
     var whoId = String(who).toLowerCase();
     var q = String(text || '');
+    /* a law asked by number or by its name: the source's own numbered statement
+       is the only thing allowed through, and nothing is invented if it is absent */
+    var lawNo = askedLawNumber(q);
+    if (lawNo > 0) {
+      return numberedLaws(q).then(function (items) {
+        var stmt = items && items[lawNo - 1];
+        if (!stmt) {
+          return 'Iska pakka source nahi mila, to andaza nahi lagaunga. Jo law tum pooch rahe ho, uska number source mein nahi mila.';
+        }
+        return apiChat(cfg, [
+          { role: 'system', content: identityFor(who) + ' Turn ONE sentence into Hinglish (Hindi in Roman letters, male forms). Keep the meaning exactly. Do not add another law, number or formula. One short sentence, no lists, no headings.' },
+          { role: 'user', content: stmt }
+        ], { temperature: 0.2, maxTokens: 160 }).then(function (t) {
+          var out = String(t || '').trim();
+          return out || stmt;
+        }).catch(function () { return stmt; });
+      });
+    }
     var srcP = FACTUAL.test(q) ? sourceBlock(q) : Promise.resolve('');
     return srcP.then(function (src) {
       var sys = identityFor(who)
