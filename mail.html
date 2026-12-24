@@ -124,7 +124,7 @@
     if (/not enabled|has not been used|disabled/i.test(m)) hint = 'The Gmail API is not enabled on that project.';
     else if (/insufficient|scope/i.test(m)) hint = 'Not enough permission. Sign in again and tick Gmail read.';
     else if (/Failed to fetch|NetworkError/i.test(m)) hint = 'The internet or an ad-blocker is blocking it.';
-    setState('<div class="warn"><b>Stopped:</b> ' + esc(m) + (hint ? '<br>' + esc(hint) : '') + '</div>');
+    setState('<div class="warn"><b>Mail nahi khula.</b> Ek baar dobara try karo.' + (hint ? '<br>' + esc(hint) : '') + '</div>');
   }
 
   function esc(s) {
