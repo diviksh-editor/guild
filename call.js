@@ -93,6 +93,7 @@
       stage.appendChild(tile);
       if (window.GuildReact) setTimeout(function () { window.GuildReact(id, live ? 'listening' : 'idle'); }, 60);
     });
+    if (window.GuildPaintHands) setTimeout(function () { window.GuildPaintHands(); }, 30);
     var title = document.getElementById('callNameText');
     if (title) title.textContent = agents.length > 1 ? agents.length + ' agents' : (NAMES[agents[0]] || 'Agent');
   }
@@ -253,13 +254,17 @@
   /* the floor: called before any agent speaks */
   function takeFloor(agentId, text, force) {
     var id = agentId || agents[0];
+    var addressed = agents[0] === id || window.__addressed === id;
     var talking = false;
     try { talking = !!(window.GuildSpeech && window.GuildSpeech.speaking && window.GuildSpeech.speaking()); } catch (e) {}
-    if (talking && currentSpeaker && currentSpeaker !== id && !force) {
-      floorChip(id, text);
+    if (!addressed && agents.length > 1 && !force) {
+      /* not the one he is talking to: raise a hand and stay silent */
+      handUp[id] = String(text || '');
+      paintHands();
+      setLine((NAMES[id] || 'Agent') + ' haath utha raha hai');
       return false;
     }
-    if (talking && currentSpeaker !== id && window.GuildSpeech && window.GuildSpeech.stop) {
+    if (talking && currentSpeaker && currentSpeaker !== id && window.GuildSpeech && window.GuildSpeech.stop) {
       try { window.GuildSpeech.stop(); } catch (e) {}
     }
     currentSpeaker = id;
@@ -267,10 +272,51 @@
   }
   window.GuildTakeFloor = takeFloor;
 
+  /* raise-hand: the agent he is talking to answers straight away; any other
+     agent that wants in shows a hand and stays silent until he taps that hand */
+  var handUp = {};          /* agent id -> the words it is holding */
+  function tileFor(id) {
+    var tiles = document.querySelectorAll('.ctile');
+    for (var i = 0; i < tiles.length; i++) if (tiles[i].getAttribute('data-agent') === id) return tiles[i];
+    return null;
+  }
+  function paintHands() {
+    agents.forEach(function (id) {
+      var tile = tileFor(id);
+      if (!tile) return;
+      var btn = tile.querySelector('.handup');
+      if (!btn) {
+        btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'handup';
+        btn.setAttribute('data-agent', id);
+        btn.setAttribute('aria-label', (NAMES[id] || id) + ' wants to speak');
+        btn.innerHTML = '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 11V5.5a1.5 1.5 0 0 1 3 0V10m0-.5V4.5a1.5 1.5 0 0 1 3 0V10m0-.5V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-1.6a5 5 0 0 1-3.6-1.5L4 16.2a1.6 1.6 0 0 1 2.3-2.2L7 15" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+        btn.addEventListener('click', function () {
+          var who = btn.getAttribute('data-agent');
+          var words = handUp[who];
+          if (!words) return;
+          delete handUp[who];
+          paintHands();
+          if (window.GuildSpeech && window.GuildSpeech.stop) { try { window.GuildSpeech.stop(); } catch (e) {} }
+          currentSpeaker = who;
+          setLine(NAMES[who] + ' bol raha hai');
+          var el = document.getElementById('callSay');
+          if (el) { el.textContent = (NAMES[who] || 'Agent') + ': ' + String(words).slice(0, 400); el.classList.add('on'); }
+          try { speak(words, who); } catch (e) {}
+        });
+        tile.appendChild(btn);
+      }
+      btn.hidden = !handUp[id];
+    });
+  }
+  window.GuildPaintHands = paintHands;
+
   function send(text) {
     var job = $('job');
     if (!text) return;
     var target = namedAgent(text);
+    window.__addressed = target || (agents[0] || null);
     if (target) {
       if (window.GuildDesk) window.GuildDesk(target);
       if (window.GuildShow) window.GuildShow('call');
