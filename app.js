@@ -1483,6 +1483,24 @@
   }
   window.GuildCompleteSentences = completeSentences;
 
+  /* the call's conversational answer, streamed: each new piece is handed to
+     onDelta so the screen and the voice can start before the answer finishes */
+  window.GuildCallStream = function (id, text, onDelta) {
+    var p = activeProvider();
+    var cfg = p ? providerCfg(p) : null;
+    if (!cfg) return Promise.reject(new Error('No route to answer on.'));
+    var who = id || 'anvil';
+    var q = String(text || '');
+    if (askedLawNumber(q) > 0 || FACTUAL_ANY.test(q)) {
+      return groundedAnswer(cfg, who, q, null).then(function (r) { return r.answer || ''; });
+    }
+    var sys = identityFor(who) + ' You are on a voice call with him right now. Answer in one or two short spoken sentences, in Hinglish (Hindi in Roman letters, English words where natural), male forms. No lists, no headings.';
+    return apiChatStream(cfg, [
+      { role: 'system', content: sys },
+      { role: 'user', content: q }
+    ], { temperature: 0.7, maxTokens: 400 }, onDelta).then(function (t) { return String(t || '').trim(); });
+  };
+
   window.GuildCallReply = function (id, text) {
     var p = activeProvider();
     var cfg = p ? providerCfg(p) : null;
@@ -2229,6 +2247,58 @@
   /* A saved key must be used. The old version returned the free route whenever
      the remembered provider was the free one, which is how his keys sat unused
      while every answer came from the free queue. */
+  /* ---- streaming: the answer arrives word by word ------------------------
+     Waiting for the whole reply is what makes the call feel dead for four
+     seconds. This reads the provider's stream and hands back each piece as it
+     lands, so the first sentence can be spoken while the rest is still coming. */
+  function apiChatStream(cfg, messages, opts, onDelta) {
+    opts = opts || {};
+    var msgs = messages.map(function (m) { return { role: m.role, content: String(m.content || '') }; });
+    var isFree = cfg.id === 'pollinations' || cfg.id === 'pollinations-oa';
+    var url = isFree ? 'https://text.pollinations.ai/openai' : (String(cfg.base || '').replace(/\/+$/, '') + '/chat/completions');
+    var headers = { 'content-type': 'application/json' };
+    if (cfg.key) headers.authorization = 'Bearer ' + cfg.key;
+    var body = {
+      model: isFree ? 'openai' : cfg.model,
+      messages: msgs,
+      temperature: opts.temperature == null ? 0.6 : opts.temperature,
+      max_tokens: opts.maxTokens || 400,
+      stream: true
+    };
+    return fetch(url, { method: 'POST', headers: headers, body: JSON.stringify(body) }).then(function (r) {
+      if (!r.ok || !r.body || !r.body.getReader) {
+        return apiChat(cfg, messages, opts);
+      }
+      var reader = r.body.getReader(), dec = new TextDecoder(), buf = '', full = '';
+      function pump() {
+        return reader.read().then(function (chunk) {
+          if (chunk.done) return full;
+          buf += dec.decode(chunk.value, { stream: true });
+          var lines = buf.split('\n');
+          buf = lines.pop();
+          lines.forEach(function (line) {
+            var t = line.trim();
+            if (!t || t.indexOf('data:') !== 0) return;
+            var payload = t.slice(5).trim();
+            if (payload === '[DONE]') return;
+            var j = null;
+            try { j = JSON.parse(payload); } catch (e) { return; }
+            var d = j && j.choices && j.choices[0] && (j.choices[0].delta || j.choices[0].message);
+            var piece = d && d.content;
+            if (piece) { full += piece; if (onDelta) { try { onDelta(full); } catch (e) {} } }
+          });
+          return pump();
+        });
+      }
+      return pump();
+    }).then(function (t) {
+      var out = String(t || '').trim();
+      if (!out) return apiChat(cfg, messages, opts);
+      return out;
+    }).catch(function () { return apiChat(cfg, messages, opts); });
+  }
+  window.GuildApiStream = apiChatStream;
+
   function activeProvider() {
     var pr = state.settings.probe || {};
     var keys = Object.keys(PROVIDERS).filter(function (id) { return !PROVIDERS[id].keyless && state.keys[id]; });
