@@ -868,3 +868,6 @@ body.editing .dock, body.editing .topsw { display: none; }
 .btn.wide.edcut { margin-top: 10px; }
 .edpick.edfile { display: inline-block; cursor: pointer; }
 .edthumb { width: 100%; max-width: 190px; border-radius: 12px; display: block; margin: 4px 0 10px; }
+
+#view-edit .phead { justify-content: flex-start; gap: 6px; padding: 12px 0 8px; }
+#view-edit .ptitle { font-size: 26px; }
