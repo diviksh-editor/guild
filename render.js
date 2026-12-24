@@ -11,6 +11,7 @@
   'use strict';
   var W = 0, H = 0, fps = 30, dur = 0;
   var canvas, ctx, rec, chunks = [], raf = 0, t0 = 0, running = false;
+  var drawn = 0, drawMs = 0, worstMs = 0;
   var imgs = {}, audioCtx = null, audioNodes = [], sheet = null;
   var src = null;
 
@@ -273,7 +274,10 @@
       if (!t0ms) t0ms = ms;
       var t = (ms - t0ms) / 1000;
       if (t >= dur) { drawFrame(dur - 0.01); return stop(); }
+      var d0 = (window.performance || Date).now();
       try { drawFrame(t); } catch (e) { return fail('Drawing stopped at ' + fmt(t) + ': ' + (e && e.message ? e.message : e)); }
+      var dt2 = (window.performance || Date).now() - d0;
+      drawn++; drawMs += dt2; if (dt2 > worstMs) worstMs = dt2;
       var fill = $('rdFill'), lab = $('rdLab');
       if (fill) fill.style.width = Math.min(100, (t / dur) * 100).toFixed(1) + '%';
       if (lab) lab.textContent = fmt(t) + ' of ' + fmt(dur) + '  ·  about ' + fmt(Math.max(0, dur - t)) + ' left';
@@ -306,6 +310,10 @@
     var blob = new Blob(chunks, { type: type });
     var url = URL.createObjectURL(blob);
     var ext = /mp4/.test(type) ? 'mp4' : 'webm';
+    window.GuildRenderStats = {
+      frames: drawn, avgMs: drawn ? +(drawMs / drawn).toFixed(1) : 0, worstMs: Math.round(worstMs),
+      expected: Math.round(dur * fps), seconds: +dur.toFixed(2), size: [W, H], mime: type
+    };
     paintSheet('done', null);
     var box = sheet && sheet.querySelector('.rdsheet');
     if (!box) return;
