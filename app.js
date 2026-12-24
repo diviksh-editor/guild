@@ -166,7 +166,7 @@
   var NO_NOTE = 'Speak to him like a person, never like a note. Never write a label followed by a colon such as "Thumbnail Fix:" or "Prompt:", never put a prompt in square brackets, and never show him the wording you send to another tool. If something failed, say so in one plain sentence and say you can try again.';
 
   function identityFor(id) {
-    return (IDENT[id] || IDENT.anvil) + ' You work for him. ' + LANG_RULE + ' ' + NO_NOTE + ' ' + profileText() + ' ' + assignmentsText() + ' ' + NO_MODEL + editStyleLine(id);
+    return (IDENT[id] || IDENT.anvil) + ' You work for him. ' + LANG_RULE + ' ' + HINGLISH_RULE + ' ' + NO_NOTE + ' ' + profileText() + ' ' + assignmentsText() + ' ' + NO_MODEL + editStyleLine(id);
   }
 
   var HEAD_SYS = 'You are the Head of Guild, a small studio.\n'
@@ -183,7 +183,9 @@
 
   var RESEARCH_SYS = 'You are the Researcher in a small studio. Give only what the writer needs: facts, names, numbers, dates, exact terms, and the shape the piece should take. Mark anything you are unsure about with (not sure). No intro, no closing. Under 220 words.';
 
-  var WRITE_SYS = 'You are the Writer. Produce the actual deliverable the job asks for, ready to use. Write in the language the job is in. No preamble like "Here is". No closing notes. Plain text only.';
+  var HINGLISH_RULE = 'Write the way he actually talks: simple spoken Hinglish in Roman letters. Short sentences, one idea each. Use everyday words and use the English word wherever English is the natural word (script, hook, shot, edit, thumbnail). Never use formal or Sanskritised Hindi — no dravyaman, tvaran, pratikriya, jadatv, sankshep, vishleshan — unless the subject truly needs a technical term, and then say it in English and explain it in one plain line. No textbook tone, no long clauses, no shuddh Hindi. If a line would not come out of his mouth, rewrite it.';
+
+  var WRITE_SYS = 'You are the Writer. Produce the actual deliverable the job asks for, ready to use. ' + HINGLISH_RULE + ' No preamble like "Here is". No closing notes. Plain text only, and no markdown markers: no asterisks, no hash headings, no square brackets around prompts.';
 
   var CHECKER_SYS = 'You are the Checker. Read what the team produced against the job. List only real problems, numbered, max 5, one line each, saying what is wrong and what to change. If it is usable as it is, reply exactly OK on the first line, then one line why. Never rewrite the work.';
 
@@ -1775,6 +1777,22 @@
 
   /* his copy of what an agent said: markdown bold, a leading "Label:" and the
      square brackets around a prompt are the agent's own scaffolding, not talk */
+  /* what he reads is text, not markdown source: bold and italic are rendered,
+     headings become bold lines, and any marker left over is removed */
+  function mdToHtml(t) {
+    var s = String(t == null ? '' : t);
+    s = s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    s = s.replace(/^\s{0,3}#{1,6}\s+(.+)$/gm, '<strong>$1</strong>');
+    s = s.replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+    s = s.replace(/__([^_]+)__/g, '<strong>$1</strong>');
+    s = s.replace(/(^|[\s(])\*([^*\n]+)\*/g, '$1<em>$2</em>');
+    s = s.replace(/`([^`]+)`/g, '$1');
+    s = s.replace(/^\s*[-*]\s+/gm, '\u00b7 ');
+    s = s.replace(/\*\*/g, '').replace(/~~/g, '');
+    return s;
+  }
+  window.GuildMd = mdToHtml;
+
   function plainSay(t) {
     var s = String(t == null ? '' : t).replace(/\*\*/g, '').replace(/__/g, '').trim();
     s = s.replace(/^[A-Za-z][A-Za-z0-9 /&'-]{2,34}:\s*/, '');
@@ -1875,7 +1893,7 @@
       bub.className = 'bub audio';
       bub.textContent = 'Voiceover · ' + (rec.audio && rec.audio.voice ? rec.audio.voice : 'Kore') + (rec.audio && rec.audio.seconds ? ' · ' + rec.audio.seconds + 's' : '');
     } else {
-      bub.textContent = rec.text || '';
+      bub.innerHTML = mdToHtml(rec.text || '');
     }
     wrap.appendChild(bub);
 
