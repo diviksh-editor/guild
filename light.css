@@ -992,3 +992,14 @@ body.editing { overflow-x: hidden; }
   border-color: #8a1c0c !important; font-weight: 500; opacity: 1 !important; }
 .bub.err * { color: #fff !important; }
 .statusline, .stext { color: #2b2620 !important; font-size: 13px; }
+
+/* his tile in a call: a monogram, clearly him and not an agent */
+.ctile.me .cme { width: 84px; height: 84px; border-radius: 50%; background: #fff;
+  border: 2px solid #16130f; color: #16130f; font: 600 34px/1 Inter, sans-serif;
+  display: flex; align-items: center; justify-content: center; }
+.cstage.group .ctile.me .cme { width: 100%; max-width: 140px; height: auto; aspect-ratio: 1/1; }
+.ctile.me .tileico { color: #16130f; }
+
+/* the agent's own mascot beside its message */
+.msg .mav { width: 26px; height: 26px; border-radius: 50%; object-fit: cover;
+  display: block; margin: 2px 0 4px 2px; background: #0f0f10; }
