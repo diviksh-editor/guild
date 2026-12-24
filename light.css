@@ -979,3 +979,9 @@ body.editing { overflow-x: hidden; }
 @keyframes fxType { 0% { opacity: .1 } 100% { opacity: 1 } }
 @keyframes fxShake { 0%, 100% { transform: translateX(0) } 25% { transform: translateX(-2px) } 75% { transform: translateX(2px) } }
 @keyframes fxZoom { 0%, 100% { transform: scale(1) } 50% { transform: scale(1.35) } }
+
+/* Export lives in the top bar, where CapCut keeps it */
+.phead .edexport { margin-left: auto; margin-right: 14px; height: 32px; padding: 0 14px;
+  border: 0; border-radius: 8px; background: #16130f; color: #fff;
+  font: 600 13px/1 Inter, sans-serif; letter-spacing: .01em; }
+.phead .edexport:active { opacity: .82; }
