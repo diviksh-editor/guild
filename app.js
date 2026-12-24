@@ -4104,6 +4104,29 @@
   if (/[?&]sheet=1/.test(location.search) && dbgOn()) setTimeout(openSheet, 500);
   function closeSheet() { $('sheet').hidden = true; }
 
+  /* a lock he can use on purpose: forgets the device key, so the passcode is
+     needed again next time the app opens */
+  (function lockRow() {
+    function add() {
+      var body = document.querySelector('#sheet .sheet-body') || document.getElementById('sheet');
+      if (!body || document.getElementById('lockNow')) return;
+      var row = document.createElement('div');
+      row.className = 'khint';
+      row.style.marginTop = '14px';
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn ghost wide'; b.id = 'lockNow';
+      b.textContent = 'Lock now';
+      b.addEventListener('click', function () {
+        if (window.GuildVault && window.GuildVault.lock) window.GuildVault.lock();
+        else toast('Lock load nahi hua');
+      });
+      row.appendChild(b);
+      body.appendChild(row);
+    }
+    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add);
+    else add();
+  })();
+
   var showAllProviders = false;
   setTimeout(updateOnDot, 1200);
   setTimeout(loadAssignments, 900);
