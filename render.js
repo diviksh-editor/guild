@@ -297,6 +297,9 @@
       return;
     }
     running = true;
+    /* a render holds a lock: a chat message must never take the view, the canvas
+       or the recorder away while the file is still being written */
+    window.GuildRendering = true;
     paintSheet('running');
     t0 = 0;
     var t0ms = 0;
@@ -341,6 +344,8 @@
 
   function stop() {
     running = false;
+    window.GuildRendering = false;
+    if (window.GuildQueueDrain) setTimeout(function () { window.GuildQueueDrain(); }, 400);
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) {}
     audioNodes.forEach(function (n) { try { n.stop(); } catch (e) {} });
@@ -348,6 +353,8 @@
 
   function fail(message) {
     running = false;
+    window.GuildRendering = false;
+    if (window.GuildQueueDrain) setTimeout(function () { window.GuildQueueDrain(); }, 400);
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
     try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) {}
     paintSheet('error', null);
