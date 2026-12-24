@@ -35,6 +35,12 @@ CAP = {
     "on": True, "font": "DejaVu Sans", "size": 62, "color": "#FFFFFF",
     "outline": 5, "box": False, "position": "bottom", "upper": False,
 }
+# the effect layer: a pack carries the motion and the look, not just the font.
+# entrance is one of: pop | fade | none. Nothing here claims physics we do not have.
+STYLE = {
+    "id": "plain", "entrance": "pop", "entrance_ms": 140,
+    "accent": "#FFFFFF", "base": "#FFFFFF", "bold": True, "words_at_once": 1,
+}
 POS_ALIGN = {"bottom": 2, "center": 5, "top": 8}
 POS_MARGIN = {"bottom": 300, "center": 0, "top": 260}
 
@@ -114,6 +120,32 @@ def ass_color(hex_rgb, alpha="00"):
     return f"&H{alpha}{h[4:6]}{h[2:4]}{h[0:2]}"
 
 
+def word_timings(text, seconds):
+    """Split a line into words and give each a slice of the line, weighted by length."""
+    words = [w for w in str(text or "").split() if w]
+    if not words:
+        return []
+    weights = [max(1, len(w)) for w in words]
+    total = float(sum(weights))
+    out, t = [], 0.0
+    for w, wt in zip(words, weights):
+        d = seconds * wt / total
+        out.append((w, t, t + d))
+        t += d
+    return out
+
+
+def effect_tags(style):
+    """The entrance, as ASS overrides. One word at a time, so the active word is the caption."""
+    ms = int(style.get("entrance_ms", 140))
+    entrance = style.get("entrance", "pop")
+    if entrance == "pop":
+        return "{\\fscx84\\fscy84\\alpha&HFF&\\t(0,%d,\\fscx100\\fscy100\\alpha&H00&)}" % ms
+    if entrance == "fade":
+        return "{\\fad(%d,0)}" % ms
+    return ""
+
+
 def build_captions(scenes, path):
     align = POS_ALIGN.get(CAP.get("position", "bottom"), 2)
     margin_v = POS_MARGIN.get(CAP.get("position", "bottom"), 300)
@@ -136,14 +168,30 @@ Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
     width = max(10, int(1612 / max(20, int(CAP["size"]))))
+    tags = effect_tags(STYLE)
+    accent = ass_color(STYLE.get("accent") or CAP.get("color") or "#FFFFFF")
+    base = ass_color(STYLE.get("base") or CAP.get("color") or "#FFFFFF")
+    per = max(1, int(STYLE.get("words_at_once", 1)))
     out, t = [head], 0.0
     for s in scenes:
         d = s["seconds"]
         if s.get("text") and CAP.get("on", True):
-            txt = str(s["text"])
-            if CAP.get("upper"):
-                txt = txt.upper()
-            out.append(f"Dialogue: 0,{ts(t)},{ts(t + d - 0.08)},Cap,,0,0,0,,{wrap(txt, width)}\n")
+            words = word_timings(s["text"], d)
+            if per == 1:
+                for w, w0, w1 in words:
+                    txt = w.upper() if CAP.get("upper") else w
+                    line = f"{{{chr(92)}c{accent[1:]}}}{tags}{txt}"
+                    out.append(f"Dialogue: 0,{ts(t + w0)},{ts(t + min(w1, d - 0.02))},Cap,,0,0,0,,{line}\n")
+            else:
+                # a few words per line, the active one in the accent colour
+                for i in range(0, len(words), per):
+                    group = words[i:i + per]
+                    parts = []
+                    for w, w0, w1 in group:
+                        txt = w.upper() if CAP.get("upper") else w
+                        parts.append(txt)
+                    line = f"{{{chr(92)}c{base[1:]}}}{tags}" + " ".join(parts)
+                    out.append(f"Dialogue: 0,{ts(t + group[0][1])},{ts(t + min(group[-1][2], d - 0.02))},Cap,,0,0,0,,{line}\n")
         t += d
     open(path, "w", encoding="utf-8").write("".join(out))
     return path
@@ -181,6 +229,8 @@ def main():
     except (TypeError, ValueError):
         FPS = 30
     CAP = dict(CAP, **(job.get("captions") or {}))
+    global STYLE
+    STYLE = dict(STYLE, **(job.get("style") or {}))
     if CAP.get("font") in ("Inter", "inter"):
         # Inter is not on the runner; DejaVu Sans is the closest that always is
         CAP["font"] = "DejaVu Sans"
@@ -252,7 +302,7 @@ def main():
 
     manifest = {"job_id": job.get("job_id"), "seconds": round(dur(final), 2),
                 "size": [W, H], "fps": FPS, "scenes": timeline,
-                "captions": CAP, "file": os.path.basename(final),
+                "captions": CAP, "style": STYLE, "file": os.path.basename(final),
                 "bytes": os.path.getsize(final)}
     json.dump(manifest, open(os.path.join(outdir, "manifest.json"), "w"), indent=2)
     print(json.dumps(manifest))
