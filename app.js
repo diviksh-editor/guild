@@ -3059,7 +3059,9 @@
         var slot = document.createElement('div');
         slot.id = 'callHistSlot';
         slot.appendChild(window.GuildCallHistoryNode());
-        sh.appendChild(slot);
+        /* at the top of the menu, so the calls are the first thing he sees */
+        var body = sh.querySelector('.sheet-body') || sh;
+        body.insertBefore(slot, body.firstChild);
       }
     } catch (e) {}
   }
