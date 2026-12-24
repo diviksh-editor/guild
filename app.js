@@ -1037,7 +1037,7 @@
   window.GuildCallReply = function (id, text) {
     var p = activeProvider();
     var cfg = p ? providerCfg(p) : null;
-    if (!cfg || !cfg.model) return Promise.reject(new Error('No model. Add a key in Keys.'));
+    if (!cfg) return Promise.reject(new Error('No route to answer on.'));
     var who = id || 'anvil';
     var whoId = String(who).toLowerCase();
     return apiChat(cfg, [
@@ -1548,10 +1548,20 @@
   function usableProviders() {
     return Object.keys(PROVIDERS).filter(function (p) { return state.keys[p] || PROVIDERS[p].keyless; });
   }
+  /* the keyless route is a provider like any other: with no keys in the app it
+     is what answers, so nothing has to stop and ask for a key */
+  PROVIDERS.pollinations = {
+    id: 'pollinations', label: 'Free', keyless: true, key: '',
+    base: 'https://text.pollinations.ai', prefix: '', models: ['openai-fast'], model: 'openai-fast',
+    docs: ''
+  };
+
   function activeProvider() {
     var p = state.settings.provider;
     if (PROVIDERS[p] && (PROVIDERS[p].keyless || state.keys[p])) return p;
-    return null;
+    var k = Object.keys(PROVIDERS).filter(function (id) { return !PROVIDERS[id].keyless && state.keys[id]; });
+    if (k.length) return k[0];
+    return 'pollinations';
   }
   function firstKeyed() {
     var list = Object.keys(PROVIDERS).filter(function (p) { return !PROVIDERS[p].keyless && state.keys[p]; });
