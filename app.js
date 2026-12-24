@@ -3045,7 +3045,24 @@
   }
 
   /* --------------------------------------------------------------- keys sheet */
-  function openSheet() { $('sheet').hidden = false; renderProviders(); autoLoadModels(); updateOnDot(); }
+  function openSheet() {
+    $('sheet').hidden = false;
+    renderProviders();
+    autoLoadModels();
+    updateOnDot();
+    /* the calls he made, with what was said, in the menu */
+    try {
+      var sh = $('sheet');
+      var old = document.getElementById('callHistSlot');
+      if (old) old.parentNode.removeChild(old);
+      if (window.GuildCallHistoryNode && sh) {
+        var slot = document.createElement('div');
+        slot.id = 'callHistSlot';
+        slot.appendChild(window.GuildCallHistoryNode());
+        sh.appendChild(slot);
+      }
+    } catch (e) {}
+  }
   if (/[?&]sheet=1/.test(location.search)) setTimeout(openSheet, 500);
   function closeSheet() { $('sheet').hidden = true; }
 
