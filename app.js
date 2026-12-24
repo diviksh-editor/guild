@@ -2640,6 +2640,30 @@
       }
     }
     if (rec.who === 'guild' && rec.text) window.GuildLastReply = { text: String(rec.text), at: Date.now(), label: rec.label || '' };
+    /* his question deserves an answer he can hear: a normal reply in the thread
+       is spoken as well as shown, unless he has turned the speaker off */
+    if (rec.who === 'guild' && rec.text && !rec.err && !rec.noVoice && rec.kind !== 'steps' && rec.kind !== 'audio' && rec.kind !== 'typing') {
+      var speakOn = true;
+      try { speakOn = localStorage.getItem('guild.speak.on') !== '0'; } catch (e) {}
+      var plain = String(rec.text).replace(/\s+/g, ' ').trim();
+      if (speakOn && plain.length > 2 && plain.length < 500 && window.GuildSpeech && window.GuildSpeech.speak) {
+        var said = false;
+        try {
+          window.GuildSpeech.speak(plain, null, { agent: agentIdOf(rec.label) || 'anvil', full: true });
+          said = true;
+        } catch (e) { said = false; }
+        if (said) {
+          setTimeout(function () {
+            var speaking = false;
+            try { speaking = !!(window.speechSynthesis && window.speechSynthesis.speaking); } catch (e) {}
+            if (!speaking && window.GuildToast) {
+              /* say it plainly instead of leaving him wondering why it is quiet */
+              window.GuildToast('Awaaz nahi chal rahi. Speaker dabao dobara.');
+            }
+          }, 2600);
+        }
+      }
+    }
     document.body.classList.add('has-msgs');
     var talk = $('talk');
     var empty = talk.querySelector('.empty');
