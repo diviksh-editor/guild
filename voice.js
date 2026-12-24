@@ -304,8 +304,12 @@
         }
         return;
       }
-      var est = Math.max(3000, String(item.text || '').length * 90);
-      if (waited > est + 4000) {
+      /* only step in when the engine itself says it is not speaking: a voice
+         that is still talking must never be cut off mid-sentence */
+      var stillTalking = false;
+      try { stillTalking = !!s.speaking; } catch (e) {}
+      var est = Math.max(4000, String(item.text || '').length * 160);
+      if (!stillTalking && waited > est + 6000) {
         if (window.GuildDbg) window.GuildDbg('speech watchdog: no end after ' + Math.round(waited / 1000) + 's');
         try { s.cancel(); s.resume(); } catch (e) {}
         next();
