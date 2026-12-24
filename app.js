@@ -161,8 +161,12 @@
       return ' His editing setup, use it for every reel: ' + JSON.stringify(st) + '.';
     } catch (e) { return ''; }
   }
+  /* what an agent says to him is a sentence a person would say: no internal
+     labels, no prompts in square brackets, no notes to itself */
+  var NO_NOTE = 'Speak to him like a person, never like a note. Never write a label followed by a colon such as "Thumbnail Fix:" or "Prompt:", never put a prompt in square brackets, and never show him the wording you send to another tool. If something failed, say so in one plain sentence and say you can try again.';
+
   function identityFor(id) {
-    return (IDENT[id] || IDENT.anvil) + ' You work for him. ' + LANG_RULE + ' ' + profileText() + ' ' + assignmentsText() + ' ' + NO_MODEL + editStyleLine(id);
+    return (IDENT[id] || IDENT.anvil) + ' You work for him. ' + LANG_RULE + ' ' + NO_NOTE + ' ' + profileText() + ' ' + assignmentsText() + ' ' + NO_MODEL + editStyleLine(id);
   }
 
   var HEAD_SYS = 'You are the Head of Guild, a small studio.\n'
@@ -662,6 +666,37 @@
       + '?width=768&height=1024&nologo=true&seed=' + seed;
   }
 
+  /* The free image queue answers with an HTML page ("Busy right now — The free
+     service is full") when it is full, and an <img> turns that into a broken
+     box. Nothing is shown unless a picture actually decoded. */
+  function imageDecodes(url, ms) {
+    return new Promise(function (resolve) {
+      var img = new Image(), done = false;
+      var t = setTimeout(function () { if (!done) { done = true; resolve(false); } }, ms || 45000);
+      img.onload = function () {
+        if (done) return;
+        done = true; clearTimeout(t);
+        resolve(img.naturalWidth > 8 && img.naturalHeight > 8);
+      };
+      img.onerror = function () { if (!done) { done = true; clearTimeout(t); resolve(false); } };
+      img.src = url;
+    });
+  }
+
+  /* two retries with a short backoff: a busy queue usually clears in seconds */
+  var IMAGE_WAITS = [0, 2500, 6000];
+  function imageTry(prompt) {
+    function attempt(i) {
+      if (i >= IMAGE_WAITS.length) return Promise.resolve('');
+      return new Promise(function (r) { setTimeout(r, IMAGE_WAITS[i]); }).then(function () {
+        var url = imageUrl(prompt);
+        return imageDecodes(url).then(function (ok) { return ok ? url : attempt(i + 1); });
+      });
+    }
+    return attempt(0);
+  }
+  window.GuildImageTry = imageTry;
+
   /* --------------------------------------------------------- keyless research
      Wikipedia's public API allows browser calls, so the Researcher can do something real
      with no key at all: search, then a sourced summary for each hit. */
@@ -775,9 +810,12 @@
             if (w.kind === 'image') {
               var prompt = step.goal;
               if (done.length) prompt = prompt + '. ' + trim(done[done.length - 1].text, 260);
-              var url = imageUrl(prompt);
-              emit({ type: 'image', index: index, step: step, url: url, prompt: prompt });
-              return tools.waitImage(url).then(function () {
+              return imageTry(prompt).then(function (url) {
+                if (!url) {
+                  done.push({ agent: step.agent, goal: step.goal, text: '', imgFail: prompt });
+                  emit({ type: 'done', index: index, step: step, text: 'Image nahi bani.', imgFail: prompt });
+                  return;
+                }
                 done.push({ agent: step.agent, goal: step.goal, text: 'Image: ' + url + '\nPrompt: ' + trim(prompt, 200) });
                 emit({ type: 'done', index: index, step: step, text: 'Image ready, ' + trim(prompt, 120), image: url });
               });
@@ -869,7 +907,7 @@
     parseKeysBlock: parseKeysBlock, mapKeys: mapKeys, providerForName: providerForName,
     providerForKey: providerForKey, parsePlan: parsePlan, fallbackPlan: fallbackPlan,
     apiChat: apiChat, discoverModels: discoverModels, runGuild: runGuild, runFix: runFix,
-    rankModels: rankModels, imageUrl: imageUrl, wikiFacts: wikiFacts, wikiQuery: wikiQuery
+    rankModels: rankModels, imageUrl: imageUrl, imageTry: imageTry, imageDecodes: imageDecodes, wikiFacts: wikiFacts, wikiQuery: wikiQuery
   };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
@@ -1609,6 +1647,17 @@
     else toast(w.name + ' abhi juda nahi hai');
   }
 
+  /* his copy of what an agent said: markdown bold, a leading "Label:" and the
+     square brackets around a prompt are the agent's own scaffolding, not talk */
+  function plainSay(t) {
+    var s = String(t == null ? '' : t).replace(/\*\*/g, '').replace(/__/g, '').trim();
+    s = s.replace(/^[A-Za-z][A-Za-z0-9 /&'-]{2,34}:\s*/, '');
+    s = s.replace(/\[([^\[\]]{20,})\]/g, '$1');
+    s = s.replace(/\n{3,}/g, '\n\n').trim();
+    return s;
+  }
+  window.GuildPlainSay = plainSay;
+
   function addMsg(rec, opts) {
     opts = opts || {};
     if (!opts.transient) {
@@ -1770,6 +1819,7 @@
       img.src = rec.image;
       img.alt = 'Guild ka banaya hua image';
       img.loading = 'lazy';
+      img.addEventListener('error', function () { if (fig.parentNode) fig.parentNode.removeChild(fig); });
       fig.appendChild(img);
       wrap.appendChild(fig);
     }
@@ -1797,6 +1847,23 @@
           kb.type = 'button'; kb.className = 'btn'; kb.textContent = act.label;
           kb.addEventListener('click', openSheet);
           row.appendChild(kb);
+        } else if (act.act === 'retryImage') {
+          var rb = document.createElement('button');
+          rb.type = 'button'; rb.className = 'btn'; rb.textContent = act.label;
+          rb.addEventListener('click', function () {
+            if (rb.disabled) return;
+            rb.disabled = true; rb.textContent = 'Bana raha hoon…';
+            imageTry(act.prompt).then(function (url) {
+              rb.disabled = false; rb.textContent = act.label;
+              if (url) addMsg({ who: 'guild', label: threadLabel(state.desk), text: 'Yeh lo.', image: url });
+              else addMsg({
+                who: 'guild', label: threadLabel(state.desk),
+                text: 'Abhi bhi busy hai. Thodi der baad phir try karo.',
+                actions: [{ label: act.label, act: 'retryImage', prompt: act.prompt }]
+              });
+            });
+          });
+          row.appendChild(rb);
         } else if (act.act === 'useKeyless') {
           var b = document.createElement('button');
           b.type = 'button'; b.className = 'btn'; b.textContent = act.label;
@@ -2234,8 +2301,9 @@
       answerShown = true;
       dropTyping();
       addMsg({
-        who: 'guild', label: who, text: text,
+        who: 'guild', label: who, text: plainSay(text),
         image: (extra && extra.image) || '',
+        actions: (extra && extra.actions) || null,
         speak: (extra && extra.speak) || '',
         needs: (extra && extra.needs) || '',
         link: (extra && extra.link) || '',
@@ -2255,15 +2323,24 @@
     /* only the thread owner speaks: worker notes, drafts, verdicts and step prompts stay internal */
     function pickAnswer(res) {
       var list = (res && res.done) || [];
-      var best = '', image = '';
+      var best = '', image = '', imgFail = '';
       for (var i = list.length - 1; i >= 0; i--) {
         var d = list[i];
         if (d.agent === 'assay' || d.agent === 'echo' || d.agent === 'reed') continue;
         if (d.agent === 'lens') {
+          if (d.imgFail && !imgFail) imgFail = d.imgFail;
           if (!image && /^Image: /.test(d.text || '')) image = String(d.text).split('\n')[0].replace('Image: ', '');
           continue;
         }
         if (d.text) { best = d.text; break; }
+      }
+      /* he asked for a picture and no picture came: say that, not the prose */
+      if (imgFail && !image) {
+        return {
+          text: 'Image nahi bani — free image service abhi full hai. Dobara try kar sakta hoon.',
+          image: '',
+          actions: [{ label: 'Dobara banao', act: 'retryImage', prompt: imgFail }]
+        };
       }
       if (!best && image) best = 'Here it is.';
       return { text: best, image: image };
