@@ -1,0 +1,346 @@
+/* Guild — render in the tab. No account, no token, no upload.
+   The cut is drawn frame by frame on a canvas (scene, overlays, captions with
+   the chosen preset) and recorded with MediaRecorder, so what comes out is a
+   real video file of what the preview showed.
+   Why not ffmpeg.wasm: its shipped core has no fonts, so it cannot draw our
+   captions at all. A custom core would be a ~30 MB download and an emscripten
+   build; on his phone that is not a run path. This is.
+   Memory: it renders at a capped size (540x960 by default) and stops with a
+   clear message instead of letting the tab die. */
+(function () {
+  'use strict';
+  var W = 0, H = 0, fps = 30, dur = 0;
+  var canvas, ctx, rec, chunks = [], raf = 0, t0 = 0, running = false;
+  var imgs = {}, audioCtx = null, audioNodes = [], sheet = null;
+  var src = null;
+
+  function $(id) { return document.getElementById(id); }
+  function el(tag, cls, txt) { var d = document.createElement(tag); if (cls) d.className = cls; if (txt != null) d.textContent = txt; return d; }
+  function fmt(s) { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + ('0' + (s % 60)).slice(-2); }
+
+  function blocksOf(track) { return (src.tracks[track] && src.tracks[track].blocks) || []; }
+  function active(track, t) {
+    var list = blocksOf(track);
+    for (var i = 0; i < list.length; i++) if (t >= list[i].start && t < list[i].start + list[i].dur) return list[i];
+    return null;
+  }
+
+  function loadImage(url) {
+    return new Promise(function (res) {
+      if (!url) return res(null);
+      if (imgs[url] !== undefined) return res(imgs[url]);
+      var im = new Image();
+      im.onload = function () { imgs[url] = im; res(im); };
+      im.onerror = function () { imgs[url] = null; res(null); };
+      im.src = url;
+    });
+  }
+
+  function drawCover(im, zoom) {
+    var iw = im.width, ih = im.height;
+    var scale = Math.max(W / iw, H / ih) * zoom;
+    var dw = iw * scale, dh = ih * scale;
+    ctx.drawImage(im, (W - dw) / 2, (H - dh) / 2, dw, dh);
+  }
+
+  function drawCaption(t) {
+    var c = active('caption', t);
+    if (!c || !c.words || !c.words.length) return;
+    var p = src.preset || {};
+    var look = p.look || {};
+    var cap = p.cap || {};
+    var accent = (p.style && p.style.accent) || '#FFD400';
+    var base = (p.style && p.style.base) || cap.color || '#FFFFFF';
+    var per = c.dur / c.words.length;
+    var k = Math.min(c.words.length - 1, Math.max(0, Math.floor((t - c.start) / per)));
+    var size = Math.round((cap.size || 64) * (W / 1080));
+    var font = look.font || 'Inter, sans-serif';
+    var weight = look.weight || 700;
+    var style = look.italic ? 'italic ' : '';
+    ctx.font = style + weight + ' ' + size + 'px ' + font;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    /* words wrap into lines that fit the frame */
+    var lines = [], cur = '';
+    for (var i = 0; i < c.words.length; i++) {
+      var test = cur ? cur + ' ' + c.words[i] : c.words[i];
+      if (ctx.measureText(test).width > W * 0.86 && cur) { lines.push(cur); cur = c.words[i]; }
+      else cur = test;
+    }
+    if (cur) lines.push(cur);
+    var lh = size * 1.18;
+    var y0 = H * (cap.position === 'top' ? 0.16 : (cap.position === 'center' ? 0.5 : 0.78)) - ((lines.length - 1) * lh) / 2;
+    var idx = 0;
+    lines.forEach(function (line, li) {
+      var words = line.split(' ');
+      var total = ctx.measureText(line).width;
+      var x = W / 2 - total / 2;
+      var y = y0 + li * lh;
+      words.forEach(function (w) {
+        var ww = ctx.measureText(w).width;
+        var cx = x + ww / 2;
+        var isOn = idx === k;
+        if (cap.box) {
+          ctx.fillStyle = '#000';
+          ctx.fillRect(x - size * 0.08, y - size * 0.62, ww + size * 0.16, size * 1.24);
+        }
+        ctx.fillStyle = isOn ? accent : base;
+        if (look.shadow && look.shadow !== 'none') {
+          ctx.shadowColor = 'rgba(0,0,0,.6)';
+          ctx.shadowBlur = Math.max(2, size * 0.12);
+          ctx.shadowOffsetY = Math.max(1, size * 0.04);
+        } else { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
+        if (isOn && look.glow && look.glow !== 'none') { ctx.shadowColor = accent; ctx.shadowBlur = size * 0.35; }
+        ctx.fillText(w, cx, y);
+        ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
+        x += ww + ctx.measureText(' ').width;
+        idx++;
+      });
+    });
+  }
+
+  function drawFrame(t) {
+    ctx.fillStyle = '#0f1114';
+    ctx.fillRect(0, 0, W, H);
+    var v = active('video', t);
+    var base = v && imgs[v.src];
+    if (base) {
+      var z = 1.0;
+      if (v.zoom === 'in') z = 1 + 0.08 * Math.min(1, (t - v.start) / Math.max(0.001, v.dur));
+      else if (v.zoom === 'out') z = 1.08 - 0.08 * Math.min(1, (t - v.start) / Math.max(0.001, v.dur));
+      drawCover(base, z);
+    }
+    ['png', 'image'].forEach(function (tr) {
+      var o = active(tr, t);
+      var im = o && imgs[o.src];
+      if (!im) return;
+      var s = Math.min(W / im.width, H / im.height);
+      ctx.drawImage(im, (W - im.width * s) / 2, (H - im.height * s) / 2, im.width * s, im.height * s);
+    });
+    drawCaption(t);
+  }
+
+  function pickMime() {
+    var list = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+    for (var i = 0; i < list.length; i++) {
+      if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(list[i])) return list[i];
+    }
+    return '';
+  }
+
+  function estimate() {
+    /* a rough, honest figure: the recorder runs in real time, so the render
+       takes about as long as the cut, plus the frame drawing on top */
+    return dur * 1.35 + 2;
+  }
+
+  function paintSheet(state, note) {
+    if (!sheet) return;
+    var box = sheet.querySelector('.rdsheet');
+    if (!box) return;
+    box.innerHTML = '';
+    box.appendChild(el('h2', 'rdtitle', 'Export'));
+    box.appendChild(el('p', 'rdnote', note || ('Render in this tab. Nothing is uploaded and no account is needed.')));
+    if (state === 'setup') {
+      var info = el('p', 'rdline', dur.toFixed(1) + 's at ' + W + 'x' + H + ', ' + fps + ' fps');
+      box.appendChild(info);
+      var eta = el('p', 'rdline', 'About ' + fmt(estimate()) + ' on this phone. It renders as it plays, so a ' + fmt(dur) + ' cut takes a little longer than that.');
+      box.appendChild(eta);
+      var small = el('button', 'btn wide', 'Start render');
+      small.type = 'button';
+      small.addEventListener('click', start);
+      box.appendChild(small);
+      var close = el('button', 'btn ghost wide', 'Close');
+      close.type = 'button';
+      close.addEventListener('click', closeSheet);
+      box.appendChild(close);
+    } else if (state === 'running') {
+      var bar = el('div', 'rdbar');
+      var fill = el('div', 'rdfill');
+      fill.id = 'rdFill';
+      bar.appendChild(fill);
+      box.appendChild(bar);
+      var lab = el('p', 'rdline');
+      lab.id = 'rdLab';
+      lab.textContent = 'Starting…';
+      box.appendChild(lab);
+      var stopB = el('button', 'btn ghost wide', 'Stop');
+      stopB.type = 'button';
+      stopB.addEventListener('click', stop);
+      box.appendChild(stopB);
+    } else if (state === 'done') {
+      var vid = document.createElement('video');
+      vid.src = state.url;
+      vid.controls = true;
+      vid.setAttribute('playsinline', '');
+      vid.className = 'rdvid';
+      box.appendChild(vid);
+      var dl = document.createElement('a');
+      dl.className = 'btn wide';
+      dl.href = state.url;
+      dl.download = state.name;
+      dl.textContent = 'Download ' + state.name;
+      box.appendChild(dl);
+      box.appendChild(el('p', 'rdline', state.note || ''));
+      var again = el('button', 'btn ghost wide', 'Render again');
+      again.type = 'button';
+      again.addEventListener('click', function () { paintSheet('setup'); });
+      box.appendChild(again);
+    } else if (state === 'error') {
+      box.appendChild(el('p', 'rdline', state.message || 'The render stopped.'));
+      var back = el('button', 'btn ghost wide', 'Back');
+      back.type = 'button';
+      back.addEventListener('click', function () { paintSheet('setup'); });
+      box.appendChild(back);
+    }
+  }
+
+  function closeSheet() {
+    if (sheet && sheet.parentNode) sheet.parentNode.removeChild(sheet);
+    sheet = null;
+  }
+
+  function start() {
+    running = true;
+    paintSheet('running');
+    t0 = 0;
+    var t0ms = 0;
+    chunks = [];
+    try {
+      var mime = pickMime();
+      var stream = canvas.captureStream(fps);
+      if (audioCtx && audioNodes.length) {
+        var dest = audioCtx.createMediaStreamDestination();
+        audioNodes.forEach(function (n) { n.connect(dest); });
+        dest.stream.getAudioTracks().forEach(function (tr) { stream.addTrack(tr); });
+      }
+      rec = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.min(6000000, W * H * 4) })
+                 : new MediaRecorder(stream);
+      rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
+      rec.onstop = finish;
+      rec.start(500);
+      audioNodes.forEach(function (n) { try { n.start(); } catch (e) {} });
+    } catch (e) {
+      return fail('This phone could not start the recorder: ' + (e && e.message ? e.message : e));
+    }
+
+    function loop(ms) {
+      if (!running) return;
+      if (!t0ms) t0ms = ms;
+      var t = (ms - t0ms) / 1000;
+      if (t >= dur) { drawFrame(dur - 0.01); return stop(); }
+      try { drawFrame(t); } catch (e) { return fail('Drawing stopped at ' + fmt(t) + ': ' + (e && e.message ? e.message : e)); }
+      var fill = $('rdFill'), lab = $('rdLab');
+      if (fill) fill.style.width = Math.min(100, (t / dur) * 100).toFixed(1) + '%';
+      if (lab) lab.textContent = fmt(t) + ' of ' + fmt(dur) + '  ·  about ' + fmt(Math.max(0, dur - t)) + ' left';
+      raf = requestAnimationFrame(loop);
+    }
+    raf = requestAnimationFrame(loop);
+  }
+
+  function stop() {
+    running = false;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) {}
+    audioNodes.forEach(function (n) { try { n.stop(); } catch (e) {} });
+  }
+
+  function fail(message) {
+    running = false;
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    try { if (rec && rec.state !== 'inactive') rec.stop(); } catch (e) {}
+    paintSheet('error', null);
+    var box = sheet && sheet.querySelector('.rdsheet');
+    if (box) { box.innerHTML = ''; box.appendChild(el('h2', 'rdtitle', 'Export')); box.appendChild(el('p', 'rdline', message)); var b = el('button', 'btn ghost wide', 'Back'); b.type = 'button'; b.addEventListener('click', function () { paintSheet('setup'); }); box.appendChild(b); }
+  }
+
+  function finish() {
+    var type = (rec && rec.mimeType) || 'video/webm';
+    var blob = new Blob(chunks, { type: type });
+    var url = URL.createObjectURL(blob);
+    var ext = /mp4/.test(type) ? 'mp4' : 'webm';
+    paintSheet('done', null);
+    var box = sheet && sheet.querySelector('.rdsheet');
+    if (!box) return;
+    box.innerHTML = '';
+    box.appendChild(el('h2', 'rdtitle', 'Export'));
+    var vid = document.createElement('video');
+    vid.src = url; vid.controls = true; vid.setAttribute('playsinline', ''); vid.className = 'rdvid';
+    box.appendChild(vid);
+    var dl = document.createElement('a');
+    dl.className = 'btn wide';
+    dl.href = url;
+    dl.download = 'guild-cut-' + Date.now() + '.' + ext;
+    dl.textContent = 'Download ' + dl.download;
+    box.appendChild(dl);
+    box.appendChild(el('p', 'rdline', Math.round(blob.size / 1024) + ' KB · ' + W + 'x' + H + ' · ' + ext.toUpperCase()));
+    var again = el('button', 'btn ghost wide', 'Render again');
+    again.type = 'button';
+    again.addEventListener('click', function () { paintSheet('setup'); });
+    box.appendChild(again);
+  }
+
+  /* ---------- open ---------- */
+  window.GuildRender = {
+    open: function (input) {
+      try {
+        src = input || {};
+        var size = (src.job && src.job.size) || [1080, 1920];
+        /* capped on purpose: wasm-free or not, a phone does not want 1080p in a tab */
+        var capH = 960;
+        var scale = Math.min(1, capH / size[1]);
+        W = Math.round(size[0] * scale / 2) * 2;
+        H = Math.round(size[1] * scale / 2) * 2;
+        fps = Math.min(30, (src.job && src.job.fps) || 30);
+        dur = (src.duration && Number(src.duration)) || 1;
+
+        var vids = blocksOf('video').filter(function (b) { return b.src; });
+        var pics = blocksOf('png').concat(blocksOf('image')).filter(function (b) { return b.src; });
+        var audioBlocks = blocksOf('voice').concat(blocksOf('music')).filter(function (b) { return b.src; });
+        var loads = vids.map(function (b) { return loadImage(b.src); })
+          .concat(pics.map(function (b) { return loadImage(b.src); }));
+
+        closeSheet();
+        sheet = el('div', 'rdsheet-wrap');
+        sheet.appendChild(el('div', 'rdscrim'));
+        sheet.appendChild(el('div', 'rdsheet'));
+        document.body.appendChild(sheet);
+        paintSheet('setup');
+
+        Promise.all(loads).then(function () {
+          canvas = document.createElement('canvas');
+          canvas.width = W; canvas.height = H;
+          ctx = canvas.getContext('2d');
+          if (audioBlocks.length) {
+            try {
+              var AC = window.AudioContext || window.webkitAudioContext;
+              audioCtx = new AC();
+              var jobs = audioBlocks.map(function (b) {
+                return fetch(b.src).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
+                  return new Promise(function (res) {
+                    audioCtx.decodeAudioData(buf, function (dec) {
+                      var s = audioCtx.createBufferSource();
+                      s.buffer = dec;
+                      var g = audioCtx.createGain();
+                      g.gain.value = 1;
+                      s.connect(g);
+                      s.__at = b.start;
+                      audioNodes.push({ connect: function (d) { g.connect(d); }, start: function () { s.start(0, 0); }, stop: function () { try { s.stop(); } catch (e) {} } });
+                      res();
+                    }, function () { res(); });
+                  });
+                }).catch(function () {});
+              });
+              return Promise.all(jobs);
+            } catch (e) { /* no audio is not a failure */ }
+          }
+        }).then(function () {
+          drawFrame(0);
+          paintSheet('setup');
+        });
+      } catch (e) {
+        if (window.GuildToast) window.GuildToast('Export could not start: ' + (e && e.message ? e.message : e));
+      }
+    }
+  };
+})();
