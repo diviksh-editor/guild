@@ -170,12 +170,16 @@
       function mix(u, v, d) { var uu = (u == null ? d : u), vv = (v == null ? d : v); return uu + (vv - uu) * p; }
       return { x: mix(a.x, b.x, 0), y: mix(a.y, b.y, 0), s: mix(a.s, b.s, 1), o: mix(a.o, b.o, 1) };
     }
-    function drawLayer(o, alpha) {
+    function drawLayer(o, alpha, tr) {
       var im = o && imgs[o.src];
       if (!im) return;
       var mfx = o.fx || 'none';
       var age = Math.max(0, t - o.start);
-      var sc = Math.min(W / im.width, H / im.height);
+      /* a photo fills the frame; a cut-out graphic (png track) is fitted whole so
+         nothing of it is cropped. A block can override it with `fit`. */
+      var fit = o.fit || (tr === 'image' ? 'cover' : 'contain');
+      var sc = fit === 'cover' ? Math.max(W / im.width, H / im.height) : Math.min(W / im.width, H / im.height);
+      if (o.z) sc *= Math.max(0.2, Math.min(3, o.z));
       var dx = 0, a = 1;
       if (mfx === 'm-zoom') sc *= 1 + 0.14 * Math.min(1, age / Math.max(0.001, o.dur));
       else if (mfx === 'm-slide') dx = (1 - Math.min(1, age / 0.4)) * W;
@@ -202,8 +206,8 @@
         if (Math.abs((q.start + q.dur) - cur.start) < 0.02) { prev = q; break; }
       }
       var k = prev ? Math.min(1, Math.max(0, (t - cur.start) / TRANS)) : 1;
-      if (prev && k < 1) drawLayer(prev, 1 - k);
-      drawLayer(cur, k);
+      if (prev && k < 1) drawLayer(prev, 1 - k, tr);
+      drawLayer(cur, k, tr);
     });
     drawCaption(t);
   }
