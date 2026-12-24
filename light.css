@@ -890,7 +890,7 @@ body.editing .dock, body.editing .topsw { display: none; }
 .tltime { font: 600 13px/1 Inter, sans-serif; color: #16130f; }
 .tlzoom { margin-left: auto; display: flex; gap: 6px; }
 .tlzoom button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid #e4e0da; background: #fff; color: #16130f; font: 600 17px/1 Inter, sans-serif; }
-.tlscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 0 12px 4px; width: 100%; box-sizing: border-box; }
+.tlscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 0 12px 4px; max-width: 100%; box-sizing: border-box; }
 .tlinner { position: relative; }
 .tlruler { position: relative; height: 18px; }
 .tlruler i { position: absolute; top: 0; width: 1px; height: 5px; background: #d9d4cc; }
@@ -921,3 +921,6 @@ body.editing .dock, body.editing .topsw { display: none; }
 .tltools button { flex: 1 1 40%; min-width: 80px; height: 40px; border-radius: 12px; border: 1px solid #e4e0da; background: #fff; font: 600 13px/1 Inter, sans-serif; color: #16130f; }
 body.editing { overflow-x: hidden; }
 .tlwrap { overflow-x: hidden; }
+#view-edit .edwrap { width: 100%; max-width: 100%; box-sizing: border-box; overflow-x: hidden; }
+.tlwrap { width: 100%; max-width: 100%; box-sizing: border-box; }
+.tltools button { min-width: 0; }
