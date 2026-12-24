@@ -25,7 +25,7 @@ Job JSON:
 Usage: python3 render.py job.json --out out/
 Writes out/reel.mp4, out/captions.ass, out/manifest.json
 """
-import json, os, subprocess, sys, urllib.request, shutil, math
+import json, os, subprocess, sys, urllib.request, urllib.parse, shutil, math
 
 W, H = 1080, 1920
 FPS = 30
@@ -72,7 +72,7 @@ def dur(path):
 
 def fetch(url, dest):
     if url.startswith("data:"):
-        import base64, urllib.parse
+        import base64
         head, _, body = url.partition(",")
         raw = base64.b64decode(body) if ";base64" in head else urllib.parse.unquote_to_bytes(body)
         with open(dest, "wb") as f:
