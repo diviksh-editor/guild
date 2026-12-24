@@ -204,6 +204,7 @@
       if (ttl) ttl.textContent = NAMES[target] || target;
     }
     reactAll('thinking');
+    setLine('Soch raha hoon…');
     var sayEl = document.getElementById('callSay');
     if (sayEl) { sayEl.textContent = 'You: ' + String(text || '').slice(0, 200); sayEl.classList.add('on'); }
     job.value = text;
@@ -229,6 +230,7 @@
         /* the words come first: if speech is unavailable the call still answers
            him in text instead of sitting silent */
         sayText(ans, target || agents[0]);
+        setLine('Ready');
         try { speak(ans, target || agents[0]); } catch (e) {}
       }
       else if (waited > 22000) {
@@ -686,6 +688,8 @@
     if (tst) tst.classList.remove('show');
     setLine('Connecting…');
     if (window.GuildSpeech && window.GuildSpeech.probeTts) setTimeout(function () { window.GuildSpeech.probeTts(); }, 250);
+    /* the line has to say what is true now: connected, not "connecting" forever */
+    setTimeout(function () { if (live && !recording && stateText === 'Connecting…') setLine('Ready'); }, 1600);
     var muteBtn = $('callMute');
     if (muteBtn) muteBtn.classList.remove('on');
     setTimeout(function () {
