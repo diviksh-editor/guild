@@ -399,11 +399,14 @@
     box.appendChild(vid);
     /* one short line, every time, saying what this file actually is */
     var isWebm = /webm/i.test(String(type));
-    var kind = el('p', 'rdline', audioMissing
-      ? 'MP4 · awaaz file mein nahi aayi — video chalu hai, download kar sakte ho.'
-      : (isWebm
-        ? 'WebM · awaaz file mein hai. WhatsApp, YouTube aur browser chalate hain; gallery shayad nahi.'
-        : 'MP4 · awaaz file mein hai.'));
+    var kindText = !wantedAudio
+      ? ((isWebm ? 'WebM' : 'MP4') + ' · awaaz ke bina — project mein voice ya music nahi tha.')
+      : (audioMissing
+        ? 'MP4 · awaaz file mein nahi aayi — video chalu hai, download kar sakte ho.'
+        : (isWebm
+          ? 'WebM · awaaz file mein hai. WhatsApp, YouTube aur browser chalate hain; gallery shayad nahi.'
+          : 'MP4 · awaaz file mein hai.'));
+    var kind = el('p', 'rdline', kindText);
     if (audioMissing) kind.style.color = '#8a4a2c';
     box.appendChild(kind);
     var dl = document.createElement('a');
