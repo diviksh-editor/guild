@@ -498,11 +498,17 @@
     opts = opts || {};
     if (!opts.noLang) messages = withLang(messages, opts.langText);
     var order = [cfg];
-    CHAIN.forEach(function (p) {
-      if (p === cfg.id) return;
-      var c = providerCfg(p);
-      if (c && c.key) order.push(c);
+    /* the keys that answered last time go first, then the rest that are saved:
+       a working key is never left behind an unproven one */
+    var rest = CHAIN.filter(function (p) { return p !== cfg.id; }).map(function (p) { return providerCfg(p); })
+      .filter(function (c) { return c && c.key; });
+    var pr = state.settings.probe || {};
+    rest.sort(function (a2, b2) {
+      var av = pr[a2.id] === 'ok' ? 0 : 1, bv = pr[b2.id] === 'ok' ? 0 : 1;
+      if (av !== bv) return av - bv;
+      return CHAIN.indexOf(a2.id) - CHAIN.indexOf(b2.id);
     });
+    rest.forEach(function (c) { order.push(c); });
     /* the keyless route is always last, so a step can never die because every
        key is empty or out of quota: it is slow, but it answers */
     /* two keyless routes at the end, in order: the plain one, then the
@@ -631,6 +637,7 @@
           if (m && typeof m !== 'string') m = JSON.stringify(m).slice(0, 180);
           var err = new Error(String(m || txt.slice(0, 180) || 'HTTP ' + res.status));
           err.status = res.status;
+          err.providerMsg = String(m || txt.slice(0, 220) || ('HTTP ' + res.status));
           if (cfg.id === 'pollinations') {
             /* the chat route on the free tier refuses often; the plain route answers */
             var merged = messages.map(function (x) {
@@ -2009,13 +2016,14 @@
       .catch(function (e) {
         var st = (e && e.status) || 0;
         var m = String((e && e.message) || '');
-        if (/pass a valid api key|api key not valid|api key is invalid|invalid api key|incorrect api key|invalid_api_key|api_key_invalid|api key.*(expired|revoked|disabled)|unauthori[sz]ed|authentication|permission denied|forbidden|no auth credentials/i.test(m)) return { bad: true };
-        if (st === 400 && /api key/i.test(m)) return { bad: true };
-        if (st === 401 || st === 403) return { bad: true };
-        if (/network ne roka|failed to fetch|load failed|cors|timed out/i.test(m)) return { net: true };
-        if (st === 429 || st === 402) return { limited: true };
-        if (st >= 500) return { net: true };
-        return { nomodel: true };
+        var pm = String((e && e.providerMsg) || m).slice(0, 200);
+        if (/pass a valid api key|api key not valid|api key is invalid|invalid api key|incorrect api key|invalid_api_key|api_key_invalid|api key.*(expired|revoked|disabled)|unauthori[sz]ed|authentication|permission denied|forbidden|no auth credentials/i.test(m)) return { bad: true, msg: pm };
+        if (st === 400 && /api key/i.test(m)) return { bad: true, msg: pm };
+        if (st === 401 || st === 403) return { bad: true, msg: pm };
+        if (/network ne roka|failed to fetch|load failed|cors|timed out/i.test(m)) return { net: true, msg: 'browser se pahunch nahi paya: ' + pm };
+        if (st === 429 || st === 402) return { limited: true, msg: pm };
+        if (st >= 500) return { net: true, msg: pm };
+        return { nomodel: true, msg: pm };
       });
   }
 
@@ -2072,9 +2080,10 @@
       setStat(id, '', 'checking the key...');
       return probeProvider(id).then(function (r) {
         state.settings.probeSig[id] = probeSigOf(id);
-        if (r && r.ok) { state.settings.probe[id] = 'ok'; return { ok: true, provider: id, model: r.model }; }
-        if (r && r.bad) { bad = true; state.settings.probe[id] = 'key'; }
-        else { net = true; state.settings.probe[id] = 'net'; }
+        state.settings.probeMsg = state.settings.probeMsg || {};
+        if (r && r.ok) { state.settings.probe[id] = 'ok'; state.settings.probeMsg[id] = ''; return { ok: true, provider: id, model: r.model }; }
+        if (r && r.bad) { bad = true; state.settings.probe[id] = 'key'; state.settings.probeMsg[id] = r.msg || ''; }
+        else { net = true; state.settings.probe[id] = 'net'; state.settings.probeMsg[id] = (r && r.msg) || ''; }
         setStat(id, state.settings.probe[id], null);
         return step();
       });
@@ -2096,11 +2105,21 @@
 
   function probeText(id) {
     var st = (state.settings.probe || {})[id];
-    if (st === 'ok') return 'Ready';
-    if (st === 'key') return MSG_BAD_KEY;
-    if (st === 'net') return MSG_NO_NET;
-    return state.keys[id] ? 'not checked yet' : 'no key';
+    var msg = String(((state.settings.probeMsg || {})[id]) || '').slice(0, 120);
+    if (!state.keys[id]) return 'key nahi hai';
+    if (st === 'ok') return 'chal rahi hai';
+    if (st === 'key') return 'fail: ' + (msg || 'provider ne key accept nahi ki');
+    if (st === 'net') return 'fail: ' + (msg || 'browser se pahunch nahi paya');
+    return 'saved, abhi check nahi hui';
   }
+  window.GuildKeyStatus = function () {
+    var out = {};
+    ['groq', 'gemini', 'zai', 'openrouter', 'cohere'].forEach(function (id) {
+      out[id] = { saved: !!state.keys[id], status: probeText(id), probe: (state.settings.probe || {})[id] || '' };
+    });
+    return out;
+  };
+  window.GuildProbeNow = function (ids) { return probeRun(ids || Object.keys(state.keys || {})); };
   function probeClass(id) {
     var st = (state.settings.probe || {})[id];
     return st === 'ok' ? ' ok' : (st === 'key' ? ' bad' : '');
@@ -3142,15 +3161,9 @@
     /* a key proven wrong is removed and the run goes on without it, on the free
        route: he should never be stopped by a key he cannot fix mid-sentence */
     if (_keyed.length) {
-      var _badKeys = _keyed.filter(function (k) { return _prob[k] === 'key'; });
-      if (_badKeys.length) {
-        _badKeys.forEach(function (k) { clearDeadKey(k, 'key'); });
-        _keyed = _keyed.filter(function (k) { return _badKeys.indexOf(k) < 0; });
-      }
+      /* his key is his: the app shows what happened to it, it never removes it */
       var _net = _keyed.some(function (k) { return _prob[k] === 'net'; });
-      if (!_keyed.length && _net && !state.settings.ready) {
-        toast(MSG_NO_NET);
-      }
+      if (_net && !state.settings.ready) toast(MSG_NO_NET);
     }
     if (!p) {
       var keyed = firstKeyed();
