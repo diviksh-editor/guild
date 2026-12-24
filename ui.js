@@ -15,7 +15,7 @@
 
   /* ---------- pages ---------- */
   function show(view) {
-    ['chat', 'agents', 'call', 'approvals'].forEach(function (v) {
+    ['chat', 'agents', 'call', 'approvals', 'edit'].forEach(function (v) {
       var el = $('view-' + v);
       if (el) el.hidden = (v !== view);
     });
