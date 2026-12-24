@@ -1041,3 +1041,6 @@ body.editing { overflow-x: hidden; }
 .callhist summary { font: 600 13px Inter, sans-serif; color: #16130f; cursor: pointer; }
 .callhist .chline { font: 400 13px/1.45 Inter, sans-serif; color: #3a352e; margin: 8px 0 0; }
 .callhist .chline.me { color: #16130f; }
+
+/* a hidden bar must actually be hidden: display:flex beats [hidden] */
+.callbar[hidden] { display: none !important; }
