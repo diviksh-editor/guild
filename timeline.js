@@ -508,6 +508,11 @@
     }
 
     var row = el('div', 'tlbtns');
+    if (tr.kind === 'cap' || tr.kind === 'media' || tr.kind === 'clip') {
+      var fxB = el('button', 'tlmini', 'Effect'); fxB.type = 'button';
+      fxB.addEventListener('click', function () { openEffects(trackId, id); });
+      row.appendChild(fxB);
+    }
     if (tr.kind === 'cap') {
       var stB = el('button', 'tlmini', 'Style'); stB.type = 'button';
       stB.addEventListener('click', function () { openPicker(); });
@@ -616,6 +621,57 @@
     back.type = 'button';
     back.addEventListener('click', function () { if (window.GuildTimelineOpen) window.GuildTimelineOpen(); });
     wrap.insertBefore(back, wrap.firstChild);
+  }
+
+  /* ---------- effect picker ---------- */
+  function closeEffects() {
+    var old = document.getElementById('fxPicker');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+  }
+
+  function fxCard(fx, block, trackId) {
+    var c = el('button', 'pkcard' + ((block.fx || 'none') === fx.id ? ' on' : ''));
+    c.type = 'button';
+    var demo = el('div', 'pkdemo');
+    var sample = el('div', 'fx-demo fx-' + fx.id);
+    if (fx.kind === 'media') sample.appendChild(el('div', 'fx-sq'));
+    else sample.textContent = 'aaj hum';
+    demo.appendChild(sample);
+    c.appendChild(demo);
+    c.appendChild(el('span', 'pkname', fx.name));
+    c.appendChild(el('span', 'pktag', fx.kind === 'media' ? 'Image / PNG' : 'Caption'));
+    c.addEventListener('click', function () {
+      block.fx = fx.id;
+      persist();
+      closeEffects();
+      pick(trackId, block.id);
+      if (window.GuildToast) window.GuildToast(fx.name + ' set');
+    });
+    return c;
+  }
+
+  function openEffects(trackId, id) {
+    var host = document.getElementById('view-edit');
+    var b = blockOf(trackId, id);
+    if (!host || !b) return;
+    closeEffects();
+    var kind = (trackId === 'caption') ? 'text' : 'media';
+    var panel = el('div', 'pkpanel');
+    panel.id = 'fxPicker';
+    var head = el('div', 'pkhead');
+    head.appendChild(el('h2', 'pktitle', 'Effect'));
+    var x = el('button', 'pkx', '\u00d7');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Close');
+    x.addEventListener('click', closeEffects);
+    head.appendChild(x);
+    panel.appendChild(head);
+    panel.appendChild(el('p', 'pknote', 'Effects render into the exported file, not only the preview. The cards animate so you can see what each one does.'));
+    var list = (window.GuildEffects || []).filter(function (f) { return f.kind === kind; });
+    var grid = el('div', 'pkgrid');
+    list.forEach(function (f) { grid.appendChild(fxCard(f, b, trackId)); });
+    panel.appendChild(grid);
+    host.appendChild(panel);
   }
 
   /* ---------- caption style picker ---------- */
