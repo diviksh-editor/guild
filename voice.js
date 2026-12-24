@@ -287,11 +287,35 @@
       return;
     }
     var u = utter(item.text, vv, item.agent);
-    var done = false;
-    u.onstart = function () { if (my === gen) notifyStart(item.agent); };
+    var done = false, started = false, tStart = Date.now();
+    /* a phone engine can swallow the end event and leave the queue stuck on the
+       third or fourth reply: a watchdog moves it on instead of going silent */
+    var watchdog = setInterval(function () {
+      if (done) { clearInterval(watchdog); return; }
+      var waited = Date.now() - tStart;
+      if (!started && waited > 1500) {
+        started = true;
+        var busy = false;
+        try { busy = !!s.speaking; } catch (e) {}
+        if (!busy) {
+          /* it never began: nudge the engine, but never cut a voice that is
+             already talking */
+          try { s.cancel(); s.resume(); s.speak(u); } catch (e) {}
+        }
+        return;
+      }
+      var est = Math.max(3000, String(item.text || '').length * 90);
+      if (waited > est + 4000) {
+        if (window.GuildDbg) window.GuildDbg('speech watchdog: no end after ' + Math.round(waited / 1000) + 's');
+        try { s.cancel(); s.resume(); } catch (e) {}
+        next();
+      }
+    }, 500);
+    u.onstart = function () { started = true; if (my === gen) notifyStart(item.agent); };
     function next() {
       if (done) return;
       done = true;
+      clearInterval(watchdog);
       if (my !== gen) return;
       notifyEnd();
       setTimeout(function () { step(my); }, 45);
@@ -416,6 +440,7 @@
   }
 
   function speakGroq(text, agentId, onEnd) {
+    try { window.__ttsWhy = 'trying groq'; } catch (e) {}
     var pieces = chunk(text);
     var i = 0;
     var failed = false;
