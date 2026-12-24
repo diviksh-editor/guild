@@ -101,7 +101,8 @@
     if (!speaker || !text) return;
     var who = agentId || agents[0] || 'anvil';
     if (window.GuildSpeech) {
-      window.GuildSpeech.speak(String(text).slice(0, 600), null, { agent: who, queue: true });
+      /* full: the whole answer is spoken, not just its first sentence */
+      window.GuildSpeech.speak(String(text).slice(0, 1200), null, { agent: who, queue: true, full: true });
     }
   }
 
@@ -232,10 +233,22 @@
         vtShow();
         /* the words come first: if speech is unavailable the call still answers
            him in text instead of sitting silent */
+        ans = window.GuildCompleteSentences ? window.GuildCompleteSentences(ans) : ans;
         sayText(ans, target || agents[0]);
         logLine('agent', ans);
         setLine('Ready');
-        try { speak(ans, target || agents[0]); } catch (e) {}
+        /* the voice starts on the first sentence, not after the whole answer */
+        try {
+          var parts = String(ans).split(/(?<=[.!?\u0964])\s+/).filter(Boolean);
+          if (parts.length > 1) {
+            speak(parts[0], target || agents[0]);
+            var rest = parts.slice(1).join(' ');
+            if (rest) setTimeout(function () { try { speak(rest, target || agents[0]); } catch (e) {} }, 120);
+          } else {
+            speak(ans, target || agents[0]);
+          }
+        } catch (e) {}
+        if (window.__vt) { window.__vt.speechAt = Date.now(); vtShow(); }
       }
       else if (waited > 22000) {
         clearInterval(iv);
