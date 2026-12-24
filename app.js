@@ -1440,14 +1440,14 @@
       return apiChat(cfg, [
         { role: 'system', content: sys },
         { role: 'user', content: 'QUESTION: ' + q + '\n\nSOURCE:\n' + srcText }
-      ], { temperature: 0.2, maxTokens: 220, onRetry: retry }).then(function (t) {
+      ], { temperature: 0.2, maxTokens: 500, onRetry: retry }).then(function (t) {
         var ans = String(t || '').trim();
         if (!ans) return { answer: '', source: srcText, title: src.title, url: src.url, ok: false };
         /* the check is against the source text, never against the model's opinion */
         return apiChat(cfg, [
           { role: 'system', content: 'You compare an ANSWER with a SOURCE. Reply OK only if every fact, number, name and formula in the answer appears in the source. Otherwise reply FIX: followed by a corrected answer in Hinglish that uses only the source.' },
           { role: 'user', content: 'SOURCE:\n' + srcText + '\n\nANSWER:\n' + ans }
-        ], { temperature: 0.1, maxTokens: 220 }).then(function (v) {
+        ], { temperature: 0.1, maxTokens: 500 }).then(function (v) {
           var c = String(v || '').trim();
           if (/^OK\b/i.test(c)) return { answer: ans, source: srcText, title: src.title, url: src.url, ok: true };
           var fix = c.replace(/^FIX\s*[:\-]\s*/i, '').trim();
@@ -1470,6 +1470,18 @@
       return use;
     }).catch(function () { return ''; });
   }
+
+  /* an answer that stops mid-sentence is worse than a shorter one: cut back to
+     the last complete sentence and say so plainly */
+  function completeSentences(t) {
+    var s2 = String(t || '').trim();
+    if (!s2) return '';
+    if (/[.!?\u0964"']$/.test(s2)) return s2;
+    var cut = Math.max(s2.lastIndexOf('.'), s2.lastIndexOf('!'), s2.lastIndexOf('?'), s2.lastIndexOf('\u0964'));
+    if (cut > 40) return s2.slice(0, cut + 1);
+    return s2 + '…';
+  }
+  window.GuildCompleteSentences = completeSentences;
 
   window.GuildCallReply = function (id, text) {
     var p = activeProvider();
@@ -1540,7 +1552,7 @@
       return apiChat(cfg, [
         { role: 'system', content: sys },
         { role: 'user', content: q }
-      ], { temperature: 0.5, maxTokens: 240 }).then(function (t) {
+      ], { temperature: 0.5, maxTokens: 700 }).then(function (t) {
         var ans = String(t || '').trim();
         if (!NAMES_LAW.test(ans)) return ans;
         if (!src) return ans + ' (Yeh verify nahi kar paya.)';
@@ -1565,7 +1577,7 @@
     return apiChat(cfg, [
       { role: 'system', content: identityFor(who) + ' Answer in one or two short sentences, in Hindi written in Roman letters.' },
       { role: 'user', content: String(text || '') }
-    ], { temperature: 0.7, maxTokens: 240 }).then(function (t) { return String(t || '').trim(); });
+    ], { temperature: 0.7, maxTokens: 700 }).then(function (t) { return String(t || '').trim(); });
   };
 
   var api = {
