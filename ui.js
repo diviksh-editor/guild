@@ -24,13 +24,14 @@
     var sws = document.querySelectorAll('.swi');
     for (var i = 0; i < sws.length; i++) sws[i].classList.toggle('on', sws[i].getAttribute('data-view') === tab);
     var bar = $('topSw');
-    if (bar) bar.hidden = (view === 'call');
+    /* a chat carries no tab bar: back, agent, call only */
+    if (bar) bar.hidden = (view === 'call' || view === 'chat');
     document.body.setAttribute('data-view', view);
     window.scrollTo(0, 0);
   }
-  var nav = $('topSw');
-  if (nav) nav.addEventListener('click', function (e) {
-    var b = e.target.closest ? e.target.closest('.swi') : null;
+  /* the switch lives inside each main screen, so the handler is delegated */
+  document.addEventListener('click', function (e) {
+    var b = e.target && e.target.closest ? e.target.closest('.swi') : null;
     if (b) show(b.getAttribute('data-view'));
   });
 
