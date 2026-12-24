@@ -81,7 +81,7 @@
     tr.video.blocks = [{ id: uid('v'), start: 0, dur: dur, label: 'Cut', src: '' }];
     tr.caption.blocks = caps;
     tr.line.blocks = [{ id: uid('l'), start: caps[0].start, dur: r2(caps[caps.length - 1].start + caps[caps.length - 1].dur - caps[0].start), label: 'Pop', fx: (p.style && p.style.entrance) || 'pop' }];
-    if (p.music && p.music.on) tr.music.blocks = [{ id: uid('m'), start: 0, dur: dur, label: 'Bed', src: '' }];
+    if (p.music_gain_db != null || (p.music && p.music.on)) tr.music.blocks = [{ id: uid('m'), start: 0, dur: dur, label: 'Bed', src: '' }];
     if (p.image && p.image.data) tr.image.blocks = [{ id: uid('i'), start: 0, dur: dur, label: p.image.name || 'Image', src: p.image.data }];
 
     var st = { key: key, dur: dur, pps: 0, tracks: tr };
@@ -105,7 +105,7 @@
     /* preview */
     var prev = el('div', 'tlprev');
     var frame = el('div', 'tlframe');
-    var pw = 150, ph = Math.round(pw * aspect[1] / aspect[0]);
+    var pw = 132, ph = Math.round(pw * aspect[1] / aspect[0]);
     frame.style.width = pw + 'px';
     frame.style.height = ph + 'px';
     var ov = el('div', 'tlov');
@@ -221,7 +221,7 @@
       lane.innerHTML = '';
       var blocks = (state.tracks[tr.id].blocks || []).slice().sort(byStart);
       blocks.forEach(function (b) {
-        var node = el('div', 'tlblk ' + tr.kind, b.label || tr.label);
+        var node = el('div', 'tlblk ' + tr.kind, (tr.kind === 'cap' ? (b.text || 'line') : (b.label || tr.label)));
         node.style.left = (b.start * pps) + 'px';
         node.style.width = Math.max(14, b.dur * pps - 1) + 'px';
         node.dataset.id = b.id;
@@ -304,7 +304,7 @@
           if (fx) capEl.classList.add('anim-' + (fx.fx || 'pop'));
           else capEl.classList.remove('anim-pop', 'anim-fade');
           c.words.forEach(function (w, i) {
-            var sp = el('span', i === k ? 'on' : '', w + ' ');
+            var sp = el('span', i === k ? 'on' : '', w);
             if (i === k) sp.style.color = accent;
             capEl.appendChild(sp);
           });
