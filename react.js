@@ -308,10 +308,15 @@
 
   /* test hook: ?react=quill:thinking,compass:done — for screenshots and demos */
   var m = /[?&]react=([^&]+)/.exec(location.search || '');
-  if (m) {
+  /* off unless debug is switched on, and only for known agents: a crafted value
+     used to reach the DOM as a selector and throw */
+  var REACT_OK = { anvil: 1, compass: 1, quill: 1, lens: 1, reel: 1, echo: 1, reed: 1, assay: 1, tally: 1, finder: 1 };
+  if (m && window.GuildDbgOn && window.GuildDbgOn()) {
     m[1].split(',').forEach(function (pair) {
       var bits = pair.split(':');
-      if (bits[0]) setTimeout(function () { window.GuildReact(bits[0], bits[1] || 'idle'); }, 400);
+      var id = String(bits[0] || '').replace(/[^a-z]/gi, '');
+      var st = String(bits[1] || 'idle').replace(/[^a-z]/gi, '');
+      if (REACT_OK[id]) setTimeout(function () { try { window.GuildReact(id, st || 'idle'); } catch (e) {} }, 400);
     });
   }
 })();
