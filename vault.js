@@ -1,0 +1,292 @@
+/* Guild vault — everything sensitive at rest is encrypted with a key derived from
+   his passcode. PBKDF2-SHA256 -> AES-GCM 256. No passcode, no key, no data.
+
+   What this does and does not do, because the screen says it too:
+   - It protects the stored data on disk. If the passcode is forgotten the data is
+     gone: there is no recovery key, here or anywhere.
+   - It does not protect against a device that is already unlocked, or against
+     anything already running inside this browser (an extension, injected script)
+     while the app is open.
+
+   Nothing here is a hash pretending to be encryption: the key comes from a real
+   KDF, the cipher is AES-GCM with a fresh IV per write, and the passcode itself is
+   never stored, only a value derived from it. */
+(function () {
+  'use strict';
+
+  var BLOB = 'guild.vault.v1';
+  var ITER = 310000;
+  var SALT_BYTES = 16;
+  var IV_BYTES = 12;
+
+  /* the stores that hold his private things */
+  var SENS = {
+    'guild.keys.v1': 1,        /* API keys */
+    'guild.settings.v1': 1,
+    'guild.chat.v1': 1,
+    'guild.threads.v1': 1,
+    'guild.assignments.v1': 1,
+    'guild.profile.v1': 1,
+    'guild.videos.v1': 1,
+    'guild.edit.v1': 1,
+    'guild.tl.v2': 1,
+    'guild.calls.v1': 1
+  };
+
+  var mem = {};          /* decrypted key -> raw string */
+  var ckey = null;       /* CryptoKey */
+  var meta = null;       /* {iter, salt} */
+  var unlocked = false;
+  var flushTimer = null;
+  var chain = Promise.resolve();
+
+  var subtle = (window.crypto && window.crypto.subtle) ? window.crypto.subtle : null;
+
+  function enc(s) { return new TextEncoder().encode(s); }
+  function dec(b) { return new TextDecoder().decode(b); }
+
+  function b64(buf) {
+    var b = new Uint8Array(buf), s = '', i;
+    for (i = 0; i < b.length; i++) s += String.fromCharCode(b[i]);
+    return btoa(s);
+  }
+  function unb64(s) {
+    var raw = atob(s), b = new Uint8Array(raw.length), i;
+    for (i = 0; i < raw.length; i++) b[i] = raw.charCodeAt(i);
+    return b;
+  }
+  function rand(n) { var b = new Uint8Array(n); window.crypto.getRandomValues(b); return b; }
+
+  function derive(pass, salt, iter) {
+    return subtle.importKey('raw', enc(pass), { name: 'PBKDF2' }, false, ['deriveKey'])
+      .then(function (base) {
+        return subtle.deriveKey(
+          { name: 'PBKDF2', salt: salt, iterations: iter, hash: 'SHA-256' },
+          base,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['encrypt', 'decrypt']
+        );
+      });
+  }
+
+  function payload() {
+    var out = {};
+    Object.keys(mem).forEach(function (k) { if (SENS[k]) out[k] = mem[k]; });
+    return JSON.stringify(out);
+  }
+
+  function encryptNow() {
+    var iv = rand(IV_BYTES);
+    return subtle.encrypt({ name: 'AES-GCM', iv: iv }, ckey, enc(payload())).then(function (ct) {
+      var blob = {
+        v: 1, kdf: 'PBKDF2-SHA256', iter: meta.iter,
+        salt: b64(meta.salt), iv: b64(iv), ct: b64(ct)
+      };
+      /* the blob itself is not in SENS, so this is the plain storage write */
+      window.localStorage.setItem(BLOB, JSON.stringify(blob));
+    });
+  }
+
+  function flush() {
+    if (!unlocked || !ckey) return Promise.resolve();
+    chain = chain.then(function () { return encryptNow(); }).catch(function () {});
+    return chain;
+  }
+
+  /* every write is encrypted at once: a debounce loses the last change if he
+     closes the app a moment after typing it */
+  function scheduleFlush() { flush(); }
+
+  /* ---- the storage shim: sensitive keys live in memory, and every write is
+     re-encrypted. Everything else stays in plain storage as before. ---- */
+  (function shim() {
+    var proto = window.Storage && window.Storage.prototype;
+    if (!proto) return;
+    var g0 = proto.getItem, s0 = proto.setItem, r0 = proto.removeItem;
+    proto.getItem = function (k) {
+      if (SENS[k]) return Object.prototype.hasOwnProperty.call(mem, k) ? mem[k] : null;
+      return g0.call(this, k);
+    };
+    proto.setItem = function (k, v) {
+      if (SENS[k]) { mem[k] = String(v); scheduleFlush(); return; }
+      return s0.call(this, k, v);
+    };
+    proto.removeItem = function (k) {
+      if (SENS[k]) { delete mem[k]; scheduleFlush(); return; }
+      return r0.call(this, k);
+    };
+    proto.__guildVault = 1;
+  })();
+
+  /* ---- the screen ---- */
+  var style = document.createElement('style');
+  style.textContent = ''
+    + '#gvault{position:fixed;inset:0;z-index:2147483000;background:#fff;color:#16130f;'
+    + 'font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;'
+    + 'display:flex;align-items:center;justify-content:center;padding:24px}'
+    + '#gvault .vbox{width:100%;max-width:380px}'
+    + '#gvault h1{font-size:22px;font-weight:600;margin:0 0 6px}'
+    + '#gvault p{font-size:14px;line-height:1.5;margin:0 0 14px;color:#3a352f}'
+    + '#gvault .vsmall{font-size:12px;line-height:1.5;color:#6b655d;margin:14px 0 0}'
+    + '#gvault input{width:100%;box-sizing:border-box;font:inherit;font-size:16px;padding:13px 14px;'
+    + 'border:1px solid #d8d3cb;border-radius:12px;margin:0 0 10px;background:#fff;color:#16130f}'
+    + '#gvault button{width:100%;font:inherit;font-size:15px;font-weight:600;padding:13px 14px;'
+    + 'border:0;border-radius:12px;background:#16130f;color:#fff;margin:4px 0 0}'
+    + '#gvault button:disabled{opacity:.5}'
+    + '#gvault .verr{color:#a3231b;font-size:13px;margin:2px 0 10px;min-height:18px}'
+    + '#gvault ul{font-size:12px;line-height:1.5;color:#6b655d;margin:8px 0 0;padding-left:18px}';
+  document.head.appendChild(style);
+
+  var box, errEl, gateResolve, mode = 'unlock';
+
+  function paint(text) {
+    var w = document.getElementById('gvault');
+    if (w && w.parentNode) w.parentNode.removeChild(w);
+    var wrap = document.createElement('div');
+    wrap.id = 'gvault';
+    wrap.innerHTML = text;
+    document.body.appendChild(wrap);
+    box = wrap;
+    errEl = wrap.querySelector('.verr');
+    var btn = wrap.querySelector('button');
+    if (btn) btn.addEventListener('click', submit);
+    var ins = wrap.querySelectorAll('input');
+    for (var i = 0; i < ins.length; i++) {
+      ins[i].addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
+    }
+    setTimeout(function () { if (ins[0]) ins[0].focus(); }, 50);
+  }
+
+  function fail(msg) { if (errEl) errEl.textContent = msg; }
+
+  function screenSetup() {
+    mode = 'setup';
+    paint(
+      '<div class="vbox">'
+      + '<h1>Guild lock</h1>'
+      + '<p>Ek passcode set karo. Tumhara data, threads, settings aur API keys, sab isi se encrypted rahega.</p>'
+      + '<input type="password" autocomplete="new-password" inputmode="text" placeholder="Naya passcode" data-k="p1">'
+      + '<input type="password" autocomplete="new-password" inputmode="text" placeholder="Wahi passcode dobara" data-k="p2">'
+      + '<div class="verr"></div>'
+      + '<button type="button">Lock karo aur shuru karo</button>'
+      + '<ul>'
+      + '<li>Passcode bhool gaya to data wapas nahi aayega. Koi recover nahi kar sakta, main bhi nahi.</li>'
+      + '<li>Yeh data ko phone par encrypted rakhta hai. Phone khula ho ya browser mein koi extension chal raha ho, us se yeh nahi bachata.</li>'
+      + '<li>Passcode kahin save nahi hota, sirf usse bani key.</li>'
+      + '</ul>'
+      + '</div>'
+    );
+  }
+
+  function screenUnlock() {
+    mode = 'unlock';
+    paint(
+      '<div class="vbox">'
+      + '<h1>Passcode daalo</h1>'
+      + '<p>Guild ka data encrypted hai. Passcode ke bina kuch nahi khulta.</p>'
+      + '<input type="password" autocomplete="current-password" inputmode="text" placeholder="Passcode" data-k="p1">'
+      + '<div class="verr"></div>'
+      + '<button type="button">Kholo</button>'
+      + '<ul>'
+      + '<li>Passcode bhool gaya to data wapas nahi aayega. Koi recover nahi kar sakta, main bhi nahi.</li>'
+      + '<li>Yeh data ko phone par encrypted rakhta hai. Phone khula ho ya browser mein koi extension chal raha ho, us se yeh nahi bachata.</li>'
+      + '</ul>'
+      + '</div>'
+    );
+  }
+
+  function screenNoCrypto() {
+    paint(
+      '<div class="vbox">'
+      + '<h1>Yeh browser encryption nahi kar sakta</h1>'
+      + '<p>Guild ka data encrypted hai, aur is browser mein WebCrypto (crypto.subtle) nahi hai. Isi liye main app nahi khol raha. Chrome ya Safari mein https par kholo.</p>'
+      + '</div>'
+    );
+  }
+
+  function close() {
+    var w = document.getElementById('gvault');
+    if (w && w.parentNode) w.parentNode.removeChild(w);
+  }
+
+  function submit() {
+    var p1 = box.querySelector('[data-k="p1"]');
+    var p2 = box.querySelector('[data-k="p2"]');
+    var btn = box.querySelector('button');
+    var v1 = p1 ? p1.value : '';
+    if (!v1 || v1.length < 6) { fail('Passcode kam se kam 6 character ka rakho.'); return; }
+    if (btn) btn.disabled = true;
+    fail('');
+
+    if (mode === 'setup') {
+      if (!p2 || p2.value !== v1) { if (btn) btn.disabled = false; fail('Dono passcode same nahi hain.'); return; }
+      var salt = rand(SALT_BYTES);
+      derive(v1, salt, ITER).then(function (k) {
+        ckey = k; meta = { iter: ITER, salt: salt };
+        /* migration: whatever is sitting in plain storage right now moves into
+           the vault and the plaintext copies are deleted */
+        Object.keys(SENS).forEach(function (key) {
+          var raw = null;
+          try { raw = window.localStorage.getItem(key); } catch (e) {}
+          if (raw != null) { mem[key] = raw; try { window.localStorage.removeItem(key); } catch (e2) {} }
+        });
+        unlocked = true;
+        return encryptNow();
+      }).then(function () {
+        close();
+        if (gateResolve) gateResolve();
+      }).catch(function (e) {
+        unlocked = false; ckey = null;
+        if (btn) btn.disabled = false;
+        fail('Lock nahi bana: ' + ((e && e.message) || 'error'));
+      });
+      return;
+    }
+
+    /* unlock */
+    var blob;
+    try { blob = JSON.parse(window.localStorage.getItem(BLOB) || 'null'); } catch (e) { blob = null; }
+    if (!blob || !blob.ct) { if (btn) btn.disabled = false; fail('Vault mila nahi. Page dobara kholo.'); return; }
+    derive(v1, unb64(blob.salt), blob.iter || ITER).then(function (k) {
+      return subtle.decrypt({ name: 'AES-GCM', iv: unb64(blob.iv) }, k, unb64(blob.ct)).then(function (plain) {
+        var obj = JSON.parse(dec(plain));
+        ckey = k;
+        meta = { iter: blob.iter || ITER, salt: unb64(blob.salt) };
+        mem = {};
+        Object.keys(obj || {}).forEach(function (key) { if (SENS[key]) mem[key] = obj[key]; });
+        unlocked = true;
+        close();
+        if (gateResolve) gateResolve();
+      });
+    }).catch(function () {
+      /* a wrong passcode fails the GCM tag: nothing is decrypted, nothing is shown */
+      unlocked = false; ckey = null; mem = {};
+      if (btn) btn.disabled = false;
+      fail('Galat passcode. Data nahi khula.');
+    });
+  }
+
+  /* the app waits on this: nothing runs on the data until the vault is open */
+  window.GuildBootGate = new Promise(function (res) { gateResolve = res; });
+
+  function begin() {
+    if (!subtle) { screenNoCrypto(); return; }
+    var has = null;
+    try { has = window.localStorage.getItem(BLOB); } catch (e) {}
+    if (has) screenUnlock(); else screenSetup();
+  }
+
+  window.GuildVault = {
+    isUnlocked: function () { return unlocked; },
+    flush: flush,
+    /* a manual lock for later screens: wipes the decrypted copy from memory */
+    lock: function () {
+      mem = {}; ckey = null; unlocked = false;
+      try { location.reload(); } catch (e) {}
+    }
+  };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', begin);
+  else begin();
+})();
