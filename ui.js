@@ -9,9 +9,25 @@
     reel: ['Reel', 'video', 'not connected yet'],
     echo: ['Echo', 'voice', 'makes the audio'],
     reed: ['Reed', 'audio', 'checks audio files'],
-    assay: ['Assay', 'checker', 'checks the work']
+    assay: ['Assay', 'checker', 'checks the work'],
+    tally: ['Tally', 'analytics', 'reads the numbers']
   };
   function $(id) { return document.getElementById(id); }
+  /* agents without face art show their initial, so nothing looks broken */
+  function faceFallback(id) {
+    var name = (DESK[id] || [id])[0] || id;
+    var letter = String(name).charAt(0).toUpperCase();
+    var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">'
+      + '<rect width="64" height="64" rx="14" fill="#f2efeb"/>'
+      + '<text x="32" y="43" font-family="Inter,Arial,sans-serif" font-size="30" font-weight="600" fill="#16130f" text-anchor="middle">' + letter + '</text></svg>';
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+  }
+  function setFace(img, id) {
+    if (!img) return;
+    img.onerror = function () { img.onerror = null; img.src = faceFallback(id); };
+    img.src = id + '-hi.webp?v=2';
+  }
+
 
   /* ---------- pages ---------- */
   function show(view) {
@@ -43,7 +59,7 @@
     var name = $('deskName');
     if (name) name.textContent = d[0];
     var hi = $('hdrImg');
-    if (hi) hi.src = id + '-hi.webp?v=2';
+    if (hi) setFace(hi, id);
     var fb = $('faceBig');
     if (fb) { var fbi = fb.querySelector('img'); if (fbi) fbi.src = id + '-hi.webp?v=2'; fb.hidden = true; }
     if (window.GuildOpenThread) window.GuildOpenThread(id);
@@ -217,7 +233,7 @@
     faceFrom = fromEl || null;
     if (fbigImg) {
       fbigImg.hidden = false;
-      fbigImg.src = faceAgent + '-hi.webp?v=2';
+      setFace(fbigImg, faceAgent);
     }
     stopVideo();
     faceRig = buildRig(faceAgent);
@@ -342,10 +358,10 @@
   function bootFace() {
     var id = window.GuildDeskId || 'anvil';
     var hi = $('hdrImg');
-    if (hi && hi.getAttribute('src') !== id + '-hi.webp?v=2') hi.src = id + '-hi.webp?v=2';
+    if (hi) setFace(hi, id);
     var fb = $('faceBig');
     var fbi = fb ? fb.querySelector('img') : null;
-    if (fbi) fbi.src = id + '-hi.webp?v=2';
+    if (fbi) setFace(fbi, id);
   }
   bootFace();
   window.GuildBootFace = bootFace;
