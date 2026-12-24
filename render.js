@@ -253,7 +253,7 @@
       var stream = canvas.captureStream(fps);
       if (audioCtx && audioNodes.length) {
         var dest = audioCtx.createMediaStreamDestination();
-        audioNodes.forEach(function (n) { n.connect(dest); });
+        audioNodes.forEach(function (n) { try { n.connect(dest); } catch (e) {} });
         dest.stream.getAudioTracks().forEach(function (tr) { stream.addTrack(tr); });
       }
       mime = pickMime(stream.getAudioTracks().length > 0);
@@ -332,6 +332,11 @@
     open: function (input) {
       try {
         src = input || {};
+        /* a fresh context per open: leftover nodes from the last render belong
+           to a closed context and connecting them throws */
+        audioNodes = [];
+        if (audioCtx && audioCtx.close) { try { audioCtx.close(); } catch (e) {} }
+        audioCtx = null;
         var size = (src.job && src.job.size) || [1080, 1920];
         /* capped on purpose: wasm-free or not, a phone does not want 1080p in a tab */
         var capH = 960;
