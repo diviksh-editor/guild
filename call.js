@@ -195,7 +195,7 @@
 
   function send(text) {
     var job = $('job');
-    if (!job || !text) return;
+    if (!text) return;
     var target = namedAgent(text);
     if (target) {
       if (window.GuildDesk) window.GuildDesk(target);
@@ -209,57 +209,56 @@
     setLine('Soch raha hoon…');
     var sayEl = document.getElementById('callSay');
     if (sayEl) { sayEl.textContent = 'You: ' + String(text || '').slice(0, 200); sayEl.classList.add('on'); }
-    job.value = text;
-    job.dispatchEvent(new Event('input', { bubbles: true }));
-    window.GuildVoiceTurn = true;
-    var btn = $('send');
-    if (btn) btn.click();
-    vt().sent = Date.now();
-    var waited = 0;
+    /* his line goes into the thread as a record */
+    try { if (window.GuildMsg) window.GuildMsg({ who: 'me', text: String(text) }); } catch (e) {}
     var sentAt = Date.now();
-    var iv = setInterval(function () {
-      waited += 700;
-      /* the app marks every reply it adds; that is the truth, the DOM is only
-         a fallback for a reply rendered before this poll started */
-      var lr = window.GuildLastReply;
-      /* only a reply made after this question counts: an older bubble is not
-         an answer to it */
-      var ans = (lr && lr.at >= sentAt && lr.text) ? String(lr.text) : '';
-      if (ans) {
-        clearInterval(iv);
-        window.GuildVoiceTurn = false;
-        if (vt().sent) vt().tok = (Date.now() - vt().sent) / 1000;
-        reactAll('done'); setTimeout(function () { reactAll('idle'); }, 2600);
-        vtShow();
-        /* the words come first: if speech is unavailable the call still answers
-           him in text instead of sitting silent */
-        ans = window.GuildCompleteSentences ? window.GuildCompleteSentences(ans) : ans;
-        sayText(ans, target || agents[0]);
-        logLine('agent', ans);
-        setLine('Ready');
-        /* the voice starts on the first sentence, not after the whole answer */
-        try {
-          var parts = String(ans).split(/(?<=[.!?\u0964])\s+/).filter(Boolean);
-          if (parts.length > 1) {
-            speak(parts[0], target || agents[0]);
-            var rest = parts.slice(1).join(' ');
-            if (rest) setTimeout(function () { try { speak(rest, target || agents[0]); } catch (e) {} }, 120);
-          } else {
-            speak(ans, target || agents[0]);
-          }
-        } catch (e) {}
-        if (window.__vt) { window.__vt.speechAt = Date.now(); vtShow(); }
+    window.__vt = window.__vt || {};
+    window.__vt.sent = sentAt;
+    var spoken = 0;
+    function onDelta(sofar) {
+      var el = document.getElementById('callSay');
+      if (el) { el.textContent = (NAMES[target || agents[0]] || 'Agent') + ': ' + String(sofar).slice(0, 400); el.classList.add('on'); }
+      if (!spoken) {
+        var m = String(sofar).match(/^[\s\S]*?[.!?\u0964]/);
+        if (m && m[0].trim().length > 12) {
+          spoken = 1;
+          window.__vt.firstSentenceAt = Date.now();
+          window.__vt.gapFirstSentence = (window.__vt.firstSentenceAt - sentAt) / 1000;
+          try { speak(m[0].trim(), target || agents[0]); } catch (e) {}
+        }
       }
-      else if (waited > 22000) {
-        clearInterval(iv);
-        window.GuildVoiceTurn = false;
-        reactAll('sad');
-        setTimeout(function () { reactAll('idle'); }, 3000);
-        sayText('Jawab nahi aaya. Dobara bolo ya neeche type karo.', target || agents[0]);
-        setLine('Jawab nahi aaya');
-        focusType();
+    }
+    function finish(ans) {
+      ans = window.GuildCompleteSentences ? window.GuildCompleteSentences(ans) : ans;
+      var el = document.getElementById('callSay');
+      if (el) { el.textContent = (NAMES[target || agents[0]] || 'Agent') + ': ' + String(ans).slice(0, 400); el.classList.add('on'); }
+      logLine('agent', ans);
+      setLine('Ready');
+      reactAll('done'); setTimeout(function () { reactAll('idle'); }, 2200);
+      window.__vt.totalAt = Date.now();
+      window.__vt.gapTotal = (Date.now() - sentAt) / 1000;
+      if (!spoken) { try { speak(ans, target || agents[0]); } catch (e) {} }
+      else {
+        /* the rest of the answer follows the sentence already speaking */
+        var parts = String(ans).split(/(?<=[.!?\u0964])\s+/).filter(Boolean);
+        var rest = parts.slice(1).join(' ');
+        if (rest) setTimeout(function () { try { speak(rest, target || agents[0]); } catch (e) {} }, 150);
       }
-    }, 700);
+      vtShow();
+      try { if (window.GuildMsg) window.GuildMsg({ who: 'guild', label: NAMES[target || agents[0]] || 'Agent', text: ans, noVoice: true }); } catch (e) {}
+    }
+    if (window.GuildCallStream) {
+      window.GuildCallStream(target || agents[0], text, onDelta).then(finish).catch(function (e) {
+        finish('Jawab nahi aaya. Dobara bolo ya type karo.');
+        if (window.GuildDbg) window.GuildDbg('call stream: ' + ((e && e.message) || e));
+      });
+    } else if (job) {
+      job.value = text;
+      job.dispatchEvent(new Event('input', { bubbles: true }));
+      window.GuildVoiceTurn = true;
+      var btn = $('send');
+      if (btn) btn.click();
+    }
   }
 
   var spkTimer = null;
