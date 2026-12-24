@@ -876,28 +876,46 @@ body.editing .dock, body.editing .topsw { display: none; }
 .tlwrap { padding: 0 0 90px; }
 .tlprev { display: flex; justify-content: center; padding: 2px 0 10px; }
 .tlframe { position: relative; border-radius: 14px; background: linear-gradient(160deg, #2b3138, #0f1114); overflow: hidden; }
+.tlov { position: absolute; inset: 0; }
+.tlov img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.tlovph { position: absolute; inset: 12px; border: 1px dashed rgba(255,255,255,.35); border-radius: 8px; color: rgba(255,255,255,.65); font: 600 9px/1.2 Inter, sans-serif; display: flex; align-items: center; justify-content: center; text-align: center; padding: 4px; }
 .tlcap { position: absolute; left: 8px; right: 8px; text-align: center; font: 700 12px/1.15 Inter, sans-serif; }
-.tlbar { display: flex; align-items: center; gap: 10px; padding: 0 16px 10px; }
-.tlplay { width: 44px; height: 44px; border-radius: 22px; border: 0; background: #16130f; color: #fff; font: 600 14px/1 Inter, sans-serif; }
+.tlcap span { display: inline-block; }
+.tlcap.anim-pop span.on { animation: tlpop .16s ease-out; }
+.tlcap.anim-fade span.on { animation: tlfade .18s ease-out; }
+@keyframes tlpop { from { transform: scale(1.35); opacity: .3; } to { transform: scale(1); opacity: 1; } }
+@keyframes tlfade { from { opacity: .15; } to { opacity: 1; } }
+.tlbar { display: flex; align-items: center; gap: 10px; padding: 0 16px 8px; }
+.tlplay { width: 42px; height: 42px; border-radius: 21px; border: 0; background: #16130f; color: #fff; font: 600 13px/1 Inter, sans-serif; }
 .tltime { font: 600 13px/1 Inter, sans-serif; color: #16130f; }
 .tlzoom { margin-left: auto; display: flex; gap: 6px; }
-.tlzoom button { width: 36px; height: 36px; border-radius: 10px; border: 1px solid #e4e0da; background: #fff; color: #16130f; font: 600 17px/1 Inter, sans-serif; }
+.tlzoom button { width: 34px; height: 34px; border-radius: 10px; border: 1px solid #e4e0da; background: #fff; color: #16130f; font: 600 17px/1 Inter, sans-serif; }
 .tlscroll { overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 0 16px 4px; }
 .tlinner { position: relative; }
 .tlruler { position: relative; height: 18px; }
-.tlruler i { position: absolute; top: 0; width: 1px; height: 6px; background: #d9d4cc; }
-.tlruler b { position: absolute; top: 7px; font: 500 9px/1 Inter, sans-serif; color: #8b857c; }
-.tltrack { position: relative; height: 42px; margin: 6px 0; border-radius: 10px; background: #efece7; }
-.tltag { position: absolute; left: 6px; top: 5px; z-index: 3; font: 600 9px/1 Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #8b857c; pointer-events: none; }
-.tlblk { position: absolute; top: 17px; height: 20px; border-radius: 6px; overflow: hidden; font: 600 9px/20px Inter, sans-serif; padding: 0 5px; white-space: nowrap; text-overflow: ellipsis; }
+.tlruler i { position: absolute; top: 0; width: 1px; height: 5px; background: #d9d4cc; }
+.tlruler b { position: absolute; top: 6px; font: 500 9px/1 Inter, sans-serif; color: #8b857c; }
+.tltrack { position: relative; height: 38px; margin: 4px 0; border-radius: 9px; background: #efece7; }
+.tllane { position: absolute; inset: 0; }
+.tltag { position: absolute; left: 6px; top: 4px; z-index: 3; font: 600 8px/1 Inter, sans-serif; letter-spacing: .07em; text-transform: uppercase; color: #8b857c; pointer-events: none; }
+.tlblk { position: absolute; top: 14px; height: 20px; border-radius: 6px; overflow: hidden; font: 600 9px/20px Inter, sans-serif; padding: 0 5px; white-space: nowrap; text-overflow: ellipsis; }
 .tlblk.clip { background: #16130f; color: #fff; }
+.tlblk.media { background: #4a5560; color: #fff; }
+.tlblk.fx { background: #FFD400; color: #16130f; }
 .tlblk.cap { background: #fff; color: #16130f; border: 1px solid #ded8cf; }
+.tlblk.audio { background: #c9d6cd; color: #16130f; }
 .tlblk.on { box-shadow: inset 0 0 0 2px #FFD400; }
 .tlblk.pick { box-shadow: inset 0 0 0 2px #16130f; }
+.tladd { position: absolute; left: 4px; top: 11px; height: 18px; border: 1px dashed #c9c3b9; background: transparent; border-radius: 6px; color: #8b857c; font: 600 9px/1 Inter, sans-serif; padding: 0 8px; }
 .tlhead { position: absolute; top: 0; bottom: 0; width: 2px; background: #e0322c; z-index: 4; pointer-events: none; }
 .tlsel { margin: 10px 16px 0; padding: 10px 12px; border-radius: 12px; background: #fff; border: 1px solid #e4e0da; }
 .tlselh { font: 600 10px/1.2 Inter, sans-serif; letter-spacing: .06em; text-transform: uppercase; color: #8b857c; margin-bottom: 8px; }
-.tlsel input { width: 100%; box-sizing: border-box; border: 0; background: #f4f1ec; border-radius: 8px; padding: 9px 10px; font: 600 14px/1.2 Inter, sans-serif; color: #16130f; }
-.tlmini { margin-top: 8px; border: 1px solid #e4e0da; background: #fff; border-radius: 8px; padding: 7px 12px; font: 600 12px/1 Inter, sans-serif; color: #16130f; }
-.tltools { display: flex; gap: 8px; padding: 12px 16px 0; flex-wrap: wrap; }
-.tltools button { flex: 1 1 auto; min-width: 96px; height: 42px; border-radius: 12px; border: 1px solid #e4e0da; background: #fff; font: 600 13px/1 Inter, sans-serif; color: #16130f; }
+.tlsel input[type=text] { width: 100%; box-sizing: border-box; border: 0; background: #f4f1ec; border-radius: 8px; padding: 9px 10px; font: 600 14px/1.2 Inter, sans-serif; color: #16130f; }
+.tlseg { display: flex; gap: 6px; margin-top: 8px; }
+.tlseg button { flex: 1; height: 34px; border-radius: 9px; border: 1px solid #e4e0da; background: #fff; font: 600 12px/1 Inter, sans-serif; color: #16130f; }
+.tlseg button.on { background: #16130f; color: #fff; border-color: #16130f; }
+.tlfile { display: inline-block; margin-top: 8px; border: 1px solid #e4e0da; background: #fff; border-radius: 9px; padding: 9px 12px; font: 600 12px/1 Inter, sans-serif; color: #16130f; }
+.tlbtns { display: flex; gap: 6px; margin-top: 8px; }
+.tlmini { flex: 1; border: 1px solid #e4e0da; background: #fff; border-radius: 9px; padding: 9px 6px; font: 600 12px/1 Inter, sans-serif; color: #16130f; }
+.tltools { display: flex; gap: 6px; padding: 12px 16px 0; flex-wrap: wrap; }
+.tltools button { flex: 1 1 40%; min-width: 80px; height: 40px; border-radius: 12px; border: 1px solid #e4e0da; background: #fff; font: 600 13px/1 Inter, sans-serif; color: #16130f; }
