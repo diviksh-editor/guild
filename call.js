@@ -370,6 +370,10 @@
       vtShow();
       try { if (window.GuildMsg) window.GuildMsg({ who: 'guild', label: NAMES[target || agents[0]] || 'Agent', text: ans, noVoice: true }); } catch (e) {}
     }
+    /* work that belongs to another desk is named, not improvised: the same rule
+       the thread follows, so a call cannot invent a role either */
+    var off = window.GuildOutOfScope ? window.GuildOutOfScope(target || agents[0], text) : '';
+    if (off) { finish(off); return; }
     if (window.GuildCallStream) {
       window.GuildCallStream(target || agents[0], text, onDelta).then(finish).catch(function (e) {
         finish('Jawab nahi aaya. Dobara bolo ya type karo.');
