@@ -345,15 +345,22 @@
     if (box) { box.innerHTML = ''; box.appendChild(el('h2', 'rdtitle', 'Export')); box.appendChild(el('p', 'rdline', message)); var b = el('button', 'btn ghost wide', 'Back'); b.type = 'button'; b.addEventListener('click', function () { paintSheet('setup'); }); box.appendChild(b); }
   }
 
-  function finish() {
+  async function finish() {
     var type = (rec && rec.mimeType) || 'video/webm';
-    /* the project had sound but the file does not: say it, in one line */
-    /* the project asked for sound if it has voice or music blocks at all — not
-       only if the graph happened to build: a silent file with no explanation is
-       the one thing that must never reach him */
+    /* The project asked for sound if it has voice or music blocks at all, and
+       rec.mimeType LIES: this Chrome reported "avc1.420020,opus" for a file that
+       ffprobe shows as one h264 stream with no audio at all. So look inside the
+       file: an mp4 carrying sound has a 'soun' handler box. */
     var wantedAudio = (blocksOf('voice').length + blocksOf('music').length) > 0 || audioNodes.length > 0;
-    var gotAudio = /opus|mp4a|aac/i.test(String(type));
-    var audioMissing = wantedAudio && !gotAudio;
+    var audioMissing = false;
+    if (wantedAudio) {
+      try {
+        var headBytes = new Uint8Array(await new Blob(chunks, { type: type }).slice(0, 262144).arrayBuffer());
+        var hs = '';
+        for (var hi = 0; hi < headBytes.length; hi++) hs += String.fromCharCode(headBytes[hi]);
+        audioMissing = hs.indexOf('soun') < 0;
+      } catch (e) { audioMissing = false; }
+    }
     if (!chunks.length) {
       return fail('The recorder returned an empty file. That happens when the phone cannot encode this size; try again, and if it repeats tell me and I will drop the working size.');
     }
