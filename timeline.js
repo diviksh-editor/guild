@@ -228,7 +228,9 @@
       try {
         var vt = (state && state.tracks && state.tracks.video && state.tracks.video.blocks) || [];
         var it = (state && state.tracks && state.tracks.image && state.tracks.image.blocks) || [];
-        hasMedia = (vt.length + it.length) > 0;
+        var ct = (state && state.tracks && state.tracks.caption && state.tracks.caption.blocks) || [];
+        /* a caption-only cut is a real video (words on a card), so it can export */
+        hasMedia = (vt.length + it.length + ct.length) > 0;
       } catch (e) { hasMedia = false; }
       if (!hasMedia) { if (window.GuildToast) window.GuildToast('Timeline khaali hai — pehle video ya image daalo'); return; }
       window.GuildRender.open({ job: job(), tracks: state.tracks, preset: preset(), duration: state.dur });
