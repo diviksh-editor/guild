@@ -190,11 +190,20 @@
        the video silently and say the sound is missing — a webm attempt here
        returned an empty file, and an unlabelled webm will not open in his
        gallery. Silent-but-playable beats a file that does not exist. */
-    var list = hasAudio
-      ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-         'video/mp4;codecs=avc1.42E01E',
-         'video/mp4']
-      : ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+    /* The chain, in the order that matters: (1) mp4 with avc1 + aac, the pair a
+       phone actually has; (2) webm vp8 + opus, a real file with real sound for
+       browsers, WhatsApp and YouTube even though a gallery may not open it;
+       (3) silent mp4, which always plays, with the sentence that says so. */
+    var list;
+    if (forcedSilent) {
+      list = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+    } else if (hasAudio) {
+      list = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+              'video/webm;codecs=vp8,opus',
+              'video/webm;codecs=vp9,opus'];
+    } else {
+      list = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
+    }
     for (var i = 0; i < list.length; i++) {
       if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(list[i])) return list[i];
     }
@@ -209,6 +218,7 @@
 
   var phase = 'setup';
   var audioPrep = null, audioDone = false;
+  var forcedSilent = false;
   function paintSheet(state, note) {
     phase = state;
     if (!sheet) return;
@@ -362,6 +372,14 @@
       } catch (e) { audioMissing = false; }
     }
     if (!chunks.length) {
+      /* a container the encoder cannot fill must not end the render: fall back to
+         the silent mp4, which always plays, and say the sound is missing */
+      if (!forcedSilent && wantedAudio) {
+        forcedSilent = true;
+        audioDone = true;
+        try { rec = null; } catch (e) {}
+        return start();
+      }
       return fail('The recorder returned an empty file. That happens when the phone cannot encode this size; try again, and if it repeats tell me and I will drop the working size.');
     }
     var blob = new Blob(chunks, { type: type });
@@ -379,11 +397,15 @@
     var vid = document.createElement('video');
     vid.src = url; vid.controls = true; vid.setAttribute('playsinline', ''); vid.className = 'rdvid';
     box.appendChild(vid);
-    if (audioMissing) {
-      var warn = el('p', 'rdline', 'Video ban gaya, par awaaz file mein nahi aayi — yeh phone is size par sound encode nahi kar paya. Video chalu hai, download kar sakte ho.');
-      warn.style.color = '#8a4a2c';
-      box.appendChild(warn);
-    }
+    /* one short line, every time, saying what this file actually is */
+    var isWebm = /webm/i.test(String(type));
+    var kind = el('p', 'rdline', audioMissing
+      ? 'MP4 · awaaz file mein nahi aayi — video chalu hai, download kar sakte ho.'
+      : (isWebm
+        ? 'WebM · awaaz file mein hai. WhatsApp, YouTube aur browser chalate hain; gallery shayad nahi.'
+        : 'MP4 · awaaz file mein hai.'));
+    if (audioMissing) kind.style.color = '#8a4a2c';
+    box.appendChild(kind);
     var dl = document.createElement('a');
     dl.className = 'btn wide';
     dl.href = url;
@@ -395,7 +417,7 @@
           who: 'guild', label: 'Reel', noVoice: true,
           text: audioMissing
             ? ('Video taiyaar hai — ' + dur.toFixed(1) + 's, par awaaz file mein nahi aayi. Video chalu hai.')
-            : ('Video taiyaar hai — ' + dur.toFixed(1) + 's. Neeche se download karo, ya Edit se dobara khol lo.'),
+            : ('Video taiyaar hai — ' + dur.toFixed(1) + 's' + (/webm/i.test(String(type)) ? ' (WebM, awaaz ke saath)' : '') + '. Neeche se download karo, ya Edit se dobara khol lo.'),
           videoUrl: url
         });
       }
