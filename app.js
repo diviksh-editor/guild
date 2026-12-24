@@ -2084,10 +2084,12 @@
   function renderProviders() {
     var box = $('plist');
     box.innerHTML = '';
-    var hidden = [];
-    Object.keys(PROVIDERS).forEach(function (id) {
-      /* Groq is the one he uses; anything with a saved key stays open, the rest wait behind one line */
-      if (id !== 'groq' && !state.keys[id] && !showAllProviders) { hidden.push(id); return; }
+    /* Gemini first, then Groq, then the rest */
+    var order = ['gemini', 'groq'].concat(Object.keys(PROVIDERS).filter(function (id) {
+      return id !== 'gemini' && id !== 'groq';
+    }));
+    order.forEach(function (id) {
+      if (!PROVIDERS[id]) return;
       var p = PROVIDERS[id];
       var row = document.createElement('div');
       row.className = 'prow' + (p.keyless ? ' free' : '');
@@ -2155,14 +2157,6 @@
       }
       box.appendChild(row);
     });
-    if (hidden.length) {
-      var more = document.createElement('button');
-      more.type = 'button';
-      more.className = 'kmore';
-      more.textContent = 'add another provider (' + hidden.length + ')';
-      more.addEventListener('click', function () { showAllProviders = true; renderProviders(); });
-      box.appendChild(more);
-    }
   }
 
   function saveKeys(only) {
@@ -2217,6 +2211,7 @@
   }
 
   function applyPaste() {
+    if (!$('paste')) return;
     var mapped = mapKeys(parseKeysBlock($('paste').value));
     var found = Object.keys(mapped);
     if (!found.length) { toast('No recognisable key found in that text'); return; }
@@ -2576,8 +2571,8 @@
     });
 
     $('keysBtn').addEventListener('click', openSheet);
-    $('saveKeys').addEventListener('click', function () { saveKeys(); });
-    $('pasteBtn').addEventListener('click', applyPaste);
+    if ($('saveKeys')) $('saveKeys').addEventListener('click', function () { saveKeys(); });
+    if ($('pasteBtn')) $('pasteBtn').addEventListener('click', applyPaste);
     Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (el) {
       el.addEventListener('click', closeSheet);
     });
