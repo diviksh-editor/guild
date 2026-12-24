@@ -235,7 +235,8 @@
       if (!hasMedia) { if (window.GuildToast) window.GuildToast('Timeline khaali hai — pehle video ya image daalo'); return; }
       /* a button that does nothing is worse than one that says what broke */
       try {
-        window.GuildRender.open({ job: job(), tracks: state.tracks, preset: preset(), duration: state.dur });
+        /* `job` in this scope is the Copy-job button; the project object comes from window.GuildTimelineJob */
+        window.GuildRender.open({ job: (window.GuildTimelineJob ? window.GuildTimelineJob() : {}), tracks: state.tracks, preset: preset(), duration: state.dur });
       } catch (e) {
         if (window.GuildToast) window.GuildToast('Export nahi khula: ' + String((e && e.message) || e).slice(0, 60));
         if (window.GuildDbg) window.GuildDbg('export open: ' + String((e && e.message) || e).slice(0, 120));
