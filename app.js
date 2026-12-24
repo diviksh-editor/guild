@@ -1192,7 +1192,7 @@
       var url = URL.createObjectURL(blob);
       var stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
       addMsg({
-        who: 'guild', label: who, kind: 'audio', text: '',
+        who: 'guild', label: '', kind: 'audio', text: '',
         audio: { url: url, name: 'voiceover-' + stamp + '.wav', voice: voice, seconds: Math.round(parts.reduce(function (n, p) { return n + p.data.length; }, 0) / 48000) }
       }, { transient: true });
       deskState('done');
