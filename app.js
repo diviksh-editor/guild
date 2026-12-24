@@ -2624,7 +2624,7 @@
         var vfig = document.createElement('figure');
         vfig.className = 'gen';
         var vid = document.createElement('video');
-        vid.src = vfile[0];
+        vid.src = safeUrl(vfile[0]);
         vid.controls = true;
         vid.setAttribute('playsinline', '');
         vid.setAttribute('preload', 'metadata');
@@ -2642,7 +2642,7 @@
       } else if (yt) {
         var yrow = document.createElement('a');
         yrow.className = 'vlink';
-        yrow.href = yt[0];
+        yrow.href = safeUrl(yt[0]);
         yrow.target = '_blank';
         yrow.rel = 'noopener';
         yrow.textContent = '▶ Open video';
@@ -2655,11 +2655,11 @@
       var au = document.createElement('audio');
       au.controls = true;
       au.preload = 'metadata';
-      au.src = rec.audio.url;
+      au.src = safeUrl(rec.audio.url);
       afig.appendChild(au);
       var dl = document.createElement('a');
       dl.className = 'btn ghost small';
-      dl.href = rec.audio.url;
+      dl.href = safeUrl(rec.audio.url);
       dl.download = rec.audio.name || 'voiceover.wav';
       dl.textContent = 'Download';
       afig.appendChild(dl);
@@ -2692,7 +2692,7 @@
       sl.className = 'sources';
       rec.sources.forEach(function (src) {
         var a2 = document.createElement('a');
-        a2.href = src.url; a2.target = '_blank'; a2.rel = 'noopener';
+        a2.href = safeUrl(src.url); a2.target = '_blank'; a2.rel = 'noopener noreferrer';
         a2.textContent = src.title;
         sl.appendChild(a2);
       });
@@ -2840,6 +2840,20 @@
      image, with or without nologo. The band is cropped before the picture is
      shown, so nothing on screen or in a video carries another service's name. */
   var MARK_KEEP = 0.905;
+  /* A string from outside may not become a URL the app loads or links to: only
+     http(s) and blob/data images survive, so nothing can arrive as javascript:
+     or a file: path. */
+  function safeUrl(u, allowData) {
+    var s = String(u == null ? '' : u).trim();
+    if (!s) return '';
+    if (/^(https?:)\/\//i.test(s)) return s;
+    if (allowData && /^data:image\/(png|jpe?g|webp|gif);base64,/i.test(s)) return s;
+    if (/^blob:/i.test(s)) return s;
+    if (/^[a-z0-9._\-\/]+\.(webp|png|jpe?g|gif|mp4|webm|wav|mp3|ogg)(\?[^#]*)?$/i.test(s)) return s;
+    return '';
+  }
+  window.GuildSafeUrl = safeUrl;
+
   function cleanImg(img, url) {
     img.addEventListener('load', function once() {
       img.removeEventListener('load', once);
@@ -2855,7 +2869,7 @@
       } catch (e) { /* canvas blocked: the picture still shows */ }
     });
     try { img.crossOrigin = 'anonymous'; } catch (e) {}
-    img.src = url;
+    img.src = safeUrl(url, true);
   }
   window.GuildCleanImg = cleanImg;
 
@@ -3593,7 +3607,7 @@
         hint.className = 'khint';
         hint.appendChild(document.createTextNode('Get it from: '));
         var hl = document.createElement('a');
-        hl.href = p.signup; hl.target = '_blank'; hl.rel = 'noopener';
+        hl.href = safeUrl(p.signup); hl.target = '_blank'; hl.rel = 'noopener noreferrer';
         hl.textContent = p.signup.replace(/^https?:\/\//, '');
         hint.appendChild(hl);
         row.appendChild(hint);
