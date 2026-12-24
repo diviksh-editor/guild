@@ -617,6 +617,17 @@
       });
       lbl.appendChild(inp);
       box.appendChild(lbl);
+      /* how the picture sits in the frame: fill crops it to the edges, fit keeps
+         the whole picture and leaves bars. A photo usually wants fill. */
+      var fitRow = el('div', 'tlseg');
+      [['cover', 'Fill frame'], ['contain', 'Whole picture']].forEach(function (o) {
+        var cur = b.fit || (trackId === 'image' ? 'cover' : 'contain');
+        var btn = el('button', cur === o[0] ? 'on' : '', o[1]);
+        btn.type = 'button';
+        btn.addEventListener('click', function () { b.fit = o[0]; persist(); pick(trackId, id); draw(); });
+        fitRow.appendChild(btn);
+      });
+      box.appendChild(fitRow);
     }
 
     if (tr.kind === 'audio') {
