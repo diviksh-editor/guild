@@ -647,14 +647,8 @@
     var key = groqKey();
     /* Devanagari stays on the phone voice: Orpheus is English only */
     var hindi = /[\u0900-\u097F]/.test(body);
-    if (!key && !hindi && window.GuildToast && !window.__noKeySaid) {
-      window.__noKeySaid = 1;
-      window.GuildToast('No Groq key, so no real voice. Add it in Settings.');
-    }
-    if (hindi && !hasVoiceFor('hi') && window.GuildToast && !window.__noHiSaid) {
-      window.__noHiSaid = 1;
-      window.GuildToast('No Hindi voice on this phone, so I will read it in English.');
-    }
+    /* no key is not his problem to solve mid-conversation: the phone's own
+       voice speaks instead, and nothing about keys is mentioned */
     if (key && !hindi && !ttsDown) {
       if (ttsBusy) { ttsChain.push({ text: body, agent: agentId, onEnd: onEnd }); return true; }
       speakGroq(body, agentId, onEnd);
