@@ -86,7 +86,7 @@
     { id: 'quill', name: 'Quill', cap: 'writer', kind: 'llm', wired: true, plan: true },
     { id: 'lens', name: 'Lens', cap: 'image', kind: 'image', wired: true, plan: true },
     { id: 'reel', name: 'Reel', cap: 'video', kind: 'none', wired: false, plan: false,
-      needs: 'video API key', link: 'https://replicate.com/account/api-tokens' },
+      needs: 'video engine' },
     { id: 'echo', name: 'Echo', cap: 'voice', kind: 'tts', wired: true, plan: true },
     { id: 'reed', name: 'Reed', cap: 'audio', kind: 'stt', wired: true, plan: false },
     { id: 'assay', name: 'Assay', cap: 'checker', kind: 'llm', wired: true, plan: false },
@@ -795,8 +795,8 @@
             /* a worker that is listed but not connected */
             emit({
               type: 'done', index: index, step: step,
-              text: w.name + ' is not connected yet. It needs ' + (w.needs || 'key') + ' to work.',
-              needs: w.needs, link: w.link
+              text: w.name + ' is not connected yet. It needs a ' + (w.needs || 'key') + ' to work.',
+              needs: w.needs
             });
             return Promise.resolve();
           });
@@ -1488,8 +1488,7 @@
       row.addEventListener('click', function (ev) {
         var rf = ev.target && ev.target.closest ? ev.target.closest('.rface') : null;
         if (rf && window.GuildFaceOpen) { window.GuildFaceOpen(w.id, img); return; }
-        if (!w.wired && w.link) { window.open(w.link, '_blank', 'noopener'); toast(w.name + ': ' + (w.needs || 'key') + ' to work'); }
-        else if (!w.wired) { toast(w.name + ' is not connected yet'); }
+        if (!w.wired) { notConnected(w); }
         else if (window.GuildDesk) { window.GuildDesk(w.id); }
         else { openSheet(); }
       });
@@ -1552,6 +1551,18 @@
     if (WORKER_NAMES.indexOf(head) < 0 || head === owner) return lbl;
     var rest = String(lbl).split('·').slice(1).join('·').trim();
     return rest ? owner + ' · ' + rest : owner;
+  }
+
+  /* Nothing in Guild sends him to another site. A worker that is not connected
+     says so in its own chat, in its own voice, and offers what it can do. */
+  var NOT_CONNECTED = {
+    reel: 'Mera video engine abhi juda nahi hai, isliye main render nahi kar sakta. Editor ka timeline chalta hai aur cut render machine se nikalta hai. Engine jodna uske faisla hai, main apne aap kuch nahi jodunga.'
+  };
+  function notConnected(w) {
+    if (window.GuildDesk) window.GuildDesk(w.id);
+    var line = NOT_CONNECTED[w.id] || (w.name + ' abhi juda nahi hai. Jo kaam iske bina ho sakta hai wo main kar sakta hoon.');
+    if (window.GuildMsg) window.GuildMsg({ who: w.id, kind: 'steps', noVoice: true, text: line, ts: Date.now() });
+    else toast(w.name + ' abhi juda nahi hai');
   }
 
   function addMsg(rec, opts) {
@@ -1728,12 +1739,6 @@
         sl.appendChild(a2);
       });
       wrap.appendChild(sl);
-    }
-    if (rec.link && rec.needs) {
-      var a = document.createElement('a');
-      a.className = 'btn ghost small'; a.href = rec.link; a.target = '_blank'; a.rel = 'noopener';
-      a.textContent = rec.needs + ' ka link';
-      wrap.appendChild(a);
     }
     if (rec.actions && rec.actions.length) {
       var row = document.createElement('div');
