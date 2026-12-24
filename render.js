@@ -348,7 +348,10 @@
   function finish() {
     var type = (rec && rec.mimeType) || 'video/webm';
     /* the project had sound but the file does not: say it, in one line */
-    var wantedAudio = audioNodes.length > 0;
+    /* the project asked for sound if it has voice or music blocks at all — not
+       only if the graph happened to build: a silent file with no explanation is
+       the one thing that must never reach him */
+    var wantedAudio = (blocksOf('voice').length + blocksOf('music').length) > 0 || audioNodes.length > 0;
     var gotAudio = /opus|mp4a|aac/i.test(String(type));
     var audioMissing = wantedAudio && !gotAudio;
     if (!chunks.length) {
