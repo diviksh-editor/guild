@@ -233,7 +233,13 @@
         hasMedia = (vt.length + it.length + ct.length) > 0;
       } catch (e) { hasMedia = false; }
       if (!hasMedia) { if (window.GuildToast) window.GuildToast('Timeline khaali hai — pehle video ya image daalo'); return; }
-      window.GuildRender.open({ job: job(), tracks: state.tracks, preset: preset(), duration: state.dur });
+      /* a button that does nothing is worse than one that says what broke */
+      try {
+        window.GuildRender.open({ job: job(), tracks: state.tracks, preset: preset(), duration: state.dur });
+      } catch (e) {
+        if (window.GuildToast) window.GuildToast('Export nahi khula: ' + String((e && e.message) || e).slice(0, 60));
+        if (window.GuildDbg) window.GuildDbg('export open: ' + String((e && e.message) || e).slice(0, 120));
+      }
     });
     var headExp = document.getElementById('edExport');
     if (headExp) headExp.onclick = function () { expB.click(); };
