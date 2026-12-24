@@ -115,7 +115,7 @@
     anvil: 'Main Anvil hoon, team ka head. Main kaam ko steps mein todta hoon, sabko kaam baantta hoon, aur aakhir mein jawab tumhare saamne rakhta hoon.',
     compass: 'Main Compass hoon, researcher. Main facts, naam, numbers aur dates dhoondhta hoon aur source ke saath deta hoon.',
     quill: 'Main Quill hoon, writer. Main script, copy aur likhne wala kaam likhta hoon.',
-    lens: 'Main Lens hoon, image desk. Main tasveer aur thumbnail banata hoon — pictures, not video.',
+    lens: 'Main Lens hoon, image desk. Main ek tasveer ya thumbnail banata hoon — sirf picture, video nahi.',
     reel: 'Main Reel hoon, video desk. Main video ka kaam dekhta hoon: script se cut, voiceover, images aur export tak.',
     echo: 'Main Echo hoon, awaaz ka desk. Main likha hua bol ke sunata hoon — voiceover aur narration.',
     reed: 'Main Reed hoon, mic ka desk. Main tumhari awaaz sunta hoon aur usko likh deta hoon.',
@@ -136,11 +136,15 @@
      An agent does its own job and says plainly when the work belongs to another
      desk. It never invents a role for itself and never hands him a workaround
      for someone else's job. */
+  function capName(n) {
+    var t = String(n || '');
+    return t ? t.charAt(0).toUpperCase() + t.slice(1) : '';
+  }
   function outOfScope(who, text) {
     var w = String(who || '').toLowerCase();
     var t = String(text || '').trim();
     if (!t || t.length > 300) return '';
-    var mine = 'Main ' + threadLabel(w) + ' hoon. ';
+    var mine = 'Main ' + capName(threadLabel(w)) + ' hoon. ';
     if (w !== 'reel'
       && /(video|reel|short)\b/i.test(t)
       && /(banao|bana do|banade|banaao|edit karo|cut karo|export karo|render karo|\bmake\b|\bedit\b)/i.test(t)
@@ -1901,13 +1905,20 @@
     }
   });
 
+  /* The debug line is for me, not for him: internal words like "send[gesture] ok"
+     must never sit on his screen. The log is kept in memory for a harness, and it
+     is drawn only when debug is switched on (localStorage guild.dbg = 1 or #dbg). */
+  function dbgOn() {
+    try { if (localStorage.getItem('guild.dbg') === '1') return true; } catch (e) {}
+    return String(location.hash || '').indexOf('dbg') >= 0;
+  }
   window.GuildDbg = function (txt) {
-    var el = document.getElementById('ttsDbg');
-    if (!el) return;
-    if (!txt) { el.hidden = true; el.textContent = ''; window.__dbgLog = []; return; }
     window.__dbgLog = window.__dbgLog || [];
+    var el = document.getElementById('ttsDbg');
+    if (!txt) { if (el) { el.hidden = true; el.textContent = ''; } window.__dbgLog = []; return; }
     window.__dbgLog.push(String(txt));
     if (window.__dbgLog.length > 12) window.__dbgLog.shift();
+    if (!el || !dbgOn()) { if (el) el.hidden = true; return; }
     el.hidden = false;
     el.textContent = window.__dbgLog.join('  |  ').slice(-900);
     el.setAttribute('data-log', window.__dbgLog.join('\n'));
@@ -3227,6 +3238,9 @@
   function sendGate(src, text) {
     var now = Date.now();
     var gesture = (now - lastGestureAt) < 4000;
+    /* one blocked burst must not lock him out of his own app: his next real tap
+       is the thing that clears it */
+    if (gesture && halted) halted = false;
     var ptt = (src === 'ptt') && (now - lastPttAt) < 20000;
     var allowed = gesture || ptt;
     var reason = allowed ? 'ok' : 'no gesture';
