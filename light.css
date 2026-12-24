@@ -808,3 +808,15 @@ body.light[data-view="agents"] { padding-bottom: 0; }
 .hback { width: 40px; height: 40px; flex: none; display: inline-flex; align-items: center; justify-content: center;
   border: 0; background: transparent; color: #16130f; padding: 0; cursor: pointer; border-radius: 50%; }
 .hback:active { background: rgba(22,19,15,.07); }
+
+/* ---------- 24 Dec: the switch belongs to the main screens, never to a chat ---------- */
+.topsw { position: static; display: flex; align-items: center; height: 46px; padding: 0 2px;
+  background: #f7f5f2; border-bottom: 0; }
+.wordmark.brand { position: static; transform: none; font-size: 15px; }
+#view-agents, #view-approvals { margin-top: 0; }
+#view-chat { margin-top: 0; height: 100vh; }
+@supports (height: 100dvh) { #view-chat { height: 100dvh; } }
+#view-chat .phead { top: 0; padding-top: calc(10px + env(safe-area-inset-top, 0px)); }
+.swwrap { display: flex; justify-content: center; align-items: center; gap: 2px; margin: 2px 0 14px; }
+.swwrap .swi { padding: 8px 18px; }
+#view-approvals .swwrap { margin: 4px 0 16px; }
