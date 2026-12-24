@@ -155,7 +155,7 @@
     /* Reel edits to the setup he set on the Editing screen, so it is stated in its prompt */
     if (String(id).toLowerCase() !== 'reel' || !window.GuildEditProfile) return '';
     try {
-      var st = window.GuildEditProfile();
+      var st = window.GuildEditProfile(window.GuildLastJob || '');
       return ' His editing setup, use it for every reel: ' + JSON.stringify(st) + '.';
     } catch (e) { return ''; }
   }
@@ -445,6 +445,7 @@
     });
   }
   window.GuildRomanize = romanize;
+  window.GuildAssignments = function () { return state.assignments || []; };
 
   function apiChat(cfg, messages, opts) {
     opts = opts || {};
@@ -2095,6 +2096,7 @@
   }
 
   function startRun(job) {
+    window.GuildLastJob = String(job || '');
     var p = activeProvider();
     var who = deskWho();
     var _prob = state.settings.probe || {};
