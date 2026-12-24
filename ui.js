@@ -19,10 +19,12 @@
       var el = $('view-' + v);
       if (el) el.hidden = (v !== view);
     });
+    /* the Agent tab owns the roster and every chat opened from it */
+    var tab = (view === 'chat') ? 'agents' : view;
     var sws = document.querySelectorAll('.swi');
-    for (var i = 0; i < sws.length; i++) sws[i].classList.toggle('on', sws[i].getAttribute('data-view') === view);
+    for (var i = 0; i < sws.length; i++) sws[i].classList.toggle('on', sws[i].getAttribute('data-view') === tab);
     var bar = $('topSw');
-    if (bar) bar.hidden = (view === 'call' || view === 'agents');
+    if (bar) bar.hidden = (view === 'call');
     document.body.setAttribute('data-view', view);
     window.scrollTo(0, 0);
   }
@@ -45,6 +47,10 @@
     if (fb) { var fbi = fb.querySelector('img'); if (fbi) fbi.src = id + '-hi.webp?v=2'; fb.hidden = true; }
     if (window.GuildOpenThread) window.GuildOpenThread(id);
     if (window.GuildReactDesk) window.GuildReactDesk(id);
+    /* one history entry per chat, so the phone's back button returns to the roster */
+    if (!(history.state && history.state.guildView === 'chat')) {
+      try { history.pushState({ guildView: 'chat' }, ''); } catch (e) {}
+    }
     show('chat');
     var job = $('job');
     if (job) { job.placeholder = d[0] + ', what should it do?'; }
@@ -353,6 +359,21 @@
   }
   var bm = $('buildMark');
   if (bm && window.GUILD_BUILD) bm.textContent = 'build ' + window.GUILD_BUILD;
+
+  /* ---------- back: an agent's chat returns to the roster ---------- */
+  function backToRoster() {
+    if (document.body.getAttribute('data-view') === 'call' && window.GuildCallEnd) { window.GuildCallEnd(); return; }
+    show('agents');
+  }
+  var hb = $('hdrBack');
+  if (hb) hb.addEventListener('click', function () {
+    if (history.state && history.state.guildView === 'chat') history.back();
+    else show('agents');
+  });
+  window.addEventListener('popstate', function () {
+    var v = document.body.getAttribute('data-view');
+    if (v === 'chat' || v === 'call') backToRoster();
+  });
 
   /* the bottom nav is gone; the composer sits in the flow, so the page needs no gutter */
   document.body.style.paddingBottom = '';
