@@ -1136,7 +1136,12 @@
       for (var i = 0; i < list.length; i++) {
         var it = list[i];
         var src = it.url || it.thumbnail;
-        if (src) return { url: src, credit: (it.creator || '') + (it.license ? ' · ' + it.license : ''), title: it.title || '' };
+        if (src) {
+          var lic = String(it.license || '').toLowerCase().replace(/^cc\s*/, '');
+          var licTxt = lic ? ('CC ' + lic.toUpperCase()) : '';
+          var cr = String(it.creator || '').trim();
+          return { url: src, credit: [cr, licTxt].filter(Boolean).join(' · '), title: it.title || '' };
+        }
       }
       return null;
     }).catch(function () { return null; });
@@ -2542,7 +2547,11 @@
     el.textContent = msg;
     el.classList.add('on');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove('on'); }, 2600);
+    toastTimer = setTimeout(function () {
+      el.classList.remove('on');
+      /* a screen reader must not read a status from minutes ago */
+      setTimeout(function () { if (!el.classList.contains('on')) el.textContent = ''; }, 400);
+    }, 2600);
   }
 
   function updateOnDot() {
@@ -2649,6 +2658,9 @@
       face.appendChild(img);
       if (on && w.wired) { var dot = document.createElement('i'); dot.className = 'rdot'; face.appendChild(dot); }
 
+      var tag = document.createElement('span'); tag.className = 'tag';
+      tag.textContent = w.wired ? 'ready' : ((w.needs || 'engine') + ' not connected');
+      row.appendChild(tag);
       var main = document.createElement('span'); main.className = 'rmain';
       var nm = document.createElement('span'); nm.className = 'rname'; nm.textContent = w.name;
       var pv = document.createElement('span'); pv.className = 'rprev';
@@ -4089,6 +4101,8 @@
       e.preventDefault();
       deferred = e;
       if (btn) btn.hidden = false;
+      var ib = document.getElementById('installBar');
+      if (ib) ib.hidden = false;
     });
     if (btn) {
       btn.addEventListener('click', function () {
