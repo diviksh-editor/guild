@@ -3025,6 +3025,27 @@
       vrow.appendChild(vbtn);
       wrap.appendChild(vrow);
     }
+    if (rec.videoUrl) {
+      var vwrap = document.createElement('figure');
+      vwrap.className = 'gen';
+      var vv = document.createElement('video');
+      vv.src = safeUrl(rec.videoUrl);
+      vv.controls = true;
+      vv.setAttribute('playsinline', '');
+      vv.setAttribute('preload', 'metadata');
+      vv.addEventListener('error', function () { if (window.GuildToast) window.GuildToast('Video did not load'); });
+      vwrap.appendChild(vv);
+      wrap.appendChild(vwrap);
+      var erow2 = document.createElement('div');
+      erow2.className = 'paste-row';
+      var ebtn2 = document.createElement('button');
+      ebtn2.type = 'button';
+      ebtn2.className = 'btn ghost small';
+      ebtn2.textContent = 'Edit';
+      ebtn2.addEventListener('click', function () { if (window.GuildEditOpen) window.GuildEditOpen(String(rec.text || '')); });
+      erow2.appendChild(ebtn2);
+      wrap.appendChild(erow2);
+    }
     if (rec.image) {
       var fig = document.createElement('figure');
       fig.className = 'gen';
