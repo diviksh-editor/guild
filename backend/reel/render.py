@@ -16,6 +16,9 @@ Job JSON:
   "scenes": [
     {"image_url": "https://.../a.png", "text": "Caption line", "min_seconds": 2.5, "zoom": "in"},
     ...
+  ],
+  "overlays": [
+    {"url": "https://.../logo.png", "start": 1.0, "end": 3.5}
   ]
 }
 
@@ -68,6 +71,13 @@ def dur(path):
 
 
 def fetch(url, dest):
+    if url.startswith("data:"):
+        import base64, urllib.parse
+        head, _, body = url.partition(",")
+        raw = base64.b64decode(body) if ";base64" in head else urllib.parse.unquote_to_bytes(body)
+        with open(dest, "wb") as f:
+            f.write(raw)
+        return dest
     if url.startswith("file://"):
         shutil.copy(url[7:], dest)
         return dest
@@ -282,6 +292,29 @@ def main():
     total = dur(video)
 
     cmd = ["ffmpeg", "-y", "-i", video, "-i", voice_wav]
+
+    # image and PNG layers: each block is its own input, drawn over the frame
+    # only while its in/out window is live. Nothing is baked into the scenes.
+    ov_files = []
+    for i, o in enumerate(job.get("overlays") or []):
+        o = o or {}
+        u = o.get("url") or ""
+        if not u:
+            continue
+        try:
+            path = fetch(u, os.path.join(work, f"ov{i}"))
+        except Exception as e:
+            print(f"overlay {i} skip: {e}", file=sys.stderr)
+            continue
+        start = max(0.0, float(o.get("start") or 0))
+        end = float(o.get("end") or total)
+        if end <= start:
+            continue
+        ov_files.append((path, start, end, o.get("label") or ""))
+        cmd += ["-i", path]
+    ov_first = 2
+    music_index = ov_first + len(ov_files)
+
     if job.get("music_url"):
         music = fetch(job["music_url"], os.path.join(work, "music"))
         cmd += ["-stream_loop", "-1", "-i", music]
@@ -289,11 +322,23 @@ def main():
             gain = 10 ** (float(job["music_gain_db"]) / 20.0)
         else:
             gain = float(job.get("music_gain", 0.10))
-        fc = (f"[0:v]subtitles={cap}[vout];"
-              f"[1:a]volume=1.0[v];[2:a]volume={gain:.4f}[m];"
+        fc = (f"[1:a]volume=1.0[v];[{music_index}:a]volume={gain:.4f}[m];"
               f"[v][m]amix=inputs=2:duration=first:dropout_transition=0[a]")
     else:
-        fc = f"[0:v]subtitles={cap}[vout];[1:a]anull[a]"
+        fc = "[1:a]anull[a]"
+
+    # video: overlay layers first, captions last, so text stays legible on top
+    vchain = ["[0:v]null[v0]"]
+    cur = "v0"
+    for k, (path, start, end, lbl) in enumerate(ov_files):
+        src = ov_first + k
+        vchain.append(f"[{src}:v]scale={W}:{H}:force_original_aspect_ratio=decrease,"
+                      f"format=rgba[ov{k}]")
+        vchain.append(f"[{cur}][ov{k}]overlay=(W-w)/2:(H-h)/2:format=auto:"
+                      f"enable='between(t,{start:.3f},{end:.3f})'[v{k + 1}]")
+        cur = f"v{k + 1}"
+    vchain.append(f"[{cur}]subtitles={cap}[vout]")
+    fc = ";".join(vchain) + ";" + fc
     cmd += ["-filter_complex", fc, "-map", "[vout]", "-map", "[a]",
             "-t", f"{total:.3f}",
             "-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p",
@@ -303,6 +348,8 @@ def main():
     manifest = {"job_id": job.get("job_id"), "seconds": round(dur(final), 2),
                 "size": [W, H], "fps": FPS, "scenes": timeline,
                 "captions": CAP, "style": STYLE, "file": os.path.basename(final),
+                "overlays": [{"label": l, "start": round(s0, 2), "end": round(e0, 2)}
+                             for (_p, s0, e0, l) in ov_files],
                 "bytes": os.path.getsize(final)}
     json.dump(manifest, open(os.path.join(outdir, "manifest.json"), "w"), indent=2)
     print(json.dumps(manifest))
