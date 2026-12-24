@@ -109,6 +109,29 @@
     tally: 'You are Tally, the analytics desk inside Guild, the app he uses. You read what his channels did and say what to post next. Rules: only use numbers he gives you or that already appear in the conversation; if a figure is missing, say what you need instead of estimating it. Never invent views, watch time, subscribers or revenue. Keep it short: what worked, what did not, and the next one or two things to post, each with the reason from his own numbers.'
   };
 
+  /* every agent can say what its own job is, in one plain line, without
+     guessing — and says plainly when a job is not its own */
+  var SELF_LINE = {
+    anvil: 'Main Anvil hoon, team ka head. Main kaam ko steps mein todta hoon, sabko kaam baantta hoon, aur aakhir mein jawab tumhare saamne rakhta hoon.',
+    compass: 'Main Compass hoon, researcher. Main facts, naam, numbers aur dates dhoondhta hoon aur source ke saath deta hoon.',
+    quill: 'Main Quill hoon, writer. Main script, copy aur likhne wala kaam likhta hoon.',
+    lens: 'Main Lens hoon, image desk. Main tasveer aur thumbnail banata hoon — pictures, not video.',
+    reel: 'Main Reel hoon, video desk. Main video ka kaam dekhta hoon: script se cut, voiceover, images aur export tak.',
+    echo: 'Main Echo hoon, awaaz ka desk. Main likha hua bol ke sunata hoon — voiceover aur narration.',
+    reed: 'Main Reed hoon, mic ka desk. Main tumhari awaaz sunta hoon aur usko likh deta hoon.',
+    assay: 'Main Assay hoon, checker. Main kaam ko job se mila ke dekhta hoon aur galtiyan batata hoon.',
+    tally: 'Main Tally hoon, numbers ka desk. Main tumhare channel ke numbers padhta hoon aur batata hoon aage kya post karna chahiye.',
+    finder: 'Main Finder hoon, media search. Main woh tasveer aur clips dhoondhta hoon jo tum use kar sakte ho, licence ke saath.'
+  };
+  function selfLine(id) {
+    return SELF_LINE[String(id || '').toLowerCase()] || '';
+  }
+  function isSelfQuestion(q) {
+    return /(tum kya (karte|karte ho|kaam)|tumhara kaam kya|aap kya karte|what do you do|what is your job|kaun ho tum|tum kaun ho|who are you)/i.test(String(q || ''));
+  }
+  window.GuildSelfLine = selfLine;
+  window.GuildIsSelfQuestion = isSelfQuestion;
+
   function assignmentsText() {
     var list = (typeof state !== 'undefined' && state && state.assignments) ? state.assignments : [];
     if (!list.length) return 'Assignments: none recorded.';
@@ -175,7 +198,11 @@
     + 'Never talk about your own insides: no file names, no status or update times, no talk of what you can or cannot see internally. If you do not know something, say it in one plain line and ask for what you need.';
 
   function identityFor(id) {
-    return (IDENT[id] || IDENT.anvil) + ' You work for him. ' + LANG_RULE + ' ' + HINGLISH_RULE + ' ' + NO_NOTE + ' ' + profileText() + ' ' + assignmentsText() + ' ' + NO_MODEL + editStyleLine(id) + ' ' + TRUTH_RULE;
+    var line = selfLine(id);
+    return (IDENT[id] || IDENT.anvil) + ' You work for him. '
+      + (line ? 'YOUR OWN JOB, say this if he asks what you do: ' + line + ' ' : '')
+      + 'If he asks for work that is not yours, say in one line whose work it is, then help with what you can. Never describe yourself as doing another desk\'s job. '
+      + LANG_RULE + ' ' + HINGLISH_RULE + ' ' + NO_NOTE + ' ' + profileText() + ' ' + assignmentsText() + ' ' + NO_MODEL + editStyleLine(id) + ' ' + TRUTH_RULE;
   }
 
   var HEAD_SYS = 'You are the Head of Guild, a small studio.\n'
@@ -1491,6 +1518,11 @@
     if (!cfg) return Promise.reject(new Error('No route to answer on.'));
     var who = id || 'anvil';
     var q = String(text || '');
+    /* "tum kya karte ho" has one right answer and it is not a model's guess */
+    if (isSelfQuestion(q)) {
+      var own = selfLine(who);
+      if (own) { if (onDelta) { try { onDelta(own); } catch (e) {} } return Promise.resolve(own); }
+    }
     if (askedLawNumber(q) > 0 || FACTUAL_ANY.test(q)) {
       return groundedAnswer(cfg, who, q, null).then(function (r) { return r.answer || ''; });
     }
@@ -1508,6 +1540,10 @@
     var who = id || 'anvil';
     var whoId = String(who).toLowerCase();
     var q = String(text || '');
+    if (isSelfQuestion(q)) {
+      var own2 = selfLine(who);
+      if (own2) return Promise.resolve(own2);
+    }
     /* every factual question goes through the one grounded path; the numbered
        law case is just a different way of choosing the source */
     if (askedLawNumber(q) > 0 || FACTUAL_ANY.test(q)) {
