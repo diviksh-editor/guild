@@ -1108,6 +1108,18 @@
   var FACTUAL = /(law|niyam|formula|equation|theorem|force|velocity|acceleration|gravity|newton|einstein|thermodynamic|ohm|atom|molecule|reaction|energy|mass|momentum|physics|chemistry|maths?|pythagoras|derivative|integral)/i;
   var NAMES_LAW = /(law|niyam|formula|equation|theorem|F\s*=\s*ma|E\s*=\s*mc)/i;
 
+  /* the exact lines of the source that state a law, so the answer can only
+     restate them instead of recalling a law of its own */
+  function lawLines(src) {
+    var out = [];
+    String(src || '').split(/(?<=[.!?])\s+/).forEach(function (sentence) {
+      var t = sentence.replace(/^[-\s]+/, '').trim();
+      if (!t) return;
+      if (/\blaws?\b|\bF\s*=\s*m|\bforce\b[^.]{0,60}\bmass\b|equal and opposite/i.test(t) && t.length > 30) out.push(t);
+    });
+    return out.slice(0, 6);
+  }
+
   function sourceBlock(q) {
     return wikiFacts(q).then(function (list) {
       var use = (list || []).slice(0, 3).map(function (f) {
@@ -1140,6 +1152,13 @@
         }).filter(Boolean).join('\n');
       } catch (e) { recent = ''; }
       if (recent) sys += '\n\nWHAT HAS ACTUALLY HAPPENED IN THIS THREAD SO FAR (answer from this, in his words):\n' + recent;
+      var laws = src ? lawLines(src) : [];
+      if (laws.length) {
+        sys += '\n\nTHE LAWS, WORD FOR WORD FROM THE SOURCE. These are the only laws you may state:\n- ' + laws.join('\n- ')
+          + '\nSay them in Hindi in Roman letters, keeping their meaning exactly. Do not add a law, a number or a formula that is not in this list.';
+      } else if (FACTUAL.test(q)) {
+        sys += '\n\nNo source came back for this question. Do not state any law, formula or number. Say plainly that you are not sure and ask him to let you look it up.';
+      }
       return apiChat(cfg, [
         { role: 'system', content: sys },
         { role: 'user', content: q }
