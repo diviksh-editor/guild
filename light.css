@@ -1032,3 +1032,12 @@ body.editing { overflow-x: hidden; }
 .callbar button { border: 0; border-radius: 12px; padding: 8px 12px; font: 600 13px Inter, sans-serif;
   background: rgba(255,255,255,.14); color: #fff; }
 .callbar .cbEnd { background: #c92a2a; }
+
+/* call history in the menu: time, length, and what was said */
+.callhist { margin: 18px 0 8px; border-top: 1px solid #e6e1d8; padding-top: 14px; }
+.callhist h3 { font: 600 15px Inter, sans-serif; color: #16130f; margin: 0 0 8px; }
+.callhist .chempty { font: 400 13px Inter, sans-serif; color: #6b655c; margin: 0; }
+.callhist .chrow { border: 1px solid #e6e1d8; border-radius: 12px; padding: 8px 10px; margin-bottom: 8px; }
+.callhist summary { font: 600 13px Inter, sans-serif; color: #16130f; cursor: pointer; }
+.callhist .chline { font: 400 13px/1.45 Inter, sans-serif; color: #3a352e; margin: 8px 0 0; }
+.callhist .chline.me { color: #16130f; }
