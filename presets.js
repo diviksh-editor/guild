@@ -6,873 +6,539 @@
   'use strict';
   window.GuildCaptionPresets = [
   {
-    "id": "v1",
-    "code": "V1",
-    "name": "Gold Script Lyric",
-    "category": "Shayari (4)",
-    "source": "alfaaz",
-    "note": "one keyword in a bold italic display serif/script at ~2× the size, gold **#FCD37C**; the rest in a bold geometric sans, cool white **#E7F3FE**, sentence case.",
+    "id": "g-insider",
+    "code": "G-INSIDER",
+    "name": "Insider Bold",
+    "category": "Reel (7)",
+    "source": "guild",
+    "note": "heavy grotesk, all caps, white with a tight dark stroke; the current word goes yellow.",
     "cap": {
-      "color": "#E7F3FE",
-      "size": 64,
+      "color": "#FFFFFF",
+      "size": 76,
       "box": false,
-      "upper": false,
+      "upper": true,
       "outline": 0,
-      "position": "center"
+      "position": "bottom",
+      "align": "center",
+      "stroke": 0.06,
+      "shadow": false,
+      "highlight": "#FFD400",
+      "spacing": 0
     },
     "style": {
-      "entrance": "fade",
-      "accent": "#FCD37C",
-      "base": "#E7F3FE",
+      "accent": "#FFD400",
+      "base": "#FFFFFF",
       "bold": true,
-      "words_at_once": 1
+      "words_at_once": 1,
+      "entrance": "none"
     },
     "look": {
-      "font": "Georgia, \"Times New Roman\", serif",
-      "weight": 700,
-      "italic": true,
-      "glow": "0 0 12px rgba(255,210,120,.5)",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
+      "font": "Inter, sans-serif",
+      "weight": 900,
+      "italic": false,
+      "glow": "none",
+      "shadow": "none"
     }
   },
   {
-    "id": "v12",
-    "code": "V12",
-    "name": "White Box, Red Outline",
-    "category": "Shayari (4)",
-    "source": "alfaaz",
-    "note": "heavy sans, black **#111**, all caps, one line, tight, inside the box; the line above it is the same face in white with its first character in red (\"**1** APP.\").",
+    "id": "g-left",
+    "code": "G-LEFT",
+    "name": "Left Kicker",
+    "category": "Reel (7)",
+    "source": "guild",
+    "note": "same weight as Insider but set flush left, lower left corner; the lit word is lime.",
     "cap": {
       "color": "#FFFFFF",
-      "size": 64,
-      "box": true,
+      "size": 72,
+      "box": false,
       "upper": true,
       "outline": 0,
-      "position": "center"
+      "position": "bottom",
+      "align": "left",
+      "stroke": 0.06,
+      "shadow": false,
+      "highlight": "#C6F24E",
+      "spacing": 0
     },
     "style": {
-      "entrance": "fade",
-      "accent": "#FCD37C",
+      "accent": "#C6F24E",
       "base": "#FFFFFF",
       "bold": true,
-      "words_at_once": 1
+      "words_at_once": 1,
+      "entrance": "none"
+    },
+    "look": {
+      "font": "Inter, sans-serif",
+      "weight": 800,
+      "italic": false,
+      "glow": "none",
+      "shadow": "none"
+    }
+  },
+  {
+    "id": "g-soft",
+    "code": "G-SOFT",
+    "name": "Soft Shadow",
+    "category": "Reel (7)",
+    "source": "guild",
+    "note": "sentence case, no stroke, soft shadow only; the lit word is sky blue.",
+    "cap": {
+      "color": "#FFFFFF",
+      "size": 74,
+      "box": false,
+      "upper": false,
+      "outline": 0,
+      "position": "bottom",
+      "align": "center",
+      "stroke": 0,
+      "shadow": true,
+      "highlight": "#4DA3FF",
+      "spacing": 0
+    },
+    "style": {
+      "accent": "#4DA3FF",
+      "base": "#FFFFFF",
+      "bold": true,
+      "words_at_once": 1,
+      "entrance": "none"
+    },
+    "look": {
+      "font": "Inter, sans-serif",
+      "weight": 800,
+      "italic": false,
+      "glow": "none",
+      "shadow": "soft"
+    }
+  },
+  {
+    "id": "g-red",
+    "code": "G-RED",
+    "name": "Red Punch",
+    "category": "Reel (7)",
+    "source": "guild",
+    "note": "the loudest one: heaviest weight, tight stroke, the lit word in red.",
+    "cap": {
+      "color": "#FFFFFF",
+      "size": 78,
+      "box": false,
+      "upper": true,
+      "outline": 0,
+      "position": "bottom",
+      "align": "center",
+      "stroke": 0.07,
+      "shadow": false,
+      "highlight": "#FF3B30",
+      "spacing": 0
+    },
+    "style": {
+      "accent": "#FF3B30",
+      "base": "#FFFFFF",
+      "bold": true,
+      "words_at_once": 1,
+      "entrance": "none"
+    },
+    "look": {
+      "font": "Inter, sans-serif",
+      "weight": 900,
+      "italic": false,
+      "glow": "none",
+      "shadow": "none"
+    }
+  },
+  {
+    "id": "g-cream",
+    "code": "G-CREAM",
+    "name": "Warm Cream",
+    "category": "Reel (7)",
+    "source": "guild",
+    "note": "warm off-white for cafe and food footage; the lit word is amber.",
+    "cap": {
+      "color": "#FFF3E0",
+      "size": 70,
+      "box": false,
+      "upper": false,
+      "outline": 0,
+      "position": "bottom",
+      "align": "center",
+      "stroke": 0,
+      "shadow": true,
+      "highlight": "#FFB35C",
+      "spacing": 0
+    },
+    "style": {
+      "accent": "#FFB35C",
+      "base": "#FFF3E0",
+      "bold": true,
+      "words_at_once": 1,
+      "entrance": "none"
     },
     "look": {
       "font": "Inter, sans-serif",
       "weight": 700,
       "italic": false,
-      "glow": "0 0 12px rgba(255,210,120,.5)",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": true
+      "glow": "none",
+      "shadow": "soft"
     }
   },
   {
-    "id": "o1",
-    "code": "O1",
-    "name": "Nastaliq Gold",
-    "category": "Shayari (4)",
+    "id": "g-mint",
+    "code": "G-MINT",
+    "name": "Mint Highlight",
+    "category": "Reel (7)",
     "source": "guild",
-    "note": "Nastaliq (Noto Nastaliq Urdu), 2 lines, right-aligned; keyword in gold **#F0C868**, rest warm white **#F5EFE6**.",
+    "note": "tight stroke, sentence case, the lit word in mint.",
+    "cap": {
+      "color": "#FFFFFF",
+      "size": 72,
+      "box": false,
+      "upper": false,
+      "outline": 0,
+      "position": "bottom",
+      "align": "center",
+      "stroke": 0.05,
+      "shadow": false,
+      "highlight": "#7BE0C6",
+      "spacing": 0
+    },
+    "style": {
+      "accent": "#7BE0C6",
+      "base": "#FFFFFF",
+      "bold": true,
+      "words_at_once": 1,
+      "entrance": "none"
+    },
+    "look": {
+      "font": "Inter, sans-serif",
+      "weight": 800,
+      "italic": false,
+      "glow": "none",
+      "shadow": "none"
+    }
+  },
+  {
+    "id": "g-heavy",
+    "code": "G-HEAVY",
+    "name": "Heavy White",
+    "category": "Reel (7)",
+    "source": "guild",
+    "note": "the largest and heaviest, one colour, no highlight: for busy footage.",
+    "cap": {
+      "color": "#FFFFFF",
+      "size": 80,
+      "box": false,
+      "upper": false,
+      "outline": 0,
+      "position": "bottom",
+      "align": "center",
+      "stroke": 0.08,
+      "shadow": false,
+      "highlight": "#FFFFFF",
+      "spacing": 0
+    },
+    "style": {
+      "accent": "#FFFFFF",
+      "base": "#FFFFFF",
+      "bold": true,
+      "words_at_once": 1,
+      "entrance": "none"
+    },
+    "look": {
+      "font": "Inter, sans-serif",
+      "weight": 900,
+      "italic": false,
+      "glow": "none",
+      "shadow": "none"
+    }
+  },
+  {
+    "id": "g-serif",
+    "code": "G-SERIF",
+    "name": "Editorial Serif",
+    "category": "Serif (3)",
+    "source": "guild",
+    "note": "bold serif, cream, soft shadow; the lit word in old gold.",
     "cap": {
       "color": "#F5EFE6",
-      "size": 64,
+      "size": 72,
       "box": false,
       "upper": false,
       "outline": 0,
-      "position": "center"
+      "position": "bottom",
+      "align": "center",
+      "stroke": 0,
+      "shadow": true,
+      "highlight": "#D9B26A",
+      "spacing": 0
     },
     "style": {
-      "entrance": "fade",
-      "accent": "#F0C868",
+      "accent": "#D9B26A",
       "base": "#F5EFE6",
       "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Inter, sans-serif",
-      "weight": 400,
-      "italic": false,
-      "glow": "0 0 12px rgba(255,210,120,.5)",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "o2",
-    "code": "O2",
-    "name": "Midnight Ghazal",
-    "category": "Shayari (4)",
-    "source": "guild",
-    "note": "thin serif caps, letterspaced +8%, white **#EDEDED**, keyword in the same face but gold **#D9B26A** and slightly larger.",
-    "cap": {
-      "color": "#EDEDED",
-      "size": 64,
-      "box": false,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "fade",
-      "accent": "#D9B26A",
-      "base": "#EDEDED",
-      "bold": true,
-      "words_at_once": 1
+      "words_at_once": 1,
+      "entrance": "none"
     },
     "look": {
       "font": "Georgia, \"Times New Roman\", serif",
-      "weight": 400,
+      "weight": 700,
       "italic": false,
       "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
+      "shadow": "soft"
     }
   },
   {
-    "id": "v3",
-    "code": "V3",
-    "name": "Handwritten Whisper",
-    "category": "Romantic (3)",
-    "source": "alfaaz",
-    "note": "white handwriting/marker script, 2 short lines, sentence case.",
+    "id": "g-serif-caps",
+    "code": "G-SERIF-CAPS",
+    "name": "Serif Caps",
+    "category": "Serif (3)",
+    "source": "guild",
+    "note": "serif in capitals with a tight stroke; the lit word in pale tan.",
     "cap": {
       "color": "#FFFFFF",
-      "size": 64,
+      "size": 70,
       "box": false,
-      "upper": false,
+      "upper": true,
       "outline": 0,
-      "position": "center"
+      "position": "bottom",
+      "align": "center",
+      "stroke": 0.05,
+      "shadow": false,
+      "highlight": "#E8C7A0",
+      "spacing": 0
     },
     "style": {
-      "entrance": "fade",
-      "accent": "#FCD37C",
+      "accent": "#E8C7A0",
       "base": "#FFFFFF",
       "bold": true,
-      "words_at_once": 1
+      "words_at_once": 1,
+      "entrance": "none"
     },
     "look": {
       "font": "Georgia, \"Times New Roman\", serif",
-      "weight": 400,
+      "weight": 700,
       "italic": false,
       "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
+      "shadow": "none"
     }
   },
   {
-    "id": "o3",
-    "code": "O3",
-    "name": "Soft Serif Duet",
-    "category": "Romantic (3)",
+    "id": "g-italic",
+    "code": "G-ITALIC",
+    "name": "Serif Italic",
+    "category": "Serif (3)",
     "source": "guild",
-    "note": "high-contrast serif italic, two lines: first line white 48px, second line blush **#F2B8C6** 64px, same face.",
+    "note": "the softest: serif italic, near-white, the lit word in rose.",
     "cap": {
-      "color": "#F2B8C6",
-      "size": 64,
+      "color": "#FFF6F8",
+      "size": 70,
       "box": false,
       "upper": false,
       "outline": 0,
-      "position": "center"
+      "position": "bottom",
+      "align": "center",
+      "stroke": 0,
+      "shadow": true,
+      "highlight": "#F2B8C6",
+      "spacing": 0
     },
     "style": {
-      "entrance": "fade",
-      "accent": "#FCD37C",
-      "base": "#F2B8C6",
-      "bold": true,
-      "words_at_once": 1
+      "accent": "#F2B8C6",
+      "base": "#FFF6F8",
+      "bold": false,
+      "words_at_once": 1,
+      "entrance": "none"
     },
     "look": {
       "font": "Georgia, \"Times New Roman\", serif",
       "weight": 400,
       "italic": true,
-      "glow": "0 0 12px rgba(255,210,120,.5)",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "o4",
-    "code": "O4",
-    "name": "Rose Gold Box",
-    "category": "Romantic (3)",
-    "source": "guild",
-    "note": "heavy sans, white, one line; keyword sits in a rose-gold filled rounded box **#C08457** with white text.",
-    "cap": {
-      "color": "#C08457",
-      "size": 64,
-      "box": true,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "fade",
-      "accent": "#C08457",
-      "base": "#C08457",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Inter, sans-serif",
-      "weight": 700,
-      "italic": false,
       "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": true
+      "shadow": "soft"
     }
   },
   {
-    "id": "o5",
-    "code": "O5",
-    "name": "Grey Whisper",
-    "category": "Sad & Motivational (2)",
+    "id": "g-mono",
+    "code": "G-MONO",
+    "name": "Mono Kicker",
+    "category": "Type (2)",
     "source": "guild",
-    "note": "small caps, light weight, cool grey **#C9C9C9**, no keyword colour.",
+    "note": "monospace capitals with letter spacing, like a label; the lit word in mint.",
     "cap": {
-      "color": "#C9C9C9",
-      "size": 64,
+      "color": "#FFFFFF",
+      "size": 62,
       "box": false,
       "upper": true,
       "outline": 0,
-      "position": "center"
+      "position": "bottom",
+      "align": "center",
+      "stroke": 0.05,
+      "shadow": false,
+      "highlight": "#7BE0C6",
+      "spacing": 4
     },
     "style": {
-      "entrance": "fade",
-      "accent": "#FCD37C",
-      "base": "#C9C9C9",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Inter, sans-serif",
-      "weight": 400,
-      "italic": false,
-      "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "o6",
-    "code": "O6",
-    "name": "Impact Stack",
-    "category": "Sad & Motivational (2)",
-    "source": "guild",
-    "note": "condensed heavy sans, 3 stacked lines, black **#111** on light or white on dark; the middle line's keyword in a yellow filled box **#FFD400** with black text.",
-    "cap": {
-      "color": "#FFD400",
-      "size": 64,
-      "box": false,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "pop",
-      "accent": "#FCD37C",
-      "base": "#FFD400",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Inter, sans-serif",
-      "weight": 700,
-      "italic": false,
-      "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "o7",
-    "code": "O7",
-    "name": "Diya Warm",
-    "category": "Celebration (3)",
-    "source": "guild",
-    "note": "serif caps, warm cream **#FFF1D0**, keyword in amber **#FFB84D** with a strong outer glow.",
-    "cap": {
-      "color": "#FFF1D0",
-      "size": 64,
-      "box": false,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "fade",
-      "accent": "#FFB84D",
-      "base": "#FFF1D0",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Georgia, \"Times New Roman\", serif",
-      "weight": 400,
-      "italic": false,
-      "glow": "0 0 12px rgba(255,210,120,.5)",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "o8",
-    "code": "O8",
-    "name": "Shaadi Gold Serif",
-    "category": "Celebration (3)",
-    "source": "guild",
-    "note": "serif caps, letterspaced +12%, gold **#D4AF37** on deep maroon; a thin gold rule above and below the block.",
-    "cap": {
-      "color": "#D4AF37",
-      "size": 64,
-      "box": false,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "fade",
-      "accent": "#D4AF37",
-      "base": "#D4AF37",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Georgia, \"Times New Roman\", serif",
-      "weight": 400,
-      "italic": false,
-      "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "o9",
-    "code": "O9",
-    "name": "Confetti Pop",
-    "category": "Celebration (3)",
-    "source": "guild",
-    "note": "rounded heavy sans, white, one line; keyword in pink **#FF5C8A**.",
-    "cap": {
-      "color": "#FF5C8A",
-      "size": 64,
-      "box": false,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "pop",
-      "accent": "#FCD37C",
-      "base": "#FF5C8A",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Inter, sans-serif",
-      "weight": 700,
-      "italic": false,
-      "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "v2",
-    "code": "V2",
-    "name": "Gold Key Promo",
-    "category": "Promo & Business (5)",
-    "source": "alfaaz",
-    "note": "heavy geometric grotesque, 2–5 words, one line; keyword gold **#F9B944**, body warm white **#FAF2E7**.",
-    "cap": {
-      "color": "#FAF2E7",
-      "size": 64,
-      "box": false,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "fade",
-      "accent": "#F9B944",
-      "base": "#FAF2E7",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Inter, sans-serif",
-      "weight": 700,
-      "italic": false,
-      "glow": "0 0 12px rgba(255,210,120,.5)",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "v4",
-    "code": "V4",
-    "name": "Red Box Keyword (light)",
-    "category": "Promo & Business (5)",
-    "source": "alfaaz",
-    "note": "heavy geometric sans, black **#111**, sentence case, one line; the keyword sits in a **red filled rounded box #E11D2E with white text**, inline in the sentence.",
-    "cap": {
-      "color": "#E11D2E",
-      "size": 64,
-      "box": true,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "fade",
-      "accent": "#FCD37C",
-      "base": "#E11D2E",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Inter, sans-serif",
-      "weight": 700,
-      "italic": false,
-      "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": true
-    }
-  },
-  {
-    "id": "v5",
-    "code": "V5",
-    "name": "Red Box On Footage",
-    "category": "Promo & Business (5)",
-    "source": "alfaaz",
-    "note": "",
-    "cap": {
-      "color": "#FFFFFF",
-      "size": 64,
-      "box": false,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "pop",
-      "accent": "#FCD37C",
+      "accent": "#7BE0C6",
       "base": "#FFFFFF",
       "bold": true,
-      "words_at_once": 1
+      "words_at_once": 1,
+      "entrance": "none"
     },
     "look": {
-      "font": "Inter, sans-serif",
-      "weight": 400,
-      "italic": false,
-      "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "v11",
-    "code": "V11",
-    "name": "Yellow Caret",
-    "category": "Promo & Business (5)",
-    "source": "alfaaz",
-    "note": "heavy sans, white, one line, with a **yellow vertical caret bar #FFD400** trailing the last character (a typing cursor).",
-    "cap": {
-      "color": "#FFD400",
-      "size": 64,
-      "box": false,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "pop",
-      "accent": "#FCD37C",
-      "base": "#FFD400",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Inter, sans-serif",
+      "font": "\"DejaVu Sans Mono\", ui-monospace, Menlo, monospace",
       "weight": 700,
       "italic": false,
       "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
+      "shadow": "none"
     }
   },
   {
-    "id": "o10",
-    "code": "O10",
-    "name": "Price Tag",
-    "category": "Promo & Business (5)",
+    "id": "g-wide",
+    "code": "G-WIDE",
+    "name": "Wide Track",
+    "category": "Type (2)",
     "source": "guild",
-    "note": "heavy sans, white; the price in a green filled box **#1DB954** with black text, the rest of the line plain.",
-    "cap": {
-      "color": "#1DB954",
-      "size": 64,
-      "box": false,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "fade",
-      "accent": "#FCD37C",
-      "base": "#1DB954",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Inter, sans-serif",
-      "weight": 700,
-      "italic": false,
-      "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "v6",
-    "code": "V6",
-    "name": "Dialogue Bubble",
-    "category": "Dialogue & Story (2)",
-    "source": "alfaaz",
-    "note": "black heavy sans inside white rounded cards; small red letterspaced labels above each (\"CLIENT KI DEMAND\", \"CLIENT UNCLE\"); one keyword per bubble in red.",
+    "note": "smaller, widely tracked capitals, soft shadow; the lit word in lime.",
     "cap": {
       "color": "#FFFFFF",
-      "size": 64,
-      "box": false,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "fade",
-      "accent": "#FCD37C",
-      "base": "#FFFFFF",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Inter, sans-serif",
-      "weight": 700,
-      "italic": false,
-      "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "o11",
-    "code": "O11",
-    "name": "Chat Green",
-    "category": "Dialogue & Story (2)",
-    "source": "guild",
-    "note": "the platform-chat look: white text on WhatsApp green **#25D366** bubbles, right-aligned for \"me\", left for \"them\", timestamp in 9px at 60% opacity.",
-    "cap": {
-      "color": "#25D366",
-      "size": 64,
-      "box": false,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "pop",
-      "accent": "#FCD37C",
-      "base": "#25D366",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Inter, sans-serif",
-      "weight": 400,
-      "italic": false,
-      "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "v10",
-    "code": "V10",
-    "name": "Two-Colour Stack",
-    "category": "Bold & Kinetic (4)",
-    "source": "alfaaz",
-    "note": "two stacked lines of very heavy condensed sans: first line **red #E11D2E**, second line black **#111** (on light) or white (on dark). Sentence case in the DhDTfGdgguA version, all caps in the DhF4IhyxiXq version.",
-    "cap": {
-      "color": "#E11D2E",
-      "size": 64,
+      "size": 58,
       "box": false,
       "upper": true,
       "outline": 0,
-      "position": "center"
+      "position": "bottom",
+      "align": "center",
+      "stroke": 0,
+      "shadow": true,
+      "highlight": "#C6F24E",
+      "spacing": 8
     },
     "style": {
-      "entrance": "fade",
-      "accent": "#FCD37C",
-      "base": "#E11D2E",
-      "bold": true,
-      "words_at_once": 1
+      "accent": "#C6F24E",
+      "base": "#FFFFFF",
+      "bold": false,
+      "words_at_once": 1,
+      "entrance": "none"
     },
     "look": {
       "font": "Inter, sans-serif",
-      "weight": 700,
+      "weight": 600,
       "italic": false,
       "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
+      "shadow": "soft"
     }
   },
   {
-    "id": "v7",
-    "code": "V7",
-    "name": "Neon Lime Stroke",
-    "category": "Bold & Kinetic (4)",
-    "source": "alfaaz",
-    "note": "keyword in heavy caps, lime **#C6F24E**, with a **violet outline #7B4DFF** and a faint outer glow; the rest of the block in white heavy sans, sentence case.",
+    "id": "g-black",
+    "code": "G-BLACK",
+    "name": "Black On Light",
+    "category": "Contrast (2)",
+    "source": "guild",
+    "note": "dark text with a white stroke for bright footage; the lit word in red.",
     "cap": {
-      "color": "#C6F24E",
-      "size": 64,
+      "color": "#16130f",
+      "size": 74,
       "box": false,
-      "upper": false,
+      "upper": true,
       "outline": 0,
-      "position": "center"
+      "position": "bottom",
+      "align": "center",
+      "stroke": 0.07,
+      "strokeColor": "rgba(255,255,255,.92)",
+      "shadow": false,
+      "highlight": "#E11D2E",
+      "spacing": 0
     },
     "style": {
-      "entrance": "fade",
-      "accent": "#7B4DFF",
-      "base": "#C6F24E",
+      "accent": "#E11D2E",
+      "base": "#16130f",
       "bold": true,
-      "words_at_once": 1
+      "words_at_once": 1,
+      "entrance": "none"
     },
     "look": {
       "font": "Inter, sans-serif",
-      "weight": 700,
+      "weight": 800,
       "italic": false,
-      "glow": "0 0 12px rgba(255,210,120,.5)",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
+      "glow": "none",
+      "shadow": "none"
     }
   },
   {
-    "id": "v8",
-    "code": "V8",
-    "name": "Section Kicker",
-    "category": "Bold & Kinetic (4)",
-    "source": "alfaaz",
-    "note": "a large red **outlined numeral** (\"01\") with the counter shape open, a small gold letterspaced caps kicker above (\"PEHLI KHAAS CHEEZ\"), and a white heavy caps headline beside it (\"AUDIO → VIDEO\").",
+    "id": "g-left-small",
+    "code": "G-LEFT-SMALL",
+    "name": "Small Caps Left",
+    "category": "Contrast (2)",
+    "source": "guild",
+    "note": "small tracked capitals set flush left, like a caption credit; the lit word in yellow.",
     "cap": {
       "color": "#FFFFFF",
-      "size": 64,
+      "size": 56,
       "box": false,
-      "upper": false,
+      "upper": true,
       "outline": 0,
-      "position": "center"
+      "position": "bottom",
+      "align": "left",
+      "stroke": 0,
+      "shadow": true,
+      "highlight": "#FFD400",
+      "spacing": 5
     },
     "style": {
-      "entrance": "fade",
-      "accent": "#FCD37C",
+      "accent": "#FFD400",
       "base": "#FFFFFF",
       "bold": true,
-      "words_at_once": 1
+      "words_at_once": 1,
+      "entrance": "none"
     },
     "look": {
       "font": "Inter, sans-serif",
       "weight": 700,
       "italic": false,
       "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
+      "shadow": "soft"
     }
   },
   {
-    "id": "o12",
-    "code": "O12",
-    "name": "Word Punch",
-    "category": "Bold & Kinetic (4)",
+    "id": "g-plain",
+    "code": "G-PLAIN",
+    "name": "Plain",
+    "category": "Plain (1)",
     "source": "guild",
-    "note": "one word at a time, heavy sans, white; the stressed word in the accent colour.",
+    "note": "the plain one, kept as an option and not the default: sentence case, one colour, soft shadow.",
     "cap": {
       "color": "#FFFFFF",
-      "size": 64,
+      "size": 68,
       "box": false,
       "upper": false,
       "outline": 0,
-      "position": "center"
+      "position": "bottom",
+      "align": "center",
+      "stroke": 0,
+      "shadow": true,
+      "highlight": "#FFFFFF",
+      "spacing": 0
     },
     "style": {
-      "entrance": "fade",
-      "accent": "#FCD37C",
+      "accent": "#FFFFFF",
       "base": "#FFFFFF",
-      "bold": true,
-      "words_at_once": 1
+      "bold": false,
+      "words_at_once": 1,
+      "entrance": "none"
     },
     "look": {
       "font": "Inter, sans-serif",
-      "weight": 700,
+      "weight": 600,
       "italic": false,
       "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "v9",
-    "code": "V9",
-    "name": "Counter Gold",
-    "category": "Data (2)",
-    "source": "alfaaz",
-    "note": "fixed white heavy caps line at the top (\"SIRF 2 DIN MEIN\"), a gold **#F9B944** bold number below it, then a white label under the number (\"DOWNLOADS!\").",
-    "cap": {
-      "color": "#F9B944",
-      "size": 64,
-      "box": false,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "pop",
-      "accent": "#F9B944",
-      "base": "#F9B944",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Inter, sans-serif",
-      "weight": 700,
-      "italic": false,
-      "glow": "0 0 12px rgba(255,210,120,.5)",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "o13",
-    "code": "O13",
-    "name": "Number Pop",
-    "category": "Data (2)",
-    "source": "guild",
-    "note": "one large number (120px) in white heavy sans with the unit at 40% size beside it; label in caps below.",
-    "cap": {
-      "color": "#FFFFFF",
-      "size": 64,
-      "box": false,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "fade",
-      "accent": "#FCD37C",
-      "base": "#FFFFFF",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Inter, sans-serif",
-      "weight": 700,
-      "italic": false,
-      "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "o14",
-    "code": "O14",
-    "name": "Chalk",
-    "category": "Educational (1)",
-    "source": "guild",
-    "note": "chalk-style handwriting, off-white **#F3F0E7**, slight texture, 2–3 lines.",
-    "cap": {
-      "color": "#F3F0E7",
-      "size": 64,
-      "box": false,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "pop",
-      "accent": "#FCD37C",
-      "base": "#F3F0E7",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "\"Segoe Script\", \"Bradley Hand\", cursive",
-      "weight": 400,
-      "italic": false,
-      "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
-    }
-  },
-  {
-    "id": "o15",
-    "code": "O15",
-    "name": "Clean Caption",
-    "category": "Minimal (1)",
-    "source": "guild",
-    "note": "medium-weight sans, white **#FFFFFF**, sentence case, max 2 lines, 42 characters per line.",
-    "cap": {
-      "color": "#FFFFFF",
-      "size": 64,
-      "box": false,
-      "upper": false,
-      "outline": 0,
-      "position": "center"
-    },
-    "style": {
-      "entrance": "fade",
-      "accent": "#FCD37C",
-      "base": "#FFFFFF",
-      "bold": true,
-      "words_at_once": 1
-    },
-    "look": {
-      "font": "Inter, sans-serif",
-      "weight": 400,
-      "italic": false,
-      "glow": "none",
-      "shadow": "0 2px 8px rgba(0,0,0,.55)",
-      "lines": 2,
-      "box": false
+      "shadow": "soft"
     }
   }
 ];
+  /* the default style id the editor asks for resolves here, not to the first
+     entry in the list: that is what quietly made the shayari preset the default */
   window.GuildPresetById = function (id) {
     var list = window.GuildCaptionPresets || [];
-    for (var i = 0; i < list.length; i++) if (list[i].id === id) return list[i];
+    var want = (id === 'guild-box' || !id) ? 'g-insider' : id;
+    for (var i2 = 0; i2 < list.length; i2++) if (list[i2].id === want) return list[i2];
+    for (var i3 = 0; i3 < list.length; i3++) if (list[i3].id === 'g-insider') return list[i3];
     return list[0] || null;
   };
 })();
