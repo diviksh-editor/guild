@@ -179,10 +179,12 @@
 
     var head = el('div', 'tlhead');
     head.id = 'tlHead';
-    inner.appendChild(head);
 
     scroll.appendChild(inner);
-    box.appendChild(scroll);
+    var stage = el('div', 'tlstage');
+    stage.appendChild(scroll);
+    stage.appendChild(head);
+    box.appendChild(stage);
 
     var selBox = el('div', 'tlsel');
     selBox.id = 'tlSel';
@@ -214,19 +216,21 @@
   function setPps(v, quiet) {
     state.pps = Math.max(MINPPS, Math.min(MAXPPS, Math.round(v)));
     persist();
-    if (!quiet) { layout(); draw(); }
+    if (!quiet) { layout(); seekTo(t); }
   }
 
   function layout() {
-    var pps = state.pps, inner = $('tlInner'), ruler = $('tlRuler');
+    var pps = state.pps, inner = $('tlInner'), ruler = $('tlRuler'), sc = $('tlScroll');
     if (!inner || !ruler) return;
-    inner.style.width = Math.ceil(state.dur * pps) + 24 + 'px';
+    var off = Math.round((sc ? sc.clientWidth : 350) / 2);
+    state.off = off;
+    inner.style.width = (Math.ceil(state.dur * pps) + off * 2) + 'px';
 
     ruler.innerHTML = '';
     var step = pps >= 60 ? 1 : (pps >= 34 ? 2 : 4);
-    for (var s = 0; s <= state.dur; s += step) {
-      var tick = el('i'); tick.style.left = (s * pps) + 'px'; ruler.appendChild(tick);
-      var lab = el('b', '', s + 's'); lab.style.left = (s * pps + 2) + 'px'; ruler.appendChild(lab);
+    for (var s2 = 0; s2 <= state.dur; s2 += step) {
+      var tick = el('i'); tick.style.left = (s2 * pps + off) + 'px'; ruler.appendChild(tick);
+      var lab = el('b', '', s2 + 's'); lab.style.left = (s2 * pps + off + 2) + 'px'; ruler.appendChild(lab);
     }
 
     nodes = {};
@@ -237,21 +241,40 @@
       var blocks = (state.tracks[tr.id].blocks || []).slice().sort(byStart);
       blocks.forEach(function (b) {
         var node = el('div', 'tlblk ' + tr.kind, (tr.kind === 'cap' ? (b.text || 'line') : (b.label || tr.label)));
-        node.style.left = (b.start * pps) + 'px';
-        node.style.width = Math.max(14, b.dur * pps - 1) + 'px';
+        node.style.left = (b.start * pps + off) + 'px';
+        node.style.width = Math.max(12, b.dur * pps - 1) + 'px';
         node.dataset.id = b.id;
         node.dataset.track = tr.id;
-        node.addEventListener('click', function (ev) { ev.stopPropagation(); pick(tr.id, b.id); });
+        node.addEventListener('click', function (ev) {
+          ev.stopPropagation();
+          var r = sc.getBoundingClientRect();
+          var want = (ev.clientX - r.left - off + sc.scrollLeft) / pps;
+          seekTo(want);
+          pick(tr.id, b.id);
+        });
         lane.appendChild(node);
         nodes[b.id] = node;
       });
       if (!blocks.length) {
-        var add = el('button', 'tladd', '+ ' + tr.label);
+        var add = el('button', 'tladd', '+');
         add.type = 'button';
+        add.title = tr.label;
         add.addEventListener('click', function (ev) { ev.stopPropagation(); addBlock(tr.id); });
         lane.appendChild(add);
       }
     });
+  }
+
+  /* the playhead never moves: the tracks scroll under it, so time is the
+     scroll position. Everything that used to set t now scrolls instead. */
+  function seekTo(seconds) {
+    var sc = $('tlScroll');
+    t = Math.max(0, Math.min(state.dur, Number(seconds) || 0));
+    if (sc) {
+      var want = t * state.pps;
+      if (Math.abs(sc.scrollLeft - want) > 1) sc.scrollLeft = want;
+    }
+    draw();
   }
 
   function activeIn(trackId) {
@@ -265,8 +288,6 @@
 
   function draw() {
     var pps = state.pps;
-    var head = $('tlHead');
-    if (head) head.style.left = (t * pps) + 'px';
 
     TRACKS.forEach(function (tr) {
       var on = activeIn(tr.id);
@@ -329,65 +350,22 @@
     if (playing) { syncAudio(false); keepVisible(); }
   }
 
-  function keepVisible() {
-    var sc = $('tlScroll');
-    if (!sc) return;
-    var x = t * state.pps;
-    if (x < sc.scrollLeft + 20 || x > sc.scrollLeft + sc.clientWidth - 30) sc.scrollLeft = Math.max(0, x - sc.clientWidth * 0.55);
-  }
+  function keepVisible() { /* the playhead is fixed; nothing to chase */ }
 
   /* ---------- playhead ---------- */
   function bindScrub(sc) {
-    var down = false;
-    function at(ev) {
-      var r = sc.getBoundingClientRect();
-      t = Math.max(0, Math.min(state.dur, (ev.clientX - r.left + sc.scrollLeft) / state.pps));
+    sc.addEventListener('scroll', function () {
+      t = Math.max(0, Math.min(state.dur, sc.scrollLeft / state.pps));
       draw();
-      if (!playing) syncAudio(true);
-    }
-    function start(ev) {
-      down = true; stop();
-      if (sc.setPointerCapture && ev.pointerId != null) { try { sc.setPointerCapture(ev.pointerId); } catch (e) {} }
-      at(ev);
-    }
-    function move(ev) { if (down) at(ev); }
-    function end() { down = false; }
-    if (window.PointerEvent) {
-      sc.addEventListener('pointerdown', start);
-      sc.addEventListener('pointermove', move);
-      sc.addEventListener('pointerup', end);
-      sc.addEventListener('pointercancel', end);
-    } else {
-      sc.addEventListener('mousedown', start);
-      sc.addEventListener('mousemove', move);
-      sc.addEventListener('mouseup', end);
-      sc.addEventListener('touchstart', function (ev) { start(ev.touches[0]); }, { passive: true });
-      sc.addEventListener('touchmove', function (ev) { move(ev.touches[0]); }, { passive: true });
-      sc.addEventListener('touchend', end);
-    }
-  }
-
-  /* the voice or music block under the playhead, if it has a file */
-  function liveAudio() {
-    var list = ['voice', 'music'];
-    for (var i = 0; i < list.length; i++) {
-      var b = activeIn(list[i]);
-      if (b && b.src) return b;
-    }
-    return null;
-  }
-  function syncAudio(restart) {
-    var au = $('tlAudio');
-    if (!au) return;
-    var b = liveAudio();
-    try {
-      if (!b) { au.pause(); au.removeAttribute('src'); au.dataset.block = ''; return; }
-      if (au.dataset.block !== b.id) { au.dataset.block = b.id; au.src = b.src; restart = true; }
-      var want = Math.max(0, t - b.start);
-      if (restart || Math.abs((au.currentTime || 0) - want) > 0.25) au.currentTime = want;
-      if (playing && au.paused) { var pr = au.play(); if (pr && pr.catch) pr.catch(function () {}); }
-      if (!playing && !au.paused) au.pause();
-    } catch (e) {}
+    }, { passive: true });
+    /* tap the strip to jump there; tapping a block selects it instead */
+    sc.addEventListener('pointerdown', function (ev) {
+      var tg = ev.target;
+      if (tg && tg.closest && tg.closest('.tlblk, .tladd')) return;
+      var r = sc.getBoundingClientRect();
+      stop();
+      seekTo((ev.clientX - r.left - (state.off || 0) + sc.scrollLeft) / state.pps);
+    });
   }
 
   function toggle() { playing ? stop() : play(); }
@@ -414,6 +392,8 @@
     lastMs = ms;
     t += dt;
     if (t >= state.dur) { t = state.dur; draw(); stop(); return; }
+    var sc = $('tlScroll');
+    if (sc) sc.scrollLeft = t * state.pps;
     draw();
     raf = requestAnimationFrame(tick);
   }
