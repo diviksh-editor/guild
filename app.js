@@ -539,19 +539,40 @@
         if (window.GuildUsed) window.GuildUsed(c.id, c.model);
         return t;
       }).catch(function (e) {
-        var msg = (e && e.message) || '';
-        /* a route that is down is as unusable as one that is out of quota: a
-           network error, a timeout or a dead host must move to the next route */
-        var limited = e && (e.status === 429 || e.status === 402 || e.status === 401 || e.status === 403
-          || e instanceof TypeError
-          || /free limit|retry after|rate limit|too many requests|quota|exceeded|api key not valid|unauthor|invalid.*key|no key|failed to fetch|network|load failed|timed out/i.test(msg));
-        if (!limited) throw e;
-        var secs = retryAfterSeconds(msg) || 60;
+        var msg = String((e && e.message) || '');
+        var pm = String((e && e.providerMsg) || msg).slice(0, 160);
+        var st = (e && e.status) || 0;
+        /* three different problems, three different answers: a rejected key, a
+           limit, and a network block. None of them is swallowed. */
+        var kind = '';
+        if (st === 401 || st === 403 || /api key not valid|invalid.*key|unauthor|no auth|permission denied|forbidden/i.test(msg)) kind = 'key';
+        else if (st === 429 || st === 402 || /free limit|retry after|rate limit|too many requests|quota|exceeded/i.test(msg)) kind = 'limit';
+        else if (e instanceof TypeError || /failed to fetch|network|load failed|cors|timed out/i.test(msg)) kind = 'net';
+        if (!kind) throw e;
+        var secs = kind === 'key' ? 900 : (retryAfterSeconds(msg) || 60);
         coolSet(c.id, secs);
+        var lbl = (PROVIDERS[c.id] && PROVIDERS[c.id].label) || c.id;
+        if (kind === 'key') {
+          state.settings.probe = state.settings.probe || {};
+          state.settings.probeMsg = state.settings.probeMsg || {};
+          state.settings.probe[c.id] = 'key';
+          state.settings.probeMsg[c.id] = pm;
+          window.__saidKey = window.__saidKey || {};
+          if (!window.__saidKey[c.id]) {
+            window.__saidKey[c.id] = 1;
+            shiftLine(lbl + ' ki key kaam nahi kar rahi: ' + (pm || 'provider ne accept nahi ki') + '. Doosre route se jawab aa raha hai.');
+          }
+        } else if (kind === 'net') {
+          window.__saidNet = window.__saidNet || {};
+          if (!window.__saidNet[c.id]) {
+            window.__saidNet[c.id] = 1;
+            shiftLine(lbl + ' tak browser se pahunch nahi paya. Doosre route se jawab aa raha hai.');
+          }
+        }
         var from = c, to = order[i + 1];
         i++;
-        if (!to) finish(secs);
-        if (window.GuildShift) window.GuildShift(from.id, to.id, to.model);
+        if (!to) { finish(kind === 'limit' ? secs : 30); return; }
+        if (window.GuildShift && kind === 'limit') window.GuildShift(from.id, to.id, to.model);
         return step();
       });
     }
@@ -2142,13 +2163,23 @@
     docs: ''
   };
 
+  /* A saved key must be used. The old version returned the free route whenever
+     the remembered provider was the free one, which is how his keys sat unused
+     while every answer came from the free queue. */
   function activeProvider() {
+    var pr = state.settings.probe || {};
+    var keys = Object.keys(PROVIDERS).filter(function (id) { return !PROVIDERS[id].keyless && state.keys[id]; });
+    var working = keys.filter(function (id) { return pr[id] === 'ok'; });
+    if (working.length) return working[0];
+    var untried = keys.filter(function (id) { return !pr[id] || pr[id] === 'net'; });
+    if (untried.length) return untried[0];
+    if (keys.length) return keys[0];      /* saved but failing: try it, and say why */
     var p = state.settings.provider;
     if (PROVIDERS[p] && (PROVIDERS[p].keyless || state.keys[p])) return p;
-    var k = Object.keys(PROVIDERS).filter(function (id) { return !PROVIDERS[id].keyless && state.keys[id]; });
-    if (k.length) return k[0];
     return 'pollinations';
   }
+  window.GuildActiveProvider = activeProvider;
+  window.GuildLastProvider = function () { return state.lastUsed || null; };
   function firstKeyed() {
     var list = Object.keys(PROVIDERS).filter(function (p) { return !PROVIDERS[p].keyless && state.keys[p]; });
     return list.length ? list[0] : null;
