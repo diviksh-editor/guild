@@ -53,6 +53,14 @@
     var base = (p.style && p.style.base) || cap.color || '#FFFFFF';
     var per = c.dur / c.words.length;
     var k = Math.min(c.words.length - 1, Math.max(0, Math.floor((t - c.start) / per)));
+    /* the effect stored on this caption block, drawn here so it is in the file */
+    var fx = c.fx || 'none';
+    var age = Math.max(0, t - c.start);
+    var alpha = 1, scale = 1, dy = 0, glowMul = 1;
+    if (fx === 'fade') alpha = Math.min(1, age / 0.35);
+    else if (fx === 'pop') scale = 1 + 0.35 * (1 - Math.min(1, age / 0.22));
+    else if (fx === 'slide') dy = 26 * (1 - Math.min(1, age / 0.3)) * (H / 960);
+    else if (fx === 'glow') glowMul = 2.2;
     var size = Math.round((cap.size || 64) * (W / 1080));
     var font = look.font || 'Inter, sans-serif';
     var weight = look.weight || 700;
@@ -70,6 +78,13 @@
     if (cur) lines.push(cur);
     var lh = size * 1.18;
     var y0 = H * (cap.position === 'top' ? 0.16 : (cap.position === 'center' ? 0.5 : 0.78)) - ((lines.length - 1) * lh) / 2;
+    ctx.save();
+    ctx.globalAlpha = alpha;
+    if (scale !== 1) {
+      var cy0 = y0 + ((lines.length - 1) * lh) / 2;
+      ctx.translate(W / 2, cy0); ctx.scale(scale, scale); ctx.translate(-W / 2, -cy0);
+    }
+    if (dy) ctx.translate(0, dy);
     var idx = 0;
     lines.forEach(function (line, li) {
       var words = line.split(' ');
@@ -80,6 +95,8 @@
         var ww = ctx.measureText(w).width;
         var cx = x + ww / 2;
         var isOn = idx === k;
+        if (fx === 'type' && idx > k) { x += ww + ctx.measureText(' ').width; idx++; return; }
+        var shakeX = (fx === 'shake' && isOn) ? Math.sin(t * 46) * 3 * (W / 540) : 0;
         if (cap.box) {
           ctx.fillStyle = '#000';
           ctx.fillRect(x - size * 0.08, y - size * 0.62, ww + size * 0.16, size * 1.24);
@@ -90,13 +107,17 @@
           ctx.shadowBlur = Math.max(2, size * 0.12);
           ctx.shadowOffsetY = Math.max(1, size * 0.04);
         } else { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0; }
-        if (isOn && look.glow && look.glow !== 'none') { ctx.shadowColor = accent; ctx.shadowBlur = size * 0.35; }
-        ctx.fillText(w, cx, y);
+        if ((isOn && look.glow && look.glow !== 'none') || fx === 'glow') {
+          ctx.shadowColor = accent;
+          ctx.shadowBlur = size * 0.35 * glowMul;
+        }
+        ctx.fillText(w, cx + shakeX, y);
         ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetY = 0;
         x += ww + ctx.measureText(' ').width;
         idx++;
       });
     });
+    ctx.restore();
   }
 
   function drawFrame(t) {
@@ -114,8 +135,17 @@
       var o = active(tr, t);
       var im = o && imgs[o.src];
       if (!im) return;
-      var s = Math.min(W / im.width, H / im.height);
-      ctx.drawImage(im, (W - im.width * s) / 2, (H - im.height * s) / 2, im.width * s, im.height * s);
+      var mfx = o.fx || 'none';
+      var age = Math.max(0, t - o.start);
+      var sc = Math.min(W / im.width, H / im.height);
+      var dx = 0, a = 1;
+      if (mfx === 'm-zoom') sc *= 1 + 0.14 * Math.min(1, age / Math.max(0.001, o.dur));
+      else if (mfx === 'm-slide') dx = (1 - Math.min(1, age / 0.4)) * W;
+      else if (mfx === 'm-fade') a = Math.min(1, age / 0.4);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.drawImage(im, (W - im.width * sc) / 2 + dx, (H - im.height * sc) / 2, im.width * sc, im.height * sc);
+      ctx.restore();
     });
     drawCaption(t);
   }
