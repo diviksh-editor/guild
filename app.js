@@ -1590,10 +1590,22 @@
       });
   }
 
+  var lastNotConnectedAt = 0;
   function notConnected(w) {
     if (window.GuildDesk) window.GuildDesk(w.id);
     var line = NOT_CONNECTED[w.id] || (w.name + ' abhi juda nahi hai. Jo kaam iske bina ho sakta hai wo main kar sakta hoon.');
-    if (window.GuildMsg) window.GuildMsg({ who: w.id, kind: 'steps', noVoice: true, text: line, ts: Date.now() });
+    /* one tap is one message: the row can fire twice, and the same line never
+       lands twice in the same thread however many times he taps */
+    var now = Date.now();
+    if (now - lastNotConnectedAt < 800) return;
+    lastNotConnectedAt = now;
+    var thread = (state.threads && state.threads[w.id]) || (w.id === state.desk ? state.messages : []) || [];
+    for (var i = thread.length - 1; i >= 0; i--) {
+      if (!thread[i] || !thread[i].text) continue;
+      if (String(thread[i].text) === line) return;
+      break;
+    }
+    if (window.GuildMsg) window.GuildMsg({ who: w.id, kind: 'steps', noVoice: true, text: line, ts: now });
     else toast(w.name + ' abhi juda nahi hai');
   }
 
