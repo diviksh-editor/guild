@@ -820,3 +820,5 @@ body.light[data-view="agents"] { padding-bottom: 0; }
 .swwrap { display: flex; justify-content: center; align-items: center; gap: 2px; margin: 2px 0 14px; }
 .swwrap .swi { padding: 8px 18px; }
 #view-approvals .swwrap { margin: 4px 0 16px; }
+/* wordmark sits at the left of the strip, the way it always has */
+.topsw { justify-content: flex-start; padding: 0; }
