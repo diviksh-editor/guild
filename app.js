@@ -466,8 +466,10 @@
     });
     /* the keyless route is always last, so a step can never die because every
        key is empty or out of quota: it is slow, but it answers */
-    if (cfg.id !== 'pollinations' && order.indexOf(providerCfg('pollinations')) < 0) {
-      order.push(providerCfg('pollinations'));
+    if (cfg.id !== 'pollinations') {
+      var free = { id: 'pollinations', label: 'Pollinations', keyless: true, key: '', base: 'https://text.pollinations.ai' };
+      var hasFree = order.some(function (o) { return o && o.id === 'pollinations'; });
+      if (!hasFree) order.push(free);
     }
     var i = 0;
     function finish(secs) {
