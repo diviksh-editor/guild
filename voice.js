@@ -155,9 +155,19 @@
     return false;
   }
 
+  /* the phone's built-in voices vary wildly: prefer the natural/neural ones by
+     name, then any local service voice, before falling back to whatever is there */
+  function naturalRank(v) {
+    var n = String((v && v.name) || '') + ' ' + String((v && v.voiceURI) || '');
+    if (/natural|neural|wavenet|premium|enhanced/i.test(n)) return 3;
+    if (/google/i.test(n)) return 2;
+    if (v && v.localService) return 1;
+    return 0;
+  }
   function best(agentId) {
     var p = poolFor(langHint);
     if (!p.length) return null;
+    p = p.slice().sort(function (a2, b2) { return naturalRank(b2) - naturalRank(a2); });
     /* one preset per voice, so eight agents do not all sound identical */
     var n = agentId ? presetFor(agentId) : preset;
     return p[(n - 1) % p.length];
