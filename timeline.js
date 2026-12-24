@@ -170,7 +170,11 @@
     TRACKS.forEach(function (tr) {
       var row = el('div', 'tltrack');
       row.dataset.track = tr.id;
-      row.appendChild(el('span', 'tltag', tr.label));
+      var GL = { video: '\u25B6', image: '\u25A3', png: '\u25C6', line: '\u2726', caption: 'T', voice: '\u266A', music: '\u266B' };
+      var tag = el('span', 'tltag');
+      tag.appendChild(el('i', 'tlgl', GL[tr.id] || '\u2022'));
+      tag.appendChild(document.createTextNode(' ' + tr.label));
+      row.appendChild(tag);
       var lane = el('div', 'tllane');
       lane.id = 'lane-' + tr.id;
       row.appendChild(lane);
