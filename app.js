@@ -446,6 +446,7 @@
   }
   window.GuildRomanize = romanize;
   window.GuildAssignments = function () { return state.assignments || []; };
+  window.GuildMsg = addMsg;
 
   function apiChat(cfg, messages, opts) {
     opts = opts || {};
@@ -1664,6 +1665,12 @@
         });
         vfig.appendChild(vid);
         wrap.appendChild(vfig);
+        var ed = document.createElement('button');
+        ed.type = 'button';
+        ed.className = 'btn wide edcut';
+        ed.textContent = 'Edit';
+        ed.addEventListener('click', function () { if (window.GuildEditOpen) window.GuildEditOpen(String(rec.text || '')); });
+        wrap.appendChild(ed);
       } else if (yt) {
         var yrow = document.createElement('a');
         yrow.className = 'vlink';
