@@ -1019,3 +1019,16 @@ body.editing { overflow-x: hidden; }
 .ctype input::placeholder { color: rgba(255,255,255,.55); }
 .ctype button { flex: 0 0 auto; height: 42px; padding: 0 16px; border-radius: 21px; border: 0;
   background: #fff; color: #16130f; font: 600 14px Inter, sans-serif; }
+
+/* running-call bar: a live microphone must never be invisible */
+.callbar { position: fixed; left: 10px; right: 10px; bottom: 12px; z-index: 60;
+  display: flex; align-items: center; gap: 10px; padding: 8px 10px;
+  border-radius: 16px; background: #16130f; color: #fff;
+  box-shadow: 0 10px 26px rgba(0,0,0,.28); }
+.callbar img { width: 34px; height: 34px; border-radius: 10px; object-fit: contain; background: #fff; }
+.callbar .cbTxt { flex: 1 1 auto; min-width: 0; display: flex; flex-direction: column; line-height: 1.2; }
+.callbar .cbTxt b { font: 600 14px Inter, sans-serif; }
+.callbar .cbTxt i { font: 400 12px Inter, sans-serif; color: #cfc9c0; font-style: normal; }
+.callbar button { border: 0; border-radius: 12px; padding: 8px 12px; font: 600 13px Inter, sans-serif;
+  background: rgba(255,255,255,.14); color: #fff; }
+.callbar .cbEnd { background: #c92a2a; }
