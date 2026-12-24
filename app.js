@@ -685,7 +685,7 @@
 
   /* two retries with a short backoff: a busy queue usually clears in seconds */
   var IMAGE_WAITS = [0, 2500, 6000];
-  function imageTry(prompt) {
+  function pollinationsTry(prompt) {
     function attempt(i) {
       if (i >= IMAGE_WAITS.length) return Promise.resolve('');
       return new Promise(function (r) { setTimeout(r, IMAGE_WAITS[i]); }).then(function () {
@@ -695,7 +695,70 @@
     }
     return attempt(0);
   }
+
+  /* Gemini answers first when his key is in the app: it returns the picture in
+     the reply itself, so there is no queue to be full. Pollinations stays as the
+     keyless fallback. */
+  var GEMINI_IMAGE_MODELS = ['gemini-3.1-flash-image', 'gemini-nano-banana-2.1', 'gemini-2.5-flash-image'];
+
+  function geminiImageCall(model, prompt, key) {
+    var url = 'https://generativelanguage.googleapis.com/v1beta/models/' + model
+      + ':generateContent?key=' + encodeURIComponent(key);
+    return fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contents: [{ parts: [{ text: prompt }] }],
+        generationConfig: { responseModalities: ['IMAGE'] }
+      })
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var j = null;
+        try { j = JSON.parse(t); } catch (e) {}
+        if (!r.ok) {
+          var m = (j && j.error && j.error.message) || ('HTTP ' + r.status);
+          return { url: '', error: m, status: r.status, quota: (r.status === 429) || /quota|exhausted|billing|limit/i.test(m) };
+        }
+        var parts = (j && j.candidates && j.candidates[0] && j.candidates[0].content && j.candidates[0].content.parts) || [];
+        for (var i = 0; i < parts.length; i++) {
+          var q = parts[i].inlineData || parts[i].inline_data;
+          if (q && q.data) {
+            var mt = q.mimeType || q.mime_type || 'image/png';
+            return { url: 'data:' + mt + ';base64,' + q.data, error: '' };
+          }
+        }
+        return { url: '', error: 'no image in the reply', status: r.status };
+      });
+    }).catch(function (e) { return { url: '', error: String((e && e.message) || e), net: true }; });
+  }
+
+  function geminiImage(prompt) {
+    var key = String((state && state.keys && state.keys.gemini) || '');
+    if (!key) return Promise.resolve({ url: '', error: 'no gemini key in the app', nokey: true });
+    var i = 0;
+    function next(last) {
+      if (i >= GEMINI_IMAGE_MODELS.length) return Promise.resolve(last || { url: '', error: 'no image model answered' });
+      var m = GEMINI_IMAGE_MODELS[i++];
+      return geminiImageCall(m, prompt, key).then(function (res) {
+        if (res.url) return res;
+        if (res.quota) return res;
+        return next(res);
+      });
+    }
+    return next(null);
+  }
+
+  /* one answer for the caller: the picture, which service made it, and why not */
+  function imageTry(prompt) {
+    return geminiImage(prompt).then(function (g) {
+      if (g && g.url) return { url: g.url, via: 'gemini', error: '' };
+      return pollinationsTry(prompt).then(function (url) {
+        return { url: url || '', via: url ? 'pollinations' : '', error: (g && g.error) || 'image service busy' };
+      });
+    });
+  }
   window.GuildImageTry = imageTry;
+  window.GuildGeminiImage = geminiImage;
 
   /* --------------------------------------------------------- keyless research
      Wikipedia's public API allows browser calls, so the Researcher can do something real
@@ -810,8 +873,10 @@
             if (w.kind === 'image') {
               var prompt = step.goal;
               if (done.length) prompt = prompt + '. ' + trim(done[done.length - 1].text, 260);
-              return imageTry(prompt).then(function (url) {
+              return imageTry(prompt).then(function (res) {
+                var url = res && res.url;
                 if (!url) {
+                  state.lastImageError = (res && res.error) || '';
                   done.push({ agent: step.agent, goal: step.goal, text: '', imgFail: prompt });
                   emit({ type: 'done', index: index, step: step, text: 'Image nahi bani.', imgFail: prompt });
                   return;
@@ -1853,8 +1918,9 @@
           rb.addEventListener('click', function () {
             if (rb.disabled) return;
             rb.disabled = true; rb.textContent = 'Bana raha hoon…';
-            imageTry(act.prompt).then(function (url) {
+            imageTry(act.prompt).then(function (res) {
               rb.disabled = false; rb.textContent = act.label;
+              var url = res && res.url;
               if (url) addMsg({ who: 'guild', label: threadLabel(state.desk), text: 'Yeh lo.', image: url });
               else addMsg({
                 who: 'guild', label: threadLabel(state.desk),
