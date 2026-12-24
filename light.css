@@ -213,9 +213,9 @@ body.has-msgs #view-chat .dock .note { display: none; }
 }
 #sheet .pstat { font-size: 12px; color: #6d655c; margin-top: 8px; min-height: 16px; }
 #sheet .pstat.big { font-size: 13.5px; font-weight: 600; padding: 9px 11px; border-radius: 10px; }
-#sheet .pstat.ok { color: #1f7a3f; }
-#sheet .pstat.ok.big { background: #eef7f0; border: 1px solid #cfe7d6; }
-#sheet .pstat.bad { color: #b3341f; }
+#sheet .pstat.ok { color: var(--accent); }
+#sheet .pstat.ok.big { background: #f4f2ef; border: 1px solid #d9d3cb; }
+#sheet .pstat.bad { color: var(--accent); font-weight: 600; }
 #sheet .pstat.bad.big { background: #f4f2ef; border: 1px solid #d9d3cb; }
 
 /* 3. reactions: a plain caption so it is obvious what the moving face is */
