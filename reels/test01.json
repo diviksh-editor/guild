@@ -1,0 +1,45 @@
+{
+  "job_id": "test01",
+  "seconds": 6.03,
+  "size": [
+    1080,
+    1920
+  ],
+  "fps": 30,
+  "scenes": [
+    {
+      "index": 0,
+      "seconds": 3.162,
+      "vo_seconds": 2.712,
+      "text": "Raaton ko padhta ladka"
+    },
+    {
+      "index": 1,
+      "seconds": 2.874,
+      "vo_seconds": 2.424,
+      "text": "Nindiya bhi padhti hai"
+    }
+  ],
+  "captions": {
+    "on": true,
+    "font": "DejaVu Sans",
+    "size": 62,
+    "color": "#FFFFFF",
+    "outline": 5,
+    "box": false,
+    "position": "bottom",
+    "upper": false
+  },
+  "style": {
+    "id": "plain",
+    "entrance": "pop",
+    "entrance_ms": 140,
+    "accent": "#FFFFFF",
+    "base": "#FFFFFF",
+    "bold": true,
+    "words_at_once": 1
+  },
+  "file": "reel.mp4",
+  "overlays": [],
+  "bytes": 860342
+}
