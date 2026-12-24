@@ -1733,13 +1733,16 @@
     }
     var node = buildMsg(rec);
     /* a job that asked for a voiceover gets the audio without a second tap */
-    if (!opts.transient && !rec.err && rec.text && rec.who === 'guild' && rec.kind !== 'steps' && !rec.noVoice) {
+    /* a voiceover message must never ask for another voiceover: that loop
+       rewrote the script and burned the voice quota on every pass */
+    if (!opts.transient && !rec.err && rec.text && rec.who === 'guild' && rec.kind !== 'steps' && rec.kind !== 'audio' && !rec.audio && !rec.noVoice) {
       var asked = '';
       for (var mi = state.messages.length - 1; mi >= 0; mi--) {
         if (state.messages[mi].who === 'me') { asked = String(state.messages[mi].text || ''); break; }
       }
       if (asked && /voice ?over|voiceover|awaaz|audio|narrat|tts|dubbing|voice bana/i.test(asked) && state.voiceAutoFor !== rec.ts) {
         state.voiceAutoFor = rec.ts;
+        rec.noVoice = true;
         var autoText = rec.text, autoLabel = rec.label;
         setTimeout(function () { window.GuildVoiceover(autoText, autoLabel); }, 400);
       }
