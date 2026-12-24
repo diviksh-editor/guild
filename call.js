@@ -618,6 +618,8 @@
 
   function pttStart() {
     if (!live || recording) return;
+    /* unlock speech on the tap, before anything slow happens */
+    if (window.GuildSpeech && window.GuildSpeech.prime) { try { window.GuildSpeech.prime(); } catch (e) {} }
     if (window.GuildSpeech && window.GuildSpeech.speaking && window.GuildSpeech.speaking()) {
       window.GuildSpeech.stop();
       setTimeout(function () { if (live && !recording) listen(); }, 250);
@@ -748,6 +750,7 @@
     var inp = document.getElementById('callType');
     var t = inp && inp.value ? inp.value.trim() : '';
     if (!t) return;
+    if (window.GuildSpeech && window.GuildSpeech.prime) { try { window.GuildSpeech.prime(); } catch (e) {} }
     inp.value = '';
     if (window.GuildHeard) window.GuildHeard(t);
     send(t);
