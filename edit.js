@@ -193,8 +193,6 @@
     wrap.appendChild(row('Box behind', toggle(p.cap.box, function (v) { p.cap.box = v; })));
     wrap.appendChild(row('Capitals', toggle(p.cap.upper, function (v) { p.cap.upper = v; })));
     wrap.appendChild(row('Colour', seg([['#FFFFFF', 'White'], ['#16130f', 'Black']], p.cap.color, function (v) { p.cap.color = v; })));
-    wrap.appendChild(row('Word effect', seg([['pop', 'Pop'], ['fade', 'Fade'], ['none', 'Plain']], p.effect, function (v) { p.effect = v; })));
-    wrap.appendChild(row('Word colour', seg([['#FFFFFF', 'White'], ['#FFD400', 'Yellow'], ['#16130f', 'Black']], p.accent, function (v) { p.accent = v; })));
 
     /* voice */
     wrap.appendChild(group('Voiceover'));
@@ -205,6 +203,42 @@
     wrap.appendChild(group('Music'));
     wrap.appendChild(row('Bed', toggle(p.music.on, function (v) { p.music.on = v; })));
     wrap.appendChild(row('Level', range(-30, -6, 1, p.music.db, ' dB', function (v) { p.music.db = v; })));
+
+    /* images: his own still, kept for the next render of this cut */
+    wrap.appendChild(group('Images'));
+    var imgRow = document.createElement('div');
+    imgRow.className = 'edrow';
+    var lbl = document.createElement('span');
+    lbl.className = 'edlbl';
+    lbl.textContent = 'Replace image';
+    var picker = document.createElement('label');
+    picker.className = 'edpick edfile';
+    picker.textContent = (p.image && p.image.name) ? p.image.name : 'Choose file';
+    var file = document.createElement('input');
+    file.type = 'file';
+    file.accept = 'image/*';
+    file.hidden = true;
+    file.addEventListener('change', function () {
+      var f = file.files && file.files[0];
+      if (!f) return;
+      var rd = new FileReader();
+      rd.onload = function () { p.image = { name: f.name, data: String(rd.result).slice(0, 2000000) }; save(); paint(); };
+      rd.readAsDataURL(f);
+    });
+    picker.appendChild(file);
+    imgRow.appendChild(lbl); imgRow.appendChild(picker);
+    wrap.appendChild(imgRow);
+    if (p.image && p.image.data) {
+      var thumb = document.createElement('img');
+      thumb.className = 'edthumb';
+      thumb.src = p.image.data;
+      thumb.alt = 'replacement image';
+      wrap.appendChild(thumb);
+    }
+    var fx = document.createElement('p');
+    fx.className = 'ednote';
+    fx.textContent = 'Effects and motion are asked for in the chat with Reel, not set here.';
+    wrap.appendChild(fx);
 
     /* export */
     var btn = document.createElement('button');
@@ -261,7 +295,28 @@
   }
 
   window.GuildEditProfile = function (jobText) { return jobStyle(jobText); };
+  window.GuildEditOpen = function (jobText) {
+    if (jobText) channelFor(jobText);
+    var v = document.getElementById('view-edit');
+    if (!v) return;
+    document.body.classList.add('editing');
+    ['chat', 'agents', 'call', 'approvals'].forEach(function (x) {
+      var el = document.getElementById('view-' + x);
+      if (el) el.hidden = true;
+    });
+    v.hidden = false;
+    paint();
+    window.scrollTo(0, 0);
+  };
+  window.GuildEditClose = function () {
+    var v = document.getElementById('view-edit');
+    if (v) v.hidden = true;
+    document.body.classList.remove('editing');
+    if (window.GuildShow) window.GuildShow('chat');
+  };
   window.GuildEditPaint = paint;
+  var back = document.getElementById('edBack');
+  if (back) back.addEventListener('click', function () { window.GuildEditClose(); });
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', paint);
   else paint();
 })();
