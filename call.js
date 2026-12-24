@@ -213,9 +213,13 @@
     if (btn) btn.click();
     vt().sent = Date.now();
     var waited = 0;
+    var sentAt = Date.now();
     var iv = setInterval(function () {
       waited += 700;
-      var ans = lastAnswer();
+      /* the app marks every reply it adds; that is the truth, the DOM is only
+         a fallback for a reply rendered before this poll started */
+      var lr = window.GuildLastReply;
+      var ans = (lr && lr.at >= sentAt && lr.text) ? String(lr.text) : lastAnswer();
       if (ans) {
         clearInterval(iv);
         window.GuildVoiceTurn = false;
@@ -227,7 +231,15 @@
         sayText(ans, target || agents[0]);
         try { speak(ans, target || agents[0]); } catch (e) {}
       }
-      else if (waited > 45000) { clearInterval(iv); window.GuildVoiceTurn = false; reactAll('sad'); setTimeout(function () { reactAll('idle'); }, 3000); }
+      else if (waited > 22000) {
+        clearInterval(iv);
+        window.GuildVoiceTurn = false;
+        reactAll('sad');
+        setTimeout(function () { reactAll('idle'); }, 3000);
+        sayText('Jawab nahi aaya. Dobara bolo ya neeche type karo.', target || agents[0]);
+        setLine('Jawab nahi aaya');
+        focusType();
+      }
     }, 700);
   }
 
@@ -529,6 +541,79 @@
     if (!live) stopListening();
   }
 
+  /* ---- speech to text without a key -------------------------------------
+     Chrome can turn speech into words on the phone itself. That is the path
+     that has to work when no key is saved; Groq stays for when one is. */
+  function srSupported() {
+    return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  }
+  function makeSR() {
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return null;
+    try {
+      var r = new SR();
+      r.continuous = false;
+      r.interimResults = true;
+      r.maxAlternatives = 1;
+      r.lang = langDef().code;
+      return r;
+    } catch (e) { return null; }
+  }
+  function focusType() {
+    var el = document.getElementById('callType');
+    if (el) { try { el.focus(); } catch (e) {} }
+  }
+  var srText = '';
+  function srStart() {
+    var r = makeSR();
+    if (!r) { micNote('Is phone se mic se likhna nahi chalta. Neeche type karo.'); focusType(); return; }
+    recog = r;
+    srText = '';
+    recording = true;
+    setLine('Sun raha hoon…');
+    var mb = $('callMute');
+    if (mb) { mb.classList.add('rec'); var ml = mb.querySelector('.clabel'); if (ml) ml.textContent = 'Stop'; }
+    r.onresult = function (e) {
+      var out = '';
+      for (var i = e.resultIndex; i < e.results.length; i++) out += e.results[i][0].transcript;
+      if (out) srText = (srText + ' ' + out).replace(/\s+/g, ' ').trim();
+      if (srText) setLine('You: ' + srText.slice(0, 40));
+    };
+    r.onerror = function (e) {
+      recording = false; recog = null;
+      var n = (e && e.error) || '';
+      if (n === 'no-speech') say('Sunai nahi diya. Dobara bolo ya type karo.');
+      else if (n === 'not-allowed' || n === 'service-not-allowed' || n === 'audio-capture') {
+        micBlocked = true;
+        micNote('Mic band hai. Neeche type karke bhejo.');
+      } else say('Mic se samajh nahi aaya. Neeche type karke bhejo.');
+      var mb2 = $('callMute');
+      if (mb2) { mb2.classList.remove('rec'); var ml2 = mb2.querySelector('.clabel'); if (ml2) ml2.textContent = 'Record'; }
+      focusType();
+    };
+    r.onend = function () {
+      recording = false;
+      var t = String(srText || '').trim();
+      recog = null;
+      var mb3 = $('callMute');
+      if (mb3) { mb3.classList.remove('rec'); var ml3 = mb3.querySelector('.clabel'); if (ml3) ml3.textContent = 'Record'; }
+      if (t && t.replace(/[^\p{L}\p{N}]/gu, '').length >= 2) {
+        if (window.GuildHeard) window.GuildHeard(t);
+        setLine('You: ' + t.slice(0, 40));
+        send(t);
+      } else if (!micBlocked) {
+        say('Kuch sunai nahi diya. Dobara bolo ya type karo.');
+        focusType();
+      }
+    };
+    try { r.start(); }
+    catch (e) {
+      recording = false; recog = null;
+      micNote('Mic shuru nahi hua. Neeche type karke bhejo.');
+      focusType();
+    }
+  }
+
   function pttStart() {
     if (!live || recording) return;
     if (window.GuildSpeech && window.GuildSpeech.speaking && window.GuildSpeech.speaking()) {
@@ -537,13 +622,20 @@
       return;
     }
     if (window.GuildSpeech && window.GuildSpeech.speaking()) window.GuildSpeech.stop();
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { say('This browser cannot open the mic.'); return; }
+    if (!groqKey() && srSupported()) { srStart(); return; }
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      if (srSupported()) { srStart(); return; }
+      micNote('Is phone se mic nahi khulta. Neeche type karo.');
+      focusType();
+      return;
+    }
     listen();
   }
 
   function pttStop() {
     if (!recording) return;
     recording = false;
+    if (recog) { try { recog.stop(); } catch (e) {} return; }
     if (window.GuildPttSent) window.GuildPttSent();
     var mb2 = $('callMute');
     if (mb2) { mb2.classList.remove('rec'); var ml2 = mb2.querySelector('.clabel'); if (ml2) ml2.textContent = 'Record'; }
@@ -644,6 +736,18 @@
     paint();
     setLine('Connected · ' + agents.length + ' on the call');
   };
+
+  document.addEventListener('submit', function (e) {
+    var f = e.target;
+    if (!f || !f.id || f.id !== 'callTypeForm') return;
+    e.preventDefault();
+    var inp = document.getElementById('callType');
+    var t = inp && inp.value ? inp.value.trim() : '';
+    if (!t) return;
+    inp.value = '';
+    if (window.GuildHeard) window.GuildHeard(t);
+    send(t);
+  }, true);
 
   document.addEventListener('click', function (e) {
     var t = e.target;
