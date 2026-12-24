@@ -178,8 +178,19 @@
        EMPTY file, and mp4 gives a good video whose audio stream is silently
        dropped. mp4 stays first because a silent video that plays beats a file that
        does not exist; the sheet says plainly when the sound is missing. */
+    /* Measured (24 Dec): this Chrome has no H.264 and no AAC encoder at all —
+       MediaRecorder refuses mp4+aac, WebCodecs reports avc1 and mp4a unsupported,
+       and an "mp4" it does write carries vp9. A phone-class device does have
+       avc1/mp4a, so the order starts with the combination that actually plays
+       everywhere, and every later entry is a real container for the codecs it
+       names. Never opus inside mp4: that plays nowhere. */
     var list = hasAudio
-      ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+      ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+         'video/webm;codecs=vp8,opus',
+         'video/webm;codecs=vp9,opus',
+         'video/mp4;codecs=avc1.42E01E',
+         'video/mp4',
+         'video/webm']
       : ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
     for (var i = 0; i < list.length; i++) {
       if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(list[i])) return list[i];
@@ -333,6 +344,10 @@
 
   function finish() {
     var type = (rec && rec.mimeType) || 'video/webm';
+    /* the project had sound but the file does not: say it, in one line */
+    var wantedAudio = audioNodes.length > 0;
+    var gotAudio = /opus|mp4a|aac/i.test(String(type));
+    var audioMissing = wantedAudio && !gotAudio;
     if (!chunks.length) {
       return fail('The recorder returned an empty file. That happens when the phone cannot encode this size; try again, and if it repeats tell me and I will drop the working size.');
     }
@@ -351,6 +366,11 @@
     var vid = document.createElement('video');
     vid.src = url; vid.controls = true; vid.setAttribute('playsinline', ''); vid.className = 'rdvid';
     box.appendChild(vid);
+    if (audioMissing) {
+      var warn = el('p', 'rdline', 'Video ban gaya, par awaaz file mein nahi aayi — yeh phone is size par sound encode nahi kar paya. Video chalu hai, download kar sakte ho.');
+      warn.style.color = '#8a4a2c';
+      box.appendChild(warn);
+    }
     var dl = document.createElement('a');
     dl.className = 'btn wide';
     dl.href = url;
@@ -360,7 +380,9 @@
       if (window.GuildMsg && url) {
         window.GuildMsg({
           who: 'guild', label: 'Reel', noVoice: true,
-          text: 'Video taiyaar hai — ' + dur.toFixed(1) + 's. Neeche se download karo, ya Edit se dobara khol lo.',
+          text: audioMissing
+            ? ('Video taiyaar hai — ' + dur.toFixed(1) + 's, par awaaz file mein nahi aayi. Video chalu hai.')
+            : ('Video taiyaar hai — ' + dur.toFixed(1) + 's. Neeche se download karo, ya Edit se dobara khol lo.'),
           videoUrl: url
         });
       }
