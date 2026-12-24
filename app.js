@@ -800,6 +800,33 @@
     });
   }
 
+  /* A response is only a picture if it really is one. The free service answers a
+     limit with JSON or a banner image instead of failing, and neither may end up
+     in his video. */
+  function imageGuard(url) {
+    return fetch(url, { cache: 'no-store' }).then(function (r) {
+      if (!r.ok) return { ok: false, why: 'status ' + r.status };
+      var ct = String(r.headers.get('content-type') || '').toLowerCase();
+      if (ct.indexOf('image/') !== 0) return { ok: false, why: 'not an image: ' + (ct || 'no type') };
+      return r.blob().then(function (b) {
+        if (!b || b.size < 12000) return { ok: false, why: 'too small: ' + (b ? b.size : 0) + ' B' };
+        return new Promise(function (res) {
+          var obj = URL.createObjectURL(b);
+          var im = new Image();
+          im.onload = function () {
+            var ratio = im.naturalHeight ? im.naturalWidth / im.naturalHeight : 0;
+            var okRatio = ratio > 0.62 && ratio < 0.88;   /* 3:4 wanted, a banner is not */
+            try { URL.revokeObjectURL(obj); } catch (e) {}
+            res({ ok: okRatio, why: okRatio ? '' : 'wrong shape: ' + im.naturalWidth + 'x' + im.naturalHeight });
+          };
+          im.onerror = function () { try { URL.revokeObjectURL(obj); } catch (e) {} res({ ok: false, why: 'did not decode' }); };
+          im.src = obj;
+        });
+      });
+    }).catch(function () { return { ok: false, why: 'fetch failed' }; });
+  }
+  window.GuildImageGuard = imageGuard;
+
   /* two retries with a short backoff: a busy queue usually clears in seconds */
   var IMAGE_WAITS = [0, 2500, 6000];
   function pollinationsTry(prompt) {
@@ -807,7 +834,16 @@
       if (i >= IMAGE_WAITS.length) return Promise.resolve('');
       return new Promise(function (r) { setTimeout(r, IMAGE_WAITS[i]); }).then(function () {
         var url = imageUrl(prompt);
-        return imageDecodes(url).then(function (ok) { return ok ? url : attempt(i + 1); });
+        return imageDecodes(url).then(function (ok) {
+          if (!ok) return attempt(i + 1);
+          return imageGuard(url).then(function (g) {
+            if (!g.ok) {
+              state.lastImageError = g.why || 'bad image';
+              return attempt(i + 1);
+            }
+            return url;
+          });
+        });
       });
     }
     return attempt(0);
