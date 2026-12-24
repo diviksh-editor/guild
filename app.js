@@ -3815,6 +3815,7 @@
     }
 
     function runTeam() {
+      var stepFails = [];
       return runGuild(job, cfg, function (ev) {
         if (ev.type === 'plan') {
           if (ev.steps && !planMsg) planMsg = addMsg({ who: 'guild', label: who, kind: 'steps', steps: ev.steps });
@@ -3826,6 +3827,23 @@
         } else if (ev.type === 'wait') {
           status(PROVIDERS[p].label + ' limit: waiting ' + ev.seconds + 's…', 'work');
           if (!waited) { waited = true; toast('Free limit: waiting ' + ev.seconds + 's'); }
+        } else if (ev.type === 'done') {
+          /* A step that failed is said out loud, in one line, with the reason.
+             This used to be dropped, which is how a run went idle after Finder
+             with nothing in the thread about the step that did not happen. */
+          var stepName = (ev.step && ev.step.agent) ? wname(ev.step.agent) : 'Step';
+          if (ev.err) {
+            stepFails.push(stepName);
+            addMsg({
+              who: 'guild', label: who, noVoice: true, err: true,
+              text: stepName + ' ka step nahi chala: '
+                + plainWhy(String(ev.text || '').replace(/^.*?step failed:\s*/i, '') || 'route ne jawab nahi diya')
+            });
+          } else if (ev.step && ev.step.agent === 'quill' && ev.text && String(ev.text).length > 80) {
+            /* the script is the deliverable: it belongs in the thread, under the
+               writer's own name, not only inside the plan card */
+            addMsg({ who: 'guild', label: stepName, noVoice: true, text: ev.text });
+          }
         } else if (ev.type === 'error') {
           dropTyping();
           answerShown = true;
@@ -3834,7 +3852,15 @@
           toast('Ruk gaya: ' + plainWhy(ev.message));
         }
       }, tools).then(function (res) {
-        return settle(res).then(function (ans) { sayAnswer(ans.text, ans); });
+        return settle(res).then(function (ans) {
+          if (stepFails.length && !(ans && ans.text)) {
+            addMsg({
+              who: 'guild', label: who, noVoice: true, err: true,
+              text: 'Run yahin ruk gaya: ' + stepFails.join(', ') + ' ka step nahi chala. Jo layers ban chuki hain woh timeline par hain.'
+            });
+          }
+          sayAnswer(ans.text, ans);
+        });
       });
     }
 
