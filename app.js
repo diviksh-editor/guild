@@ -1881,6 +1881,8 @@
       var lbl = document.createElement('div');
       lbl.className = 'lbl';
       lbl.textContent = rec.kind === 'steps' ? deskWho() : threadLabel(rec.label);
+      /* the mascot goes in first, then the label: inserting before a node that
+         is not in the tree yet threw and took the whole message with it */
       var aid = agentIdOf(rec.label);
       if (aid) {
         var av = document.createElement('img');
@@ -1888,7 +1890,7 @@
         av.src = aid + '-512.webp?v=1';
         av.alt = '';
         av.addEventListener('error', function () { if (av.parentNode) av.parentNode.removeChild(av); });
-        wrap.insertBefore(av, lbl);
+        wrap.appendChild(av);
       }
       wrap.appendChild(lbl);
     }
