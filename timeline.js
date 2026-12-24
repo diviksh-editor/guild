@@ -219,9 +219,14 @@
     styleBtn.addEventListener('click', openPicker);
     var job = el('button', '', 'Copy job'); job.type = 'button';
     job.addEventListener('click', copyJob);
+    var expB = el('button', '', 'Export'); expB.type = 'button';
+    expB.addEventListener('click', function () {
+      if (!window.GuildRender) { if (window.GuildToast) window.GuildToast('Export is not loaded'); return; }
+      window.GuildRender.open({ job: job(), tracks: state.tracks, preset: preset(), duration: state.dur });
+    });
     var sett = el('button', '', 'Settings'); sett.type = 'button';
     sett.addEventListener('click', showPanel);
-    tools.appendChild(split); tools.appendChild(addc); tools.appendChild(styleBtn); tools.appendChild(job); tools.appendChild(sett);
+    tools.appendChild(split); tools.appendChild(addc); tools.appendChild(styleBtn); tools.appendChild(expB); tools.appendChild(job); tools.appendChild(sett);
     box.appendChild(tools);
 
     box.appendChild(el('p', 'ednote', 'One playhead runs every layer. Tap the timeline to scrub, tap a block to trim it. Effects are asked for in the chat with Reel.'));
@@ -460,7 +465,7 @@
       box.appendChild(fx);
     }
 
-    if (tr.kind === 'media') {
+    if (tr.kind === 'clip' || tr.kind === 'media') {
       var lbl = el('label', 'tlfile', b.src ? 'Replace file' : 'Choose file');
       var inp = document.createElement('input');
       inp.type = 'file';
