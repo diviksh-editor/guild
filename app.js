@@ -1009,6 +1009,10 @@
             }
 
             if (w.kind === 'image') {
+              if (state.waitMedia) {
+                emit({ type: 'done', index: index, step: step, text: 'Image tum bhej rahe ho, main apni nahi bana raha.' });
+                return;
+              }
               var scriptText = '';
               for (var di = done.length - 1; di >= 0; di--) {
                 if (done[di].agent === 'quill' || done[di].agent === 'compass') { scriptText = done[di].text; break; }
@@ -2125,7 +2129,7 @@
           if (mm && (mm.kind === 'audio' || mm.audio)) { asked = ''; break; }
         }
       }
-      if (asked && /voice ?over|voiceover|awaaz|audio|narrat|tts|dubbing|voice bana/i.test(asked) && state.voiceAutoFor !== rec.ts) {
+      if (asked && !state.waitMedia && /voice ?over|voiceover|awaaz|audio|narrat|tts|dubbing|voice bana/i.test(asked) && state.voiceAutoFor !== rec.ts) {
         state.voiceAutoFor = rec.ts;
         rec.noVoice = true;
         var autoText = rec.text, autoLabel = rec.label;
@@ -2762,12 +2766,25 @@
 
   function startRun(job) {
     window.GuildLastJob = String(job || '');
+    /* a finished brief belonged to the last video: a new job asks again, every
+       time, instead of quietly reusing the old answers */
+    if (!state.building && state.brief && state.brief.i >= BRIEF_Q.length) state.brief = null;
     if (String(deskWho()).toLowerCase() === 'reel' && !state.building) {
       if (briefGate(job)) return;
       if (state.brief && state.brief.i >= BRIEF_Q.length) {
         job = briefJobText();
         window.GuildLastJob = job;
         state.building = true;
+        /* he said he is supplying the voice and the pictures: the run writes the
+           script and then waits for his files instead of making its own */
+        state.waitMedia = /khud|main dunga|i will|mai dunga/i.test(String(state.brief.media || ''));
+        state.waitThumb = /nahi/i.test(String(state.brief.thumb || ''));
+        if (state.waitMedia) {
+          addMsg({
+            who: 'guild', label: deskWho(), noVoice: true,
+            text: 'Theek hai. Script main likhta hoon. Voiceover aur images tum bhejo — jab bhejo, unhi se video banaunga, apni taraf se kuch nahi banaunga.'
+          });
+        }
       }
     }
 
