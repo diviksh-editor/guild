@@ -13,7 +13,7 @@
   var DEFAULT = {
     aspect: '9:16', res: 1080, fps: 30, zoom: 'in',
     cap: { on: true, size: 64, pos: 'bottom', box: true, upper: false, color: '#FFFFFF' },
-    voice: 'hi-IN-SwaraNeural', rate: '+0%',
+    voice: 'hi-IN-SwaraNeural', rate: '+0%', effect: 'pop', accent: '#FFD400',
     music: { on: true, db: -20 }
   };
   var VOICES = [
@@ -62,6 +62,8 @@
     var p = all.profiles[k];
     p.cap = p.cap || JSON.parse(JSON.stringify(DEFAULT.cap));
     p.music = p.music || JSON.parse(JSON.stringify(DEFAULT.music));
+    p.effect = p.effect || DEFAULT.effect;
+    p.accent = p.accent || DEFAULT.accent;
     return p;
   }
   function save() { all._v = 5; write(all); }
@@ -191,6 +193,8 @@
     wrap.appendChild(row('Box behind', toggle(p.cap.box, function (v) { p.cap.box = v; })));
     wrap.appendChild(row('Capitals', toggle(p.cap.upper, function (v) { p.cap.upper = v; })));
     wrap.appendChild(row('Colour', seg([['#FFFFFF', 'White'], ['#16130f', 'Black']], p.cap.color, function (v) { p.cap.color = v; })));
+    wrap.appendChild(row('Word effect', seg([['pop', 'Pop'], ['fade', 'Fade'], ['none', 'Plain']], p.effect, function (v) { p.effect = v; })));
+    wrap.appendChild(row('Word colour', seg([['#FFFFFF', 'White'], ['#FFD400', 'Yellow'], ['#16130f', 'Black']], p.accent, function (v) { p.accent = v; })));
 
     /* voice */
     wrap.appendChild(group('Voiceover'));
@@ -230,7 +234,8 @@
         on: !!p.cap.on, font: 'DejaVu Sans', size: p.cap.size, color: p.cap.color,
         outline: 6, box: !!p.cap.box, position: p.cap.pos, upper: !!p.cap.upper
       },
-      zoom: p.zoom
+      zoom: p.zoom,
+      style: { id: 'guild-' + p.effect, entrance: p.effect, entrance_ms: 140, accent: p.accent, base: p.cap.color, words_at_once: 1 }
     };
   }
   function copyJson() {
