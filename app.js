@@ -951,7 +951,7 @@
               if (!j || !j.extract) return null;
               return {
                 title: title,
-                text: trim(j.extract.replace(/\s+/g, ' '), 320),
+                text: trim(j.extract.replace(/\s+/g, ' '), 900),
                 url: (j.content_urls && j.content_urls.desktop && j.content_urls.desktop.page)
                   || ('https://en.wikipedia.org/wiki/' + encodeURIComponent(title.replace(/ /g, '_')))
               };
