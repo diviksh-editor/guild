@@ -360,6 +360,13 @@
         var loads = vids.map(function (b) { return loadImage(b.src); })
           .concat(pics.map(function (b) { return loadImage(b.src); }));
 
+        /* the canvas exists before the sheet does: he can tap Start before the
+           images finish loading, and that used to reach a missing canvas */
+        canvas = document.createElement('canvas');
+        canvas.width = W; canvas.height = H;
+        ctx = canvas.getContext('2d');
+        drawFrame(0);
+
         closeSheet();
         sheet = el('div', 'rdsheet-wrap');
         sheet.appendChild(el('div', 'rdscrim'));
@@ -368,9 +375,6 @@
         paintSheet('setup');
 
         Promise.all(loads).then(function () {
-          canvas = document.createElement('canvas');
-          canvas.width = W; canvas.height = H;
-          ctx = canvas.getContext('2d');
           if (audioBlocks.length) {
             try {
               var AC = window.AudioContext || window.webkitAudioContext;
