@@ -235,6 +235,35 @@
     return was;
   }
 
+  /* A phone can report an empty voice list for the first second or two, and
+     Android can leave the queue paused after a cancel. Both used to mean silence
+     with no explanation. This waits for a voice, resumes, and speaks once. */
+  var lastSpoken = { text: '', at: 0 };
+  function speakOnce(text, agentId, tries) {
+    var s = synth();
+    if (!s) return false;
+    var body = String(text || '').trim();
+    if (!body) return false;
+    var now = Date.now();
+    if (body === lastSpoken.text && now - lastSpoken.at < 2500) return true;
+    var vv = best(agentId);
+    if (!vv) {
+      try { refresh(); } catch (e) {}
+      vv = best(agentId);
+    }
+    if (!vv && (tries || 0) < 8) {
+      /* no voice yet: wait for the phone to publish its list, then speak */
+      setTimeout(function () { speakOnce(body, agentId, (tries || 0) + 1); }, 250);
+      return true;
+    }
+    try { s.resume(); } catch (e) {}
+    var u = utter(body, vv, agentId);
+    u.onstart = function () { lastSpoken = { text: body, at: Date.now() }; notifyStart(agentId); };
+    u.onerror = function () {};
+    try { s.speak(u); } catch (e) { return false; }
+    return true;
+  }
+
   function step(my) {
     if (my !== gen) return;
     var s = synth();
@@ -245,6 +274,17 @@
       /* the phone had not loaded its voice list yet: load it, then speak */
       try { refresh(); } catch (e) {}
       vv = best(item.agent);
+    }
+    if (!vv) {
+      /* the phone has not published a voice yet: wait for it rather than speak
+         into nothing */
+      var self = my;
+      setTimeout(function () {
+        if (self !== gen) return;
+        queue.unshift(item);
+        step(self);
+      }, 250);
+      return;
     }
     var u = utter(item.text, vv, item.agent);
     var done = false;
@@ -258,7 +298,7 @@
     }
     u.onend = function () { next(); if (typeof item.then === 'function') { var t = item.then; item.then = null; setTimeout(t, 0); } };
     u.onerror = u.onend;
-    try { s.speak(u); } catch (e) { next(); }
+    try { s.resume(); s.speak(u); } catch (e) { next(); }
   }
 
   function finish(my) {
@@ -756,7 +796,7 @@
   }
 
   window.GuildSpeech = {
-    speak: speak, prime: prime,
+    speak: speak, prime: prime, speakOnce: speakOnce,
     stop: stop,
     hush: hush,
     list: list,
