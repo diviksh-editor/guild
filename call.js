@@ -211,6 +211,62 @@
     return hits === 1 ? best : '';
   }
 
+  /* one voice at a time: an agent that is not answering does not cut in. If it
+     has something to add it asks for the floor first, and only a yes lets it
+     speak. Tapping Speaker while someone is talking stops them. */
+  var currentSpeaker = null;
+  var floorAsk = null;
+
+  function floorChip(askerId, text) {
+    var bar = document.getElementById('callSay');
+    if (!bar) return;
+    floorAsk = { agent: askerId, text: text };
+    var who = NAMES[askerId] || 'Agent';
+    bar.textContent = who + ': ' + String(text).slice(0, 200) + '  — ' + who + ' poochh raha hai: main beech mein bol sakta hoon?';
+    bar.classList.add('on');
+    var pick = document.getElementById('callPick');
+    if (pick) {
+      pick.innerHTML = '';
+      pick.hidden = false;
+      [['Haan', 1], ['Nahi', 0]].forEach(function (pair) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'cvchip';
+        b.textContent = pair[0];
+        b.addEventListener('click', function () {
+          var a = floorAsk; floorAsk = null;
+          pick.hidden = true; pick.innerHTML = '';
+          if (pair[1] && a) {
+            currentSpeaker = a.agent;
+            try { speak(a.text, a.agent); } catch (e) {}
+            setLine(NAMES[a.agent] + ' bol raha hai');
+          } else {
+            setLine('Ready');
+          }
+        });
+        pick.appendChild(b);
+      });
+    }
+  }
+  window.GuildFloorAsk = floorChip;
+
+  /* the floor: called before any agent speaks */
+  function takeFloor(agentId, text, force) {
+    var id = agentId || agents[0];
+    var talking = false;
+    try { talking = !!(window.GuildSpeech && window.GuildSpeech.speaking && window.GuildSpeech.speaking()); } catch (e) {}
+    if (talking && currentSpeaker && currentSpeaker !== id && !force) {
+      floorChip(id, text);
+      return false;
+    }
+    if (talking && currentSpeaker !== id && window.GuildSpeech && window.GuildSpeech.stop) {
+      try { window.GuildSpeech.stop(); } catch (e) {}
+    }
+    currentSpeaker = id;
+    return true;
+  }
+  window.GuildTakeFloor = takeFloor;
+
   function send(text) {
     var job = $('job');
     if (!text) return;
@@ -241,7 +297,7 @@
       if (el) { el.textContent = (NAMES[target || agents[0]] || 'Agent') + ': ' + String(sofar).slice(0, 400); el.classList.add('on'); }
       if (!spoken) {
         var m = String(sofar).match(/^[\s\S]*?[.!?\u0964]/);
-        if (m && m[0].trim().length > 12) {
+        if (m && m[0].trim().length > 12 && takeFloor(target || agents[0], String(sofar))) {
           spoken = 1;
           window.__vt.firstSentenceAt = Date.now();
           window.__vt.gapFirstSentence = (window.__vt.firstSentenceAt - sentAt) / 1000;
@@ -258,7 +314,7 @@
       reactAll('done'); setTimeout(function () { reactAll('idle'); }, 2200);
       window.__vt.totalAt = Date.now();
       window.__vt.gapTotal = (Date.now() - sentAt) / 1000;
-      if (!spoken) { try { speak(ans, target || agents[0]); } catch (e) {} }
+      if (!spoken) { if (takeFloor(target || agents[0], ans)) { try { speak(ans, target || agents[0]); } catch (e) {} } }
       else {
         /* the rest of the answer follows the sentence already speaking */
         var parts = String(ans).split(/(?<=[.!?\u0964])\s+/).filter(Boolean);
@@ -910,6 +966,15 @@
       return;
     }
     if (t.closest('#callSpk')) {
+      /* tapping Speaker while someone is talking stops them: a hard stop */
+      var talking = false;
+      try { talking = !!(window.GuildSpeech && window.GuildSpeech.speaking && window.GuildSpeech.speaking()); } catch (e) {}
+      if (talking && window.GuildSpeech && window.GuildSpeech.stop) {
+        window.GuildSpeech.stop();
+        currentSpeaker = null;
+        setLine('Ready');
+        return;
+      }
       speaker = !speaker;
       var s = $('callSpk');
       if (s) { s.classList.toggle('on', !speaker); var sl = s.querySelector('.clabel'); if (sl) sl.textContent = speaker ? 'Speaker' : 'Speaker off'; }
