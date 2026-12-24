@@ -464,6 +464,11 @@
       var c = providerCfg(p);
       if (c && c.key) order.push(c);
     });
+    /* the keyless route is always last, so a step can never die because every
+       key is empty or out of quota: it is slow, but it answers */
+    if (cfg.id !== 'pollinations' && order.indexOf(providerCfg('pollinations')) < 0) {
+      order.push(providerCfg('pollinations'));
+    }
     var i = 0;
     function finish(secs) {
       if (window.GuildLimit) window.GuildLimit(secs || 60);
