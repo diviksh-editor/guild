@@ -1811,6 +1811,17 @@
   }
   window.GuildMd = mdToHtml;
 
+  /* which agent a message came from, so its own mascot sits beside it */
+  var AGENT_IDS = ['anvil','compass','quill','lens','reel','echo','reed','assay','tally','finder'];
+  function agentIdOf(label) {
+    var t = String(label || '').toLowerCase().trim();
+    for (var i = 0; i < AGENT_IDS.length; i++) {
+      if (t === AGENT_IDS[i] || t.indexOf(AGENT_IDS[i]) === 0) return AGENT_IDS[i];
+    }
+    return '';
+  }
+  window.GuildAgentId = agentIdOf;
+
   function plainSay(t) {
     var s = String(t == null ? '' : t).replace(/\*\*/g, '').replace(/__/g, '').trim();
     s = s.replace(/^[A-Za-z][A-Za-z0-9 /&'-]{2,34}:\s*/, '');
@@ -1870,6 +1881,15 @@
       var lbl = document.createElement('div');
       lbl.className = 'lbl';
       lbl.textContent = rec.kind === 'steps' ? deskWho() : threadLabel(rec.label);
+      var aid = agentIdOf(rec.label);
+      if (aid) {
+        var av = document.createElement('img');
+        av.className = 'mav';
+        av.src = aid + '-512.webp?v=1';
+        av.alt = '';
+        av.addEventListener('error', function () { if (av.parentNode) av.parentNode.removeChild(av); });
+        wrap.insertBefore(av, lbl);
+      }
       wrap.appendChild(lbl);
     }
     if (rec.kind === 'steps' && rec.steps) {
