@@ -2740,13 +2740,11 @@
   var WORKER_NAMES = ['Guild', 'Compass', 'Quill', 'Lens', 'Reel', 'Echo', 'Reed', 'Assay', 'Checker'];
 
   /* one thread = one voice: any bubble that names a different worker is re-labelled to the thread owner */
+  /* A message is shown under the desk that actually wrote it. This used to force
+     every worker's words under the thread owner's name, which is how "Main Quill
+     hoon" ended up printed under ANVIL. */
   function threadLabel(lbl) {
-    if (!lbl) return lbl;
-    var owner = deskWho();
-    var head = String(lbl).split('·')[0].trim();
-    if (WORKER_NAMES.indexOf(head) < 0 || head === owner) return lbl;
-    var rest = String(lbl).split('·').slice(1).join('·').trim();
-    return rest ? owner + ' · ' + rest : owner;
+    return lbl || '';
   }
 
   /* Nothing in Guild sends him to another site. A worker that is not connected
