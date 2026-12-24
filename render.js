@@ -304,10 +304,28 @@
     try { drawCaptionOn(c2, W2, H2, preset || {}, block || { words: [], start: 0, dur: 1 }, t2 || 0); } catch (e) {}
   };
 
+  /* every caption block that covers this frame draws, each with its own preset
+     if it names one. One track can therefore carry a mix of styles, and a small
+     label can sit on the same track as the line it names. */
   function drawCaption(t) {
-    var c = active('caption', t);
-    if (!c || !c.words || !c.words.length) return;
-    drawCaptionOn(ctx, W, H, src.preset || {}, c, t);
+    var list = blocksOf('caption');
+    for (var i = 0; i < list.length; i++) {
+      var c = list[i];
+      if (!c || !c.words || !c.words.length) continue;
+      if (!(t >= c.start && t < c.start + c.dur)) continue;
+      var pr = src.preset || {};
+      if (c.presetId && window.GuildPresetById) {
+        try { var q = window.GuildPresetById(c.presetId); if (q) pr = q; } catch (e) {}
+      }
+      if (src.preset && src.preset.cap) {
+        /* the project's colour settings still win over the preset's */
+        pr = JSON.parse(JSON.stringify(pr));
+        pr.cap = pr.cap || {};
+        if (src.preset.cap.color) pr.cap.color = src.preset.cap.color;
+        if (src.preset.cap.highlight) pr.cap.highlight = src.preset.cap.highlight;
+      }
+      drawCaptionOn(ctx, W, H, pr, c, t);
+    }
   }
 
   function drawFrame(t) {
