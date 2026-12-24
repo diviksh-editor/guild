@@ -1139,7 +1139,7 @@
     var srcP = FACTUAL.test(q) ? sourceBlock(q) : Promise.resolve('');
     return srcP.then(function (src) {
       var sys = identityFor(who)
-        + ' You are on a voice call with him right now. Answer in one or two short spoken sentences, in Hindi written in Roman letters. No lists, no headings.'
+        + ' You are on a voice call with him right now. Answer in one or two short spoken sentences, in Hinglish (Hindi written in Roman letters, English words where they are natural), using male forms for yourself. Never answer in English only, even when the source is English: read the source, then say it in Hinglish. No lists, no headings.'
         + (src ? '\n\nSOURCE (take the facts from here, nothing else):\n' + src : '');
       var recent = '';
       try {
@@ -2775,15 +2775,17 @@
     var who = deskWho();
     var _prob = state.settings.probe || {};
     var _keyed = Object.keys(state.keys).filter(function (k) { return PROVIDERS[k] && !PROVIDERS[k].keyless; });
-    if (_keyed.length && !state.settings.ready) {
-      var _bad = _keyed.some(function (k) { return _prob[k] === 'key'; });
+    /* a key proven wrong is removed and the run goes on without it, on the free
+       route: he should never be stopped by a key he cannot fix mid-sentence */
+    if (_keyed.length) {
+      var _badKeys = _keyed.filter(function (k) { return _prob[k] === 'key'; });
+      if (_badKeys.length) {
+        _badKeys.forEach(function (k) { clearDeadKey(k, 'key'); });
+        _keyed = _keyed.filter(function (k) { return _badKeys.indexOf(k) < 0; });
+      }
       var _net = _keyed.some(function (k) { return _prob[k] === 'net'; });
-      var _msg = _bad ? MSG_BAD_KEY : (_net ? MSG_NO_NET : '');
-      if (_msg) {
-        toast(_msg);
-        addMsg({ who: 'guild', label: who, text: _msg });
-        openSheet();
-        return;
+      if (!_keyed.length && _net && !state.settings.ready) {
+        toast(MSG_NO_NET);
       }
     }
     if (!p) {
@@ -3072,6 +3074,19 @@
   setTimeout(updateOnDot, 1200);
   setTimeout(loadAssignments, 900);
   setTimeout(probeSaved, 2200);
+
+  /* a key that has been proven wrong is not left sitting in the field as a
+     broken thing he has to look at: it is cleared, and the line says why */
+  function clearDeadKey(id, why) {
+    try {
+      if (!state.keys || !state.keys[id]) return;
+      delete state.keys[id];
+      writeJSON(LS_KEYS, state.keys);
+      if (state.settings.probe) delete state.settings.probe[id];
+      writeJSON(LS_SET, state.settings);
+      if (window.GuildToast) window.GuildToast((PROVIDERS[id] ? PROVIDERS[id].label : 'Key') + ' hata di, kaam nahi kar rahi thi.');
+    } catch (e) {}
+  }
 
   function renderProviders() {
     var box = $('plist');
