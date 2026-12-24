@@ -1129,6 +1129,17 @@
       var sys = identityFor(who)
         + ' You are on a voice call with him right now. Answer in one or two short spoken sentences, in Hindi written in Roman letters. No lists, no headings.'
         + (src ? '\n\nSOURCE (take the facts from here, nothing else):\n' + src : '');
+      var recent = '';
+      try {
+        var ms = (state.messages || []).slice(-8);
+        recent = ms.map(function (m) {
+          var who = m.who === 'me' ? 'HE' : (m.label || 'Agent');
+          var tx = String(m.text || '').replace(/\s+/g, ' ').slice(0, 180);
+          if (m.kind === 'steps' && m.steps) tx = 'plan: ' + m.steps.length + ' steps';
+          return tx ? who + ': ' + tx : '';
+        }).filter(Boolean).join('\n');
+      } catch (e) { recent = ''; }
+      if (recent) sys += '\n\nWHAT HAS ACTUALLY HAPPENED IN THIS THREAD SO FAR (answer from this, in his words):\n' + recent;
       return apiChat(cfg, [
         { role: 'system', content: sys },
         { role: 'user', content: q }
