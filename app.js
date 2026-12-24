@@ -466,11 +466,15 @@
     });
     /* the keyless route is always last, so a step can never die because every
        key is empty or out of quota: it is slow, but it answers */
-    if (cfg.id !== 'pollinations') {
-      var free = { id: 'pollinations', label: 'Pollinations', keyless: true, key: '', base: 'https://text.pollinations.ai' };
-      var hasFree = order.some(function (o) { return o && o.id === 'pollinations'; });
-      if (!hasFree) order.push(free);
-    }
+    /* two keyless routes at the end, in order: the plain one, then the
+       OpenAI-shaped one. If the first is pacing or down, the second answers. */
+    [ { id: 'pollinations', label: 'Pollinations', keyless: true, key: '', base: 'https://text.pollinations.ai' },
+      { id: 'pollinations-oa', label: 'Pollinations OA', keyless: true, key: '', base: 'https://text.pollinations.ai/openai' }
+    ].forEach(function (free) {
+      if (cfg.id === free.id) return;
+      var has = order.some(function (o) { return o && o.id === free.id; });
+      if (!has) order.push(free);
+    });
     var i = 0;
     function finish(secs) {
       if (window.GuildLimit) window.GuildLimit(secs || 60);
@@ -483,7 +487,7 @@
       var c = order[i];
       if (!c) finish(60);
       /* a provider with no key is not a route at all: go on to the next one */
-      if (c.id !== 'pollinations' && !c.key) { i++; return step(); }
+      if (c.id !== 'pollinations' && c.id !== 'pollinations-oa' && !c.key) { i++; return step(); }
       if (i > 0 && !coolOpen(c.id)) { i++; return step(); }
       return apiChatOnce(c, messages, opts).then(function (t) {
         state.lastUsed = { provider: c.id, model: c.model };
@@ -507,6 +511,25 @@
   }
 
   function apiChatOnce(cfg, messages, opts) {
+    if (cfg.id === 'pollinations-oa') {
+      /* the same free service, its OpenAI-shaped route: a separate queue from
+         the plain one, so a 402 on one does not stop the app */
+      var msgsO = messages.map(function (x) { return { role: x.role, content: x.content }; });
+      return fetch('https://text.pollinations.ai/openai', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ model: 'openai-fast', messages: msgsO })
+      }).then(function (r) {
+        return r.text().then(function (t) {
+          if (!r.ok) { var e3 = new Error('Pollinations OA: HTTP ' + r.status); e3.status = r.status; throw e3; }
+          var j = null;
+          try { j = JSON.parse(t); } catch (e4) {}
+          var c = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
+          if (!c || !String(c).trim()) throw new Error('Pollinations OA sent an empty reply');
+          return String(c).trim();
+        });
+      });
+    }
     if (cfg.id === 'pollinations') {
       /* the /openai route now needs an account; the plain route still answers */
       var mergedP = messages.map(function (x) { return (x.role === 'system' ? 'INSTRUCTIONS: ' : '') + x.content; }).join('\n\n');
@@ -762,12 +785,33 @@
     return next(null);
   }
 
+  /* a second keyless source that is not a generator: a real photo that matches
+     the words, with its licence, the same source Finder uses. A real picture
+     beats a broken box; it is labelled as a found photo, never as generated. */
+  function openversePhoto(prompt) {
+    var q = String(prompt || '').split(/[,.]/)[0].slice(0, 80).trim() || 'thumbnail';
+    var url = 'https://api.openverse.org/v1/images/?q=' + encodeURIComponent(q) + '&page_size=3&license_type=all-cc';
+    return fetch(url).then(function (r) { return r.ok ? r.json() : null; }).then(function (j) {
+      var list = (j && j.results) || [];
+      for (var i = 0; i < list.length; i++) {
+        var it = list[i];
+        var src = it.url || it.thumbnail;
+        if (src) return { url: src, credit: (it.creator || '') + (it.license ? ' · ' + it.license : ''), title: it.title || '' };
+      }
+      return null;
+    }).catch(function () { return null; });
+  }
+
   /* one answer for the caller: the picture, which service made it, and why not */
   function imageTry(prompt) {
     return geminiImage(prompt).then(function (g) {
       if (g && g.url) return { url: g.url, via: 'gemini', error: '' };
       return pollinationsTry(prompt).then(function (url) {
-        return { url: url || '', via: url ? 'pollinations' : '', error: (g && g.error) || 'image service busy' };
+        if (url) return { url: url, via: 'pollinations', error: '' };
+        return openversePhoto(prompt).then(function (ph) {
+          if (ph && ph.url) return { url: ph.url, via: 'openverse', found: true, credit: ph.credit, error: '' };
+          return { url: '', via: '', error: (g && g.error) || 'image service busy' };
+        });
       });
     });
   }
