@@ -1351,6 +1351,30 @@
 
   /* the source for one question: the numbered statements when he asks for a
      numbered law, otherwise the best sentences from the fetched summaries */
+  /* A Hinglish question is a bad search string: "Mount Everest kitna ooncha hai"
+     finds nothing, and a wrong page gives a confidently wrong answer. The
+     question is turned into a short English query first, proper nouns first. */
+  var Q_STOP = /^(kya|kaun|kab|kahan|kitna|kitni|kitne|hai|hain|tha|the|ka|ki|ke|ko|se|mein|me|par|aur|bhi|batao|bata|do|de|karo|kaise|kyun|kyu|why|what|who|when|where|how|much|many|is|are|was|were|of|the|a|an)$/i;
+  function queryFallback(q) {
+    var words = String(q || '').replace(/[?.,!]/g, ' ').split(/\s+/).filter(function (w) {
+      return w && !Q_STOP.test(w) && w.length > 1;
+    });
+    return words.slice(0, 6).join(' ');
+  }
+  function cleanQuery(t) {
+    return String(t || '').replace(/^["'\s]+|["'.\s]+$/g, '').split(/\n/)[0].slice(0, 80);
+  }
+  function searchQueryFor(q, cfg) {
+    if (!cfg) return Promise.resolve(queryFallback(q));
+    return apiChat(cfg, [
+      { role: 'system', content: 'Turn the question into a short English search query for Wikipedia. Put the proper nouns and the subject first, then the fact asked for. 2 to 6 words. Reply with the query only: no quotes, no question mark, no explanation.' },
+      { role: 'user', content: String(q || '') }
+    ], { temperature: 0, maxTokens: 24 }).then(function (t) {
+      var c = cleanQuery(t);
+      return c && c.split(/\s+/).length >= 1 ? c : queryFallback(q);
+    }).catch(function () { return queryFallback(q); });
+  }
+
   function sourceFor(q, cfg) {
     var lawNo = askedLawNumber(q);
     if (lawNo > 0) {
