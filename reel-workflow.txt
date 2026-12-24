@@ -1,0 +1,102 @@
+name: reel render
+
+# Reel (video) agent ka renderer.
+# Worker ek job bhejta hai (repository_dispatch "reel"), yahan ffmpeg chalta hai,
+# mp4 banta hai, repo ke reels/ folder me commit hota hai, phir Worker ko callback.
+# Koi paid API nahi: ffmpeg + edge-tts dono runner pe free.
+
+on:
+  repository_dispatch:
+    types: [reel]
+  workflow_dispatch:
+    inputs:
+      job_json:
+        description: "Reel job JSON (poora object, ek line)"
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: reel-${{ github.event.client_payload.job_id || github.run_id }}
+  cancel-in-progress: false
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: ffmpeg + ffprobe
+        run: |
+          if ! command -v ffprobe >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
+          fi
+          ffmpeg -hide_banner -version | head -1
+          ffprobe -hide_banner -version | head -1
+
+      - name: python deps
+        run: pip install --quiet edge-tts==7.4.2
+
+      - name: job likho
+        env:
+          JOB_JSON: ${{ github.event.client_payload.job_json || inputs.job_json }}
+        run: |
+          mkdir -p /tmp/reel
+          python3 - <<'PY'
+          import json, os
+          job = json.loads(os.environ["JOB_JSON"])
+          assert job.get("scenes"), "job me scenes nahi hain"
+          json.dump(job, open("/tmp/reel/job.json", "w"))
+          print("job:", job.get("job_id"), "scenes:", len(job["scenes"]))
+          PY
+
+      - name: render
+        run: python3 backend/reel/render.py /tmp/reel/job.json --out /tmp/reel/out
+
+      - name: mp4 ko reels/ me rakho
+        run: |
+          JOB_ID=$(python3 -c "import json;print(json.load(open('/tmp/reel/out/manifest.json'))['job_id'])")
+          mkdir -p reels
+          cp /tmp/reel/out/reel.mp4 "reels/${JOB_ID}.mp4"
+          cp /tmp/reel/out/manifest.json "reels/${JOB_ID}.json"
+          echo "JOB_ID=$JOB_ID" >> "$GITHUB_ENV"
+
+      - name: commit
+        run: |
+          git config user.name "guild-reel"
+          git config user.email "reel@users.noreply.github.com"
+          git add "reels/${JOB_ID}.mp4" "reels/${JOB_ID}.json"
+          git commit -m "reel: ${JOB_ID}"
+          git push
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reel-${{ env.JOB_ID }}
+          path: /tmp/reel/out/
+          retention-days: 7
+
+      - name: worker ko callback
+        env:
+          CALLBACK_URL: ${{ secrets.REEL_CALLBACK_URL }}
+          CALLBACK_SECRET: ${{ secrets.REEL_CALLBACK_SECRET }}
+        run: |
+          if [ -z "$CALLBACK_URL" ]; then echo "callback set nahi hai — skip"; exit 0; fi
+          URL="https://diviksh-editor.github.io/guild/reels/${JOB_ID}.mp4"
+          python3 - "$URL" <<'PY'
+          import json, os, sys, urllib.request
+          body = json.dumps({"job_id": os.environ["JOB_ID"], "status": "done",
+                             "video_url": sys.argv[1]}).encode()
+          req = urllib.request.Request(os.environ["CALLBACK_URL"], data=body, method="POST")
+          req.add_header("content-type", "application/json")
+          req.add_header("x-reel-secret", os.environ.get("CALLBACK_SECRET", ""))
+          with urllib.request.urlopen(req, timeout=30) as r:
+              print("callback:", r.status, r.read().decode()[:200])
+          PY
