@@ -1016,7 +1016,8 @@
       .catch(function (e) {
         var st = (e && e.status) || 0;
         var m = String((e && e.message) || '');
-        if (/api key not valid|invalid api key|incorrect api key|invalid_api_key|unauthori[sz]ed|authentication|permission denied|forbidden|no auth credentials/i.test(m)) return { bad: true };
+        if (/pass a valid api key|api key not valid|api key is invalid|invalid api key|incorrect api key|invalid_api_key|api_key_invalid|api key.*(expired|revoked|disabled)|unauthori[sz]ed|authentication|permission denied|forbidden|no auth credentials/i.test(m)) return { bad: true };
+        if (st === 400 && /api key/i.test(m)) return { bad: true };
         if (st === 401 || st === 403) return { bad: true };
         if (/network ne roka|failed to fetch|load failed|cors|timed out/i.test(m)) return { net: true };
         if (st === 429 || st === 402) return { limited: true };
@@ -2575,7 +2576,7 @@
     });
 
     $('keysBtn').addEventListener('click', openSheet);
-    $('saveKeys').addEventListener('click', saveKeys);
+    $('saveKeys').addEventListener('click', function () { saveKeys(); });
     $('pasteBtn').addEventListener('click', applyPaste);
     Array.prototype.forEach.call(document.querySelectorAll('[data-close]'), function (el) {
       el.addEventListener('click', closeSheet);
