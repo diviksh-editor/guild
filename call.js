@@ -184,13 +184,31 @@
 
   var AGENT_IDS = ['anvil', 'compass', 'quill', 'lens', 'reel', 'echo', 'reed', 'assay'];
   /* "Anvil, aaj kya kya kara?" — the named agent takes the turn and owns the thread */
+  /* who is being asked: his words, in whatever form he says them — "Reels",
+     "reel ko bolo", "video wala", not only the exact desk name */
+  var ROLE_WORDS = {
+    reel: /\b(video|videos|reel|reels|edit|editing|shoot|cut)\b/i,
+    quill: /\b(script|scripts|likho|likhna|writing|copy|caption text)\b/i,
+    lens: /\b(image|images|photo|picture|tasveer|thumbnail|design)\b/i,
+    echo: /\b(voice|voiceover|awaaz|audio|tts|speak)\b/i,
+    compass: /\b(research|khoj|facts|source|information|dhoondo)\b/i,
+    assay: /\b(check|verify|review|galti|mistake)\b/i,
+    tally: /\b(numbers|analytics|stats|count|kitne|report)\b/i,
+    finder: /\b(search|find|dhoondh|media|stock)\b/i
+  };
   function namedAgent(text) {
     var t = ' ' + String(text || '').toLowerCase() + ' ';
     for (var i = 0; i < AGENT_IDS.length; i++) {
       var id = AGENT_IDS[i];
-      if (new RegExp('[^a-z]' + id + '[^a-z]').test(t)) return id;
+      if (new RegExp('\\b' + id + 's?\\b').test(t)) return id;
     }
-    return '';
+    /* no name said: the words of the job decide, not whoever happens to be first */
+    var best = '', hits = 0;
+    Object.keys(ROLE_WORDS).forEach(function (id2) {
+      var m = String(text || '').match(ROLE_WORDS[id2]);
+      if (m && (agents.indexOf(id2) >= 0 || agents.length <= 1)) { best = id2; hits++; }
+    });
+    return hits === 1 ? best : '';
   }
 
   function send(text) {
@@ -203,6 +221,9 @@
       if (agents.indexOf(target) < 0) { agents.push(target); paint(); }
       var ttl = document.getElementById('callNameText');
       if (ttl) ttl.textContent = NAMES[target] || target;
+    }
+    if (target && window.GuildSpeech && window.GuildSpeech.stop) {
+      try { window.GuildSpeech.stop(); } catch (e) {}
     }
     reactAll('thinking');
     logLine('he', text);
