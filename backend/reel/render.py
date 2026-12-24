@@ -30,6 +30,14 @@ PAD = 0.45          # breathing room after each voice line
 MIN_SEC = 2.2
 FONT = "DejaVu Sans"
 
+# caption look: the app writes this block, the renderer honours every field
+CAP = {
+    "on": True, "font": "DejaVu Sans", "size": 44, "color": "#FFFFFF",
+    "outline": 4, "box": False, "position": "bottom", "upper": False,
+}
+POS_ALIGN = {"bottom": 2, "center": 5, "top": 8}
+POS_MARGIN = {"bottom": 300, "center": 0, "top": 260}
+
 
 def run(cmd, **kw):
     p = subprocess.run(cmd, capture_output=True, text=True, **kw)
@@ -63,18 +71,19 @@ def fetch(url, dest):
     return dest
 
 
-def tts(text, voice, dest):
+def tts(text, voice, dest, rate=None):
     """edge-tts in-process; falls back to its CLI if the import is missing."""
+    rate = rate or "+0%"
     try:
         import asyncio, edge_tts
 
         async def go():
-            await edge_tts.Communicate(text, voice).save(dest)
+            await edge_tts.Communicate(text, voice, rate=rate).save(dest)
 
         asyncio.run(go())
     except ImportError:
-        run([sys.executable, "-m", "edge_tts", "--voice", voice, "--text", text,
-             "--write-media", dest])
+        run([sys.executable, "-m", "edge_tts", "--voice", voice, "--rate", rate,
+             "--text", text, "--write-media", dest])
     return dest
 
 
@@ -95,7 +104,23 @@ def ts(t):
     return f"{h}:{m:02d}:{s:05.2f}"
 
 
+def ass_color(hex_rgb, alpha="00"):
+    """#RRGGBB -> &HAABBGGRR (ASS stores colours backwards)."""
+    h = str(hex_rgb or "#FFFFFF").lstrip("#")
+    if len(h) == 3:
+        h = "".join(c * 2 for c in h)
+    if len(h) != 6:
+        h = "FFFFFF"
+    return f"&H{alpha}{h[4:6]}{h[2:4]}{h[0:2]}"
+
+
 def build_captions(scenes, path):
+    align = POS_ALIGN.get(CAP.get("position", "bottom"), 2)
+    margin_v = POS_MARGIN.get(CAP.get("position", "bottom"), 300)
+    box = 3 if CAP.get("box") else 1
+    style = (f"Style: Cap,{CAP['font']},{int(CAP['size'])},{ass_color(CAP['color'])},"
+             f"&H00000000,&H90000000,1,0,0,0,100,100,0,0,{box},{int(CAP['outline'])},3,"
+             f"{align},80,80,{margin_v},1")
     head = f"""[Script Info]
 ScriptType: v4.00+
 PlayResX: {W}
@@ -105,16 +130,20 @@ ScaledBorderAndShadow: yes
 
 [V4+ Styles]
 Format: Name, Fontname, Fontsize, PrimaryColour, OutlineColour, BackColour, Bold, Italic, Underline, StrikeOut, ScaleX, ScaleY, Spacing, Angle, BorderStyle, Outline, Shadow, Alignment, MarginL, MarginR, MarginV, Encoding
-Style: Cap,{FONT},62,&H00FFFFFF,&H00000000,&H90000000,1,0,0,0,100,100,0,0,1,5,3,2,80,80,300,1
+{style}
 
 [Events]
 Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
 """
+    width = max(10, int(1612 / max(20, int(CAP["size"]))))
     out, t = [head], 0.0
     for s in scenes:
         d = s["seconds"]
-        if s.get("text"):
-            out.append(f"Dialogue: 0,{ts(t)},{ts(t + d - 0.08)},Cap,,0,0,0,,{wrap(s['text'])}\n")
+        if s.get("text") and CAP.get("on", True):
+            txt = str(s["text"])
+            if CAP.get("upper"):
+                txt = txt.upper()
+            out.append(f"Dialogue: 0,{ts(t)},{ts(t + d - 0.08)},Cap,,0,0,0,,{wrap(txt, width)}\n")
         t += d
     open(path, "w", encoding="utf-8").write("".join(out))
     return path
@@ -143,6 +172,18 @@ def main():
     job_path = sys.argv[1]
     outdir = sys.argv[sys.argv.index("--out") + 1] if "--out" in sys.argv else "out"
     job = json.load(open(job_path))
+    global W, H, FPS, CAP
+    size = job.get("size") or [1080, 1920]
+    if isinstance(size, list) and len(size) == 2:
+        W, H = int(size[0]), int(size[1])
+    try:
+        FPS = int(job.get("fps") or 30)
+    except (TypeError, ValueError):
+        FPS = 30
+    CAP = dict(CAP, **(job.get("captions") or {}))
+    if CAP.get("font") in ("Inter", "inter"):
+        # Inter is not on the runner; DejaVu Sans is the closest that always is
+        CAP["font"] = "DejaVu Sans"
     os.makedirs(outdir, exist_ok=True)
     work = os.path.join(outdir, "work")
     os.makedirs(work, exist_ok=True)
@@ -155,7 +196,7 @@ def main():
         vo = None
         vo_dur = 0.0
         if voice and s.get("text"):
-            vo = tts(s["text"], voice, os.path.join(work, f"vo{i}.mp3"))
+            vo = tts(s["text"], voice, os.path.join(work, f"vo{i}.mp3"), job.get("voice_rate"))
             vo_dur = dur(vo)
         seconds = max(s.get("min_seconds", MIN_SEC), vo_dur + PAD) if vo_dur else s.get("min_seconds", MIN_SEC)
         clip = scene_clip(img, seconds, os.path.join(work, f"clip{i}.mp4"), s.get("zoom", "in"))
@@ -174,13 +215,13 @@ def main():
 
     # concat video
     vlist = os.path.join(work, "v.txt")
-    open(vlist, "w").write("".join(f"file '{c}'\n" for c in clips))
+    open(vlist, "w").write("".join(f"file '{os.path.abspath(c)}'\n" for c in clips))
     video = os.path.join(work, "video.mp4")
     run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", vlist, "-c", "copy", video])
 
     # concat voice
     alist = os.path.join(work, "a.txt")
-    open(alist, "w").write("".join(f"file '{a}'\n" for a in audios))
+    open(alist, "w").write("".join(f"file '{os.path.abspath(a)}'\n" for a in audios))
     voice_wav = os.path.join(work, "voice.wav")
     run(["ffmpeg", "-y", "-f", "concat", "-safe", "0", "-i", alist, "-c", "copy", voice_wav])
 
@@ -194,8 +235,12 @@ def main():
     if job.get("music_url"):
         music = fetch(job["music_url"], os.path.join(work, "music"))
         cmd += ["-stream_loop", "-1", "-i", music]
+        if job.get("music_gain_db") is not None:
+            gain = 10 ** (float(job["music_gain_db"]) / 20.0)
+        else:
+            gain = float(job.get("music_gain", 0.10))
         fc = (f"[0:v]subtitles={cap}[vout];"
-              f"[1:a]volume=1.0[v];[2:a]volume={job.get('music_gain', 0.10)}[m];"
+              f"[1:a]volume=1.0[v];[2:a]volume={gain:.4f}[m];"
               f"[v][m]amix=inputs=2:duration=first:dropout_transition=0[a]")
     else:
         fc = f"[0:v]subtitles={cap}[vout];[1:a]anull[a]"
@@ -207,7 +252,8 @@ def main():
 
     manifest = {"job_id": job.get("job_id"), "seconds": round(dur(final), 2),
                 "size": [W, H], "fps": FPS, "scenes": timeline,
-                "file": os.path.basename(final), "bytes": os.path.getsize(final)}
+                "captions": CAP, "file": os.path.basename(final),
+                "bytes": os.path.getsize(final)}
     json.dump(manifest, open(os.path.join(outdir, "manifest.json"), "w"), indent=2)
     print(json.dumps(manifest))
 
