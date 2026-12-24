@@ -139,6 +139,57 @@
     if (moved) flush();
   }
 
+  /* ---- the key on this device -------------------------------------------------
+     The derived key is kept in IndexedDB, not in localStorage: it is a
+     non-extractable CryptoKey, so nothing that reads storage can turn it into a
+     string and walk away with it. The passcode is still never stored. */
+  var IDB_NAME = 'guild-vault', IDB_STORE = 'keys';
+
+  function idb() {
+    return new Promise(function (res, rej) {
+      if (!window.indexedDB) { rej(new Error('no idb')); return; }
+      var r = indexedDB.open(IDB_NAME, 1);
+      r.onupgradeneeded = function () {
+        try { r.result.createObjectStore(IDB_STORE); } catch (e) {}
+      };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error || new Error('idb')); };
+    });
+  }
+
+  function idbPut(k) {
+    return idb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).put(k, 'master');
+        tx.oncomplete = function () { try { db.close(); } catch (e) {} res(true); };
+        tx.onerror = function () { try { db.close(); } catch (e) {} rej(tx.error || new Error('idb put')); };
+      });
+    }).catch(function () { return false; });
+  }
+
+  function idbGet() {
+    return idb().then(function (db) {
+      return new Promise(function (res) {
+        var tx = db.transaction(IDB_STORE, 'readonly');
+        var rq = tx.objectStore(IDB_STORE).get('master');
+        rq.onsuccess = function () { try { db.close(); } catch (e) {} res(rq.result || null); };
+        rq.onerror = function () { try { db.close(); } catch (e) {} res(null); };
+      });
+    }).catch(function () { return null; });
+  }
+
+  function idbDel() {
+    return idb().then(function (db) {
+      return new Promise(function (res) {
+        var tx = db.transaction(IDB_STORE, 'readwrite');
+        tx.objectStore(IDB_STORE).delete('master');
+        tx.oncomplete = function () { try { db.close(); } catch (e) {} res(true); };
+        tx.onerror = function () { try { db.close(); } catch (e) {} res(false); };
+      });
+    }).catch(function () { return false; });
+  }
+
   /* ---- the screen ---- */
   var style = document.createElement('style');
   style.textContent = ''
@@ -175,6 +226,12 @@
     for (var i = 0; i < ins.length; i++) {
       ins[i].addEventListener('keydown', function (e) { if (e.key === 'Enter') submit(); });
     }
+    var fg = wrap.querySelector('#gvForgot');
+    if (fg) fg.addEventListener('click', function (e) {
+      e.preventDefault();
+      var ok = window.confirm('Passcode recover nahi hota. Aage badhne ka ek hi raasta hai: sab data mita kar naya passcode set karna. Data wapas nahi aayega. Aage badhein?');
+      if (ok) window.GuildVault.wipe();
+    });
     setTimeout(function () { if (ins[0]) ins[0].focus(); }, 50);
   }
 
@@ -208,6 +265,7 @@
       + '<input type="password" autocomplete="current-password" inputmode="text" placeholder="Passcode" data-k="p1">'
       + '<div class="verr"></div>'
       + '<button type="button">Kholo</button>'
+      + '<p class="vsmall" style="margin-top:12px"><a href="#" id="gvForgot" style="color:#16130f">Passcode bhool gaya?</a></p>'
       + '<ul>'
       + '<li>Passcode bhool gaya to data wapas nahi aayega. Koi recover nahi kar sakta, main bhi nahi.</li>'
       + '<li>Yeh data ko phone par encrypted rakhta hai. Phone khula ho ya browser mein koi extension chal raha ho, us se yeh nahi bachata.</li>'
@@ -248,7 +306,7 @@
            the vault and the plaintext copies are deleted */
         migratePlain();
         unlocked = true;
-        return encryptNow();
+        return encryptNow().then(function () { return idbPut(ckey); });
       }).then(function () {
         close();
         if (gateResolve) gateResolve();
@@ -273,6 +331,7 @@
         Object.keys(obj || {}).forEach(function (key) { if (SENS[key]) mem[key] = obj[key]; });
         migratePlain();
         unlocked = true;
+        idbPut(ckey);
         close();
         if (gateResolve) gateResolve();
       });
@@ -287,11 +346,33 @@
   /* the app waits on this: nothing runs on the data until the vault is open */
   window.GuildBootGate = new Promise(function (res) { gateResolve = res; });
 
+  function openWith(k, blob) {
+    return subtle.decrypt({ name: 'AES-GCM', iv: unb64(blob.iv) }, k, unb64(blob.ct)).then(function (plain) {
+      var obj = JSON.parse(dec(plain));
+      ckey = k;
+      meta = { iter: blob.iter || ITER, salt: unb64(blob.salt) };
+      mem = {};
+      Object.keys(obj || {}).forEach(function (key) { if (SENS[key]) mem[key] = obj[key]; });
+      migratePlain();
+      unlocked = true;
+      if (gateResolve) gateResolve();
+    });
+  }
+
   function begin() {
     if (!subtle) { screenNoCrypto(); return; }
-    var has = null;
-    try { has = window.localStorage.getItem(BLOB); } catch (e) {}
-    if (has) screenUnlock(); else screenSetup();
+    var raw = null;
+    try { raw = window.localStorage.getItem(BLOB); } catch (e) {}
+    if (!raw) { screenSetup(); return; }
+    var blob = null;
+    try { blob = JSON.parse(raw); } catch (e) { blob = null; }
+    if (!blob || !blob.ct) { screenSetup(); return; }
+    /* the device remembers: open without asking, unless the key is gone */
+    idbGet().then(function (k) {
+      if (!k) { screenUnlock(); return; }
+      return openWith(k, blob).catch(function () { screenUnlock(); });
+    }).catch(function () { screenUnlock(); });
+    startIdleWatch();
   }
 
   window.GuildVault = {
@@ -300,9 +381,38 @@
     /* a manual lock for later screens: wipes the decrypted copy from memory */
     lock: function () {
       mem = {}; ckey = null; unlocked = false;
-      try { location.reload(); } catch (e) {}
+      idbDel().then(function () { try { location.reload(); } catch (e) {} });
+    },
+    /* the passcode cannot be recovered: the only path is a clean start */
+    wipe: function () {
+      var keys = Object.keys(SENS);
+      keys.forEach(function (k) { try { window.localStorage.removeItem(k); } catch (e) {} });
+      try { window.localStorage.removeItem(BLOB); } catch (e) {}
+      mem = {}; ckey = null; unlocked = false;
+      return idbDel().then(function () { try { location.reload(); } catch (e) {} });
     }
   };
+
+  /* A long quiet spell locks the app again. Half an hour is long enough that it
+     never interrupts real work, and short enough that a phone left on a table is
+     not wide open all evening. */
+  var IDLE_MS = 30 * 60 * 1000;
+  var idleTimer = null;
+  function touch() {
+    if (!unlocked) return;
+    if (idleTimer) clearTimeout(idleTimer);
+    idleTimer = setTimeout(function () {
+      if (window.GuildRendering) { touch(); return; }   /* never cut a render */
+      window.GuildVault.lock();
+    }, IDLE_MS);
+  }
+  function startIdleWatch() {
+    ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
+      document.addEventListener(ev, touch, { passive: true });
+    });
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) touch(); });
+    touch();
+  }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', begin);
   else begin();
