@@ -132,6 +132,135 @@
   window.GuildSelfLine = selfLine;
   window.GuildIsSelfQuestion = isSelfQuestion;
 
+  /* ---- who does what ------------------------------------------------------
+     An agent does its own job and says plainly when the work belongs to another
+     desk. It never invents a role for itself and never hands him a workaround
+     for someone else's job. */
+  function outOfScope(who, text) {
+    var w = String(who || '').toLowerCase();
+    var t = String(text || '').trim();
+    if (!t || t.length > 300) return '';
+    var mine = 'Main ' + threadLabel(w) + ' hoon. ';
+    if (w !== 'reel'
+      && /(video|reel|short)\b/i.test(t)
+      && /(banao|bana do|banade|banaao|edit karo|cut karo|export karo|render karo|\bmake\b|\bedit\b)/i.test(t)
+      && !/(script|hook|idea|caption|thumbnail|voice ?over)/i.test(t)) {
+      return mine + 'Video Reel ka kaam hai — Reel se karwao.';
+    }
+    if (w !== 'echo'
+      && /(voice ?over|voiceover|narrat|dubbing)/i.test(t)
+      && /(banao|bana do|banaao|chahiye|\bdo\b|karo|\bmake\b|generate)/i.test(t)
+      && !/script/i.test(t)) {
+      return mine + 'Voiceover Echo ka kaam hai — Echo se karwao.';
+    }
+    return '';
+  }
+
+  /* ---- pictures, made here ------------------------------------------------
+     He asks in his own words. This decides whether he wants a picture MADE or a
+     real photo FOUND, and a question about pictures is not a request for one. */
+  var PIC_NOUN = /(image|photo|picture|pic\b|tasveer|thumbnail|poster|portrait|wallpaper|illustration|drawing|sketch|painting|art\b)/i;
+  var PIC_MAKE = /(banao|bana do|banade|banaao|bana de|banwao|create|generate|\bmake\b|\bdraw\b|\bpaint\b|design)/i;
+  var PIC_FIND = /(dhoondo|dhundo|dhoondh|\bsearch\b|\bfind\b|reference|asli photo|real photo|free photo|stock)/i;
+  function pictureAsk(text) {
+    var t = String(text || '').trim();
+    if (!t || t.length > 300) return null;
+    /* a question about how pictures are made is a question, not an order */
+    if (/(kaise|how (do|to|can|does)|kya hota|kyun)/i.test(t)) return null;
+    var noun = PIC_NOUN.test(t), make = PIC_MAKE.test(t), find = PIC_FIND.test(t);
+    if (find && !make) return { mode: 'find', raw: t, prompt: cleanPictureWords(t) };
+    if (make && (noun || /(draw|sketch|paint|design|generate|banao|bana)/i.test(t))) {
+      return { mode: 'make', raw: t, prompt: cleanPictureWords(t) };
+    }
+    if (noun && /(chahiye|de do|do|dedo|send|give)/i.test(t)) return { mode: 'make', raw: t, prompt: cleanPictureWords(t) };
+    return null;
+  }
+  var PIC_FILL = /\b(ek|please|plz|mera|mere|meri|mujhe|ke liye|liye|banao|bana|banade|banaao|bana do|bana de|de do|dedo|do|chahiye|ka|ki|ke|ko|se|mein|me|hai|hain|ho|kar|karo|karke|image|photo|picture|pic|tasveer|generate|create|make|draw|sketch|design|naya|nayi|new|ekdum|thoda|accha|acchi)\b/gi;
+  function cleanPictureWords(text) {
+    var t = String(text || '')
+      .replace(/^\s*(lens|finder)\s*[,:\-]?\s*/i, '')
+      .replace(PIC_FILL, ' ')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+    if (!t) t = String(text || '').trim();
+    if (t.split(/\s+/).length < 2) t = t + ' picture';
+    return t.slice(0, 220);
+  }
+  /* The free generator wants English words. With a key in the app, one short
+     call turns his sentence into an English prompt; without one his own words
+     go as they are, because a 45-second free reply is too slow to spend on it. */
+  function picturePrompt(text) {
+    var clean = cleanPictureWords(text);
+    var anyKey = Object.keys(state.keys || {}).some(function (k) {
+      return PROVIDERS[k] && !PROVIDERS[k].keyless && String(state.keys[k] || '').trim();
+    });
+    var p0 = activeProvider();
+    var cfg = (anyKey && p0 && PROVIDERS[p0] && !PROVIDERS[p0].keyless) ? providerCfg(p0) : null;
+    if (!cfg) return Promise.resolve(clean);
+    return apiChat(cfg, [
+      { role: 'system', content: 'Turn his request into one English image prompt of at most 18 words. Describe only what should be in the picture. Reply with the prompt alone.' },
+      { role: 'user', content: String(text || '').slice(0, 240) }
+    ], { temperature: 0.3, maxTokens: 70 }).then(function (out) {
+      var p = String(out || '').split(/\n/)[0].replace(/^["'\s]+|["'\s]+$/g, '').trim();
+      return (p && p.split(/\s+/).length >= 2) ? p.slice(0, 200) : clean;
+    }).catch(function () { return clean; });
+  }
+
+  /* one picture, made now, shown in the thread. No prompt for him to paste
+     anywhere, and no found photo passed off as the agent's own work. */
+  function makePicture(pic) {
+    var desk = String(deskWho() || '').toLowerCase();
+    var who = (desk === 'finder' && pic.mode === 'find') ? 'finder' : 'lens';
+    var label = threadLabel(who);
+    setBusy(true);
+    status(who === 'finder' ? 'Finder photo dhoondh raha hai…' : 'Lens picture bana raha hai…', 'work');
+    var typing = addMsg({ who: 'guild', label: label, kind: 'typing' }, { transient: true });
+    function drop() { if (typing && typing.parentNode) typing.parentNode.removeChild(typing); typing = null; }
+    function finish() { drop(); setBusy(false); status('ready', 'done'); }
+    function fail(why) {
+      finish();
+      addMsg({
+        who: 'guild', label: label, noVoice: true,
+        text: why === 'limit'
+          ? 'Abhi image nahi ban payi — free service 45 second mein ek image deti hai. Thodi der baad phir bolo.'
+          : 'Abhi image nahi ban payi.',
+        actions: [{ label: 'Dobara banao', act: 'retryImage', prompt: pic.prompt }]
+      });
+    }
+    var work = pic.mode === 'find'
+      ? openversePhoto(pic.prompt).then(function (ph) {
+          return (ph && ph.url) ? { url: ph.url, found: true, credit: ph.credit } : { url: '', why: 'none' };
+        })
+      : picturePrompt(pic.raw).then(function (p) {
+          if (p) pic.prompt = p;
+          return imageTry(pic.prompt, { allowFound: false });
+        });
+    return work.then(function (res) {
+      if (res && res.url) {
+        finish();
+        addMsg(res.found
+          ? { who: 'guild', label: label, noVoice: true, text: 'Yeh mili — search result hai, maine banayi nahi.', image: res.url, imageFound: { credit: res.credit || '', source: 'Openverse' } }
+          : { who: 'guild', label: label, noVoice: true, text: 'Yeh lo, bana di.', image: res.url });
+        return;
+      }
+      fail((res && res.why) || 'busy');
+    }).catch(function () { fail('busy'); });
+  }
+  window.GuildPictureAsk = pictureAsk;
+  window.GuildMakePicture = makePicture;
+  window.GuildOutOfScope = outOfScope;
+
+  /* the Voiceover button is only there when there is something to voice: a script
+     or a video, never a sentence of chat */
+  function canVoiceover(rec) {
+    var t = String(rec.text || '');
+    if (rec.kind === 'script' || rec.kind === 'video' || rec.script) return true;
+    if (t.length < 420) return false;
+    var beats = t.split(/\n+/).filter(function (l) { return l.trim().length > 24; });
+    return beats.length >= 6;
+  }
+  window.GuildCanVoiceover = canVoiceover;
+
   function assignmentsText() {
     var list = (typeof state !== 'undefined' && state && state.assignments) ? state.assignments : [];
     if (!list.length) return 'Assignments: none recorded.';
@@ -201,7 +330,8 @@
     var line = selfLine(id);
     return (IDENT[id] || IDENT.anvil) + ' You work for him. '
       + (line ? 'YOUR OWN JOB, say this if he asks what you do: ' + line + ' ' : '')
-      + 'If he asks for work that is not yours, say in one line whose work it is, then help with what you can. Never describe yourself as doing another desk\'s job. '
+      + 'If he asks for work that is not yours, say in one line whose work it is and that that desk does it. Never describe yourself as doing another desk\'s job. '
+      + 'Never say what you cannot do as a technology (never "main text-based AI hoon", never "mujhe image banane ki ability nahi hai"), and never hand him a workaround such as a prompt to paste into another app: this app makes the picture, the video and the voice itself. '
       + LANG_RULE + ' ' + HINGLISH_RULE + ' ' + NO_NOTE + ' ' + profileText() + ' ' + assignmentsText() + ' ' + NO_MODEL + editStyleLine(id) + ' ' + TRUTH_RULE;
   }
 
@@ -875,51 +1005,67 @@
      in his video. */
   function imageGuard(url) {
     return fetch(url, { cache: 'no-store' }).then(function (r) {
-      if (!r.ok) return { ok: false, why: 'status ' + r.status };
-      if (r.headers.get('x-pollinations-logo') || r.headers.get('x-pollinations-banner')) {
-        return { ok: false, why: 'service banner, not a picture' };
-      }
+      /* x-pollinations-logo is on EVERY image the free service returns, so it
+         says nothing about whether this is a picture. Rejecting it rejected every
+         real image, which is why Lens never had one to show him. Only the banner
+         header, the bytes and the shape decide. */
+      if (r.headers.get('x-pollinations-banner')) return { ok: false, why: 'banner', retryAfter: 0 };
       var ct = String(r.headers.get('content-type') || '').toLowerCase();
-      if (ct.indexOf('image/') !== 0) return { ok: false, why: 'not an image: ' + (ct || 'no type') };
+      /* the free service answers its limit with JSON, not with a failed request */
+      if (ct.indexOf('application/json') === 0) {
+        return r.text().then(function (t) {
+          var j = null;
+          try { j = JSON.parse(t); } catch (e) {}
+          var msg = (j && j.error && j.error.message) || '';
+          var m = /retry after (\d+)\s*s/i.exec(msg);
+          var limit = /FREE_LIMIT|free limit/i.test(msg);
+          return { ok: false, why: limit ? 'limit' : 'busy', retryAfter: m ? parseInt(m[1], 10) : 0 };
+        });
+      }
+      if (!r.ok) return { ok: false, why: 'status ' + r.status, retryAfter: 0 };
+      if (ct.indexOf('image/') !== 0) return { ok: false, why: 'not an image: ' + (ct || 'no type'), retryAfter: 0 };
       return r.blob().then(function (b) {
-        if (!b || b.size < 12000) return { ok: false, why: 'too small: ' + (b ? b.size : 0) + ' B' };
+        if (!b || b.size < 8000) return { ok: false, why: 'too small: ' + (b ? b.size : 0) + ' B', retryAfter: 0 };
         return new Promise(function (res) {
           var obj = URL.createObjectURL(b);
           var im = new Image();
           im.onload = function () {
             var ratio = im.naturalHeight ? im.naturalWidth / im.naturalHeight : 0;
-            var okRatio = ratio > 0.62 && ratio < 0.88;   /* 3:4 wanted, a banner is not */
+            var okRatio = ratio > 0.55 && ratio < 1.06;   /* portrait to square; a banner is not */
             try { URL.revokeObjectURL(obj); } catch (e) {}
-            res({ ok: okRatio, why: okRatio ? '' : 'wrong shape: ' + im.naturalWidth + 'x' + im.naturalHeight });
+            res({ ok: okRatio, why: okRatio ? '' : 'wrong shape: ' + im.naturalWidth + 'x' + im.naturalHeight, retryAfter: 0 });
           };
-          im.onerror = function () { try { URL.revokeObjectURL(obj); } catch (e) {} res({ ok: false, why: 'did not decode' }); };
+          im.onerror = function () { try { URL.revokeObjectURL(obj); } catch (e) {} res({ ok: false, why: 'did not decode', retryAfter: 0 }); };
           im.src = obj;
         });
       });
-    }).catch(function () { return { ok: false, why: 'fetch failed' }; });
+    }).catch(function () { return { ok: false, why: 'fetch failed', retryAfter: 0 }; });
   }
   window.GuildImageGuard = imageGuard;
 
-  /* two retries with a short backoff: a busy queue usually clears in seconds */
-  var IMAGE_WAITS = [0, 2500, 6000];
+  /* The free service allows ONE image every 45 seconds per network, and when it
+     refuses it says how many seconds to wait. Waiting the time it names is the
+     difference between a picture and a dead button; retrying after 2.5s only
+     burns attempts against the same limit. */
   function pollinationsTry(prompt) {
-    function attempt(i) {
-      if (i >= IMAGE_WAITS.length) return Promise.resolve('');
-      return new Promise(function (r) { setTimeout(r, IMAGE_WAITS[i]); }).then(function () {
-        var url = imageUrl(prompt);
-        return imageDecodes(url).then(function (ok) {
-          if (!ok) return attempt(i + 1);
-          return imageGuard(url).then(function (g) {
-            if (!g.ok) {
-              state.lastImageError = g.why || 'bad image';
-              return attempt(i + 1);
-            }
-            return url;
-          });
-        });
+    var attempt = 0;
+    var last = { url: '', why: 'busy', retryAfter: 0 };
+    function go() {
+      attempt++;
+      var url = imageUrl(prompt);
+      return imageGuard(url).then(function (g) {
+        if (g && g.ok) return { url: url, why: '', retryAfter: 0 };
+        last = g || last;
+        if (attempt < 2 && g && g.why === 'limit' && g.retryAfter > 0 && g.retryAfter <= 35) {
+          return new Promise(function (r) { setTimeout(r, (g.retryAfter + 2) * 1000); }).then(go);
+        }
+        if (attempt < 2 && g && (g.why === 'busy' || g.why === 'fetch failed')) {
+          return new Promise(function (r) { setTimeout(r, 4000); }).then(go);
+        }
+        return last;
       });
     }
-    return attempt(0);
+    return go();
   }
 
   /* Gemini answers first when his key is in the app: it returns the picture in
@@ -991,15 +1137,24 @@
     }).catch(function () { return null; });
   }
 
-  /* one answer for the caller: the picture, which service made it, and why not */
-  function imageTry(prompt) {
+  /* One answer for the caller: the picture, which service made it, and why not.
+     allowFound is OFF by default: a found photo is not the picture he asked for,
+     and showing one as the agent's own work is a lie. Only the video path, where
+     a real photo is legitimately used as a frame, passes allowFound - and it is
+     labelled as a found photo there. */
+  function imageTry(prompt, opts) {
+    opts = opts || {};
     return geminiImage(prompt).then(function (g) {
-      if (g && g.url) return { url: g.url, via: 'gemini', error: '' };
-      return pollinationsTry(prompt).then(function (url) {
-        if (url) return { url: url, via: 'pollinations', error: '' };
+      if (g && g.url) return { url: g.url, via: 'gemini', error: '', made: true };
+      return pollinationsTry(prompt).then(function (res) {
+        if (res && res.url) return { url: res.url, via: 'pollinations', error: '', made: true };
+        var why = (res && res.why) || 'busy';
+        if (!opts.allowFound) {
+          return { url: '', via: '', error: why, why: why, retryAfter: (res && res.retryAfter) || 0, made: false };
+        }
         return openversePhoto(prompt).then(function (ph) {
-          if (ph && ph.url) return { url: ph.url, via: 'openverse', found: true, credit: ph.credit, error: '' };
-          return { url: '', via: '', error: (g && g.error) || 'image service busy' };
+          if (ph && ph.url) return { url: ph.url, via: 'openverse', found: true, credit: ph.credit, error: '', made: false };
+          return { url: '', via: '', error: (g && g.error) || why, why: why, made: false };
         });
       });
     });
@@ -2676,30 +2831,9 @@
       }
     }
     if (rec.who === 'guild' && rec.text) window.GuildLastReply = { text: String(rec.text), at: Date.now(), label: rec.label || '' };
-    /* his question deserves an answer he can hear: a normal reply in the thread
-       is spoken as well as shown, unless he has turned the speaker off */
-    if (rec.who === 'guild' && rec.text && !rec.err && !rec.noVoice && rec.kind !== 'steps' && rec.kind !== 'audio' && rec.kind !== 'typing') {
-      var speakOn = true;
-      try { speakOn = localStorage.getItem('guild.speak.on') !== '0'; } catch (e) {}
-      var plain = String(rec.text).replace(/\s+/g, ' ').trim();
-      if (speakOn && plain.length > 2 && plain.length < 500 && window.GuildSpeech && window.GuildSpeech.speak) {
-        var said = false;
-        try {
-          window.GuildSpeech.speak(plain, null, { agent: agentIdOf(rec.label) || 'anvil', full: true });
-          said = true;
-        } catch (e) { said = false; }
-        if (said) {
-          setTimeout(function () {
-            var speaking = false;
-            try { speaking = !!(window.speechSynthesis && window.speechSynthesis.speaking); } catch (e) {}
-            if (!speaking && window.GuildToast) {
-              /* say it plainly instead of leaving him wondering why it is quiet */
-              window.GuildToast('Awaaz nahi chal rahi. Speaker dabao dobara.');
-            }
-          }, 2600);
-        }
-      }
-    }
+    /* His rule, 24 Dec 6:17pm: during chat it does not speak, it only writes.
+       Speech belongs to the call. A reply is voiced only when he taps Voiceover
+       on that reply, which is a button, not a side effect of arriving. */
     document.body.classList.add('has-msgs');
     var talk = $('talk');
     var empty = talk.querySelector('.empty');
@@ -2833,7 +2967,7 @@
       afig.appendChild(dl);
       wrap.appendChild(afig);
     }
-    if (!rec.err && rec.text && rec.who !== 'me' && rec.kind !== 'steps' && !rec.noVoice) {
+    if (!rec.err && rec.text && rec.who !== 'me' && rec.kind !== 'steps' && !rec.noVoice && canVoiceover(rec)) {
       var vrow = document.createElement('div');
       vrow.className = 'paste-row';
       var vbtn = document.createElement('button');
@@ -2849,10 +2983,18 @@
       fig.className = 'gen';
       var img = document.createElement('img');
       cleanImg(img, rec.image);
-      img.alt = 'Guild ka banaya hua image';
+      img.alt = rec.imageFound ? 'Search result photo' : 'Lens ka banaya hua image';
       img.loading = 'lazy';
       img.addEventListener('error', function () { if (fig.parentNode) fig.parentNode.removeChild(fig); });
       fig.appendChild(img);
+      /* a found photo is never shown as the agent's own work: it says what it is
+         and who made it, right under the picture */
+      if (rec.imageFound) {
+        var cap = document.createElement('figcaption');
+        cap.className = 'imgcap';
+        cap.textContent = 'Search result' + (rec.imageFound.credit ? ' · ' + rec.imageFound.credit : '') + ' — Lens ne banayi nahi';
+        fig.appendChild(cap);
+      }
       wrap.appendChild(fig);
     }
     if (rec.sources && rec.sources.length) {
@@ -2894,13 +3036,15 @@
           rb.addEventListener('click', function () {
             if (rb.disabled) return;
             rb.disabled = true; rb.textContent = 'Bana raha hoon…';
-            imageTry(act.prompt).then(function (res) {
+            imageTry(act.prompt, { allowFound: false }).then(function (res) {
               rb.disabled = false; rb.textContent = act.label;
               var url = res && res.url;
-              if (url) addMsg({ who: 'guild', label: threadLabel(state.desk), text: 'Yeh lo.', image: url });
+              if (url) addMsg({ who: 'guild', label: threadLabel(state.desk), text: 'Yeh lo, bana di.', image: url, noVoice: true });
               else addMsg({
-                who: 'guild', label: threadLabel(state.desk),
-                text: 'Abhi bhi busy hai. Thodi der baad phir try karo.',
+                who: 'guild', label: threadLabel(state.desk), noVoice: true,
+                text: (res && res.why === 'limit')
+                  ? 'Abhi image nahi ban payi — free service 45 second mein ek image deti hai. Thodi der baad phir bolo.'
+                  : 'Abhi image nahi ban payi.',
                 actions: [{ label: act.label, act: 'retryImage', prompt: act.prompt }]
               });
             });
@@ -3374,6 +3518,15 @@
 
   function startRun(job) {
     window.GuildLastJob = String(job || '');
+    /* A picture asked for in the thread is MADE, by the image desk, and the
+       picture itself is what he gets. A prompt to paste into another site is not
+       this app's work (his rule, 24 Dec 6:16pm). */
+    var pic = pictureAsk(job);
+    if (pic && String(deskWho()).toLowerCase() !== 'reel') { makePicture(pic); return; }
+    /* an agent does its own job only, and says whose job it is when it is not
+       theirs, instead of improvising something adjacent */
+    var off = outOfScope(deskWho(), job);
+    if (off) { addMsg({ who: 'guild', label: deskWho(), text: off, noVoice: true }); return; }
     /* he is criticising the script that is already in front of him: revise that
        one, never ask him to paste what the app itself wrote */
     if (isScriptCritique(job)) {
