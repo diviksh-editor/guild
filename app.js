@@ -194,7 +194,22 @@
 
   var HINGLISH_RULE = 'Write the way he actually talks: simple spoken Hinglish in Roman letters. Short sentences, one idea each. Use everyday words and use the English word wherever English is the natural word (script, hook, shot, edit, thumbnail). Never use formal or Sanskritised Hindi — no dravyaman, tvaran, pratikriya, jadatv, sankshep, vishleshan — unless the subject truly needs a technical term, and then say it in English and explain it in one plain line. No textbook tone, no long clauses, no shuddh Hindi. If a line would not come out of his mouth, rewrite it.';
 
-  var WRITE_SYS = 'You are the Writer. Produce the actual deliverable the job asks for, ready to use. ' + HINGLISH_RULE + ' No preamble like "Here is". No closing notes. Plain text only, and no markdown markers: no asterisks, no hash headings, no square brackets around prompts.';
+  var WRITE_SYS = 'You are the Writer. Produce the actual deliverable the job asks for, ready to use. ' + HINGLISH_RULE + ' No preamble like "Here is". No closing notes. Plain text only, and no markdown markers: no asterisks, no hash headings, no square brackets around prompts. '
+    + 'When the job is a video script, it must be a real script: '
+    + 'a hook in the first three seconds that opens with a problem or a shocking fact, never a greeting and never "Namaskar"; '
+    + 'one idea per beat, each beat a line or two of spoken words, 8 to 14 beats, 60 to 90 seconds spoken in total; '
+    + 'plain spoken Hinglish, and any technical word explained in plain words right after it; '
+    + 'a close that asks for one specific thing, never "like karo" or "subscribe karo". '
+    + 'A few summary lines plus a call to action is a failed script: write the beats.';
+
+  /* a reel script that is a summary is not a script: the step retries instead of
+     handing him three lines and a call to action */
+  function scriptLooksReal(text) {
+    var t = String(text || '');
+    var lines = t.split(/\n+/).filter(function (l) { return l.trim().length > 12; });
+    var words = t.split(/\s+/).filter(Boolean).length;
+    return lines.length >= 6 && words >= 110;
+  }
 
   var CHECKER_SYS = 'You are the Checker. Read what the team produced against the job. List only real problems, numbered, max 5, one line each, saying what is wrong and what to change. If it is usable as it is, reply exactly OK on the first line, then one line why. Never rewrite the work.';
 
@@ -806,6 +821,9 @@
   function imageGuard(url) {
     return fetch(url, { cache: 'no-store' }).then(function (r) {
       if (!r.ok) return { ok: false, why: 'status ' + r.status };
+      if (r.headers.get('x-pollinations-logo') || r.headers.get('x-pollinations-banner')) {
+        return { ok: false, why: 'service banner, not a picture' };
+      }
       var ct = String(r.headers.get('content-type') || '').toLowerCase();
       if (ct.indexOf('image/') !== 0) return { ok: false, why: 'not an image: ' + (ct || 'no type') };
       return r.blob().then(function (b) {
@@ -1032,6 +1050,18 @@
                 temperature: temp,
                 maxTokens: step.agent === 'quill' ? 1400 : 700,
                 onRetry: retry
+              }).then(function (out) {
+                /* a video script that reads like a summary is a failed step */
+                if (step.agent === 'quill' && /video|reel|script/i.test(String(job)) && !scriptLooksReal(out)) {
+                  return apiChat(cfg, [
+                    { role: 'system', content: identityFor('quill') + '\n' + WRITE_SYS },
+                    { role: 'user', content: ctx + '\n\nTERA KAAM AB: ' + step.goal
+                      + '\n\nYeh pehla draft summary tha, script nahi. Ab poora script likho: hook pehle 3 second mein, phir 8 se 14 beats, har beat mein ek hi idea, kul 60 se 90 second bolne ka, aur aakhir mein ek specific demand. Koi bhi line "like karo" jaisi nahi.' }
+                  ], { temperature: 0.75, maxTokens: 1400, onRetry: retry }).then(function (out2) {
+                    return scriptLooksReal(out2) ? out2 : out;
+                  }).catch(function () { return out; });
+                }
+                return out;
               }).then(function (out) {
                 done.push({ agent: step.agent, goal: step.goal, text: out });
                 emit({ type: 'done', index: index, step: step, text: out });
@@ -3054,8 +3084,36 @@
       '. Thumbnail: ' + (b.thumb || '') + '.';
   }
 
+  function lastScriptInThread() {
+    for (var i = state.messages.length - 1; i >= 0; i--) {
+      var m = state.messages[i];
+      if (!m || m.who !== 'guild' || !m.text) continue;
+      if (m.kind === 'audio' || m.kind === 'typing') continue;
+      var t = String(m.text);
+      if (t.split(/\n+/).filter(function (l) { return l.trim().length > 12; }).length >= 4 || /SAY\s*:/.test(t)) return t;
+    }
+    return '';
+  }
+  function isScriptCritique(job) {
+    var t = String(job || '').toLowerCase();
+    if (!/script|script ki|lines|hook|opening/.test(t)) return false;
+    return /(chot|chhot|badi|badh|bada|bekaar|bakwas|theek nahi|thik nahi|sudhar|revise|dobara|powerful|strong|improve|acha kar|aur likh)/.test(t);
+  }
+
   function startRun(job) {
     window.GuildLastJob = String(job || '');
+    /* he is criticising the script that is already in front of him: revise that
+       one, never ask him to paste what the app itself wrote */
+    if (isScriptCritique(job)) {
+      var prev = lastScriptInThread();
+      if (prev) {
+        job = 'REVISION REQUEST: ' + String(job || '').trim()
+          + '\n\nRewrite the whole script below. Keep the subject. Fix exactly what he complained about.'
+          + '\n\nSCRIPT TO REVISE:\n' + prev;
+        window.GuildLastJob = job;
+        window.GuildRevising = true;
+      }
+    }
     /* a finished brief belonged to the last video: a new job asks again, every
        time, instead of quietly reusing the old answers */
     if (!state.building && state.brief && state.brief.i >= BRIEF_Q.length && !isBriefAnswer(job)) state.brief = null;
