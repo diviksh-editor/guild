@@ -116,7 +116,9 @@
   var search = $('agentSearch');
   if (search) search.addEventListener('input', function () {
     var q = search.value.trim().toLowerCase();
-    var cards = crew ? crew.querySelectorAll('.card') : [];
+    /* the rows are .arow buttons, not .card: the old selector matched nothing and
+       the search box did nothing at all */
+    var cards = crew ? crew.querySelectorAll('.arow, .card, [data-agent]') : [];
     for (var i = 0; i < cards.length; i++) {
       var id = cards[i].getAttribute('data-agent');
       var d = DESK[id] || ['', '', ''];
