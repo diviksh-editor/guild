@@ -2634,6 +2634,7 @@
       row.type = 'button';
       row.className = 'arow in' + (states[w.id] ? ' ' + states[w.id] : '') + (w.wired ? '' : ' keyneed');
       row.setAttribute('data-agent', w.id);
+      row.setAttribute('data-needs', w.wired ? '' : (w.needs || 'engine'));
       if (stagger) row.style.animationDelay = (i * 35) + 'ms';
 
       var face = document.createElement('span'); face.className = 'rface';
@@ -3118,6 +3119,9 @@
 
   function openThread(id) {
     if (!id || id === state.desk) return;
+    /* a line typed for one agent must never be sent to another */
+    var box = document.getElementById('job');
+    if (box && box.value) { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); }
     state.threads[state.desk] = state.messages;
     state.desk = id;
     state.messages = state.threads[id] || [];
