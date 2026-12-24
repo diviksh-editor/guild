@@ -175,7 +175,7 @@
        empty file is worse than an odd container. The empty-file guard below
        catches it if that ever changes. */
     var list = hasAudio
-      ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=vp9,opus', 'video/webm']
+      ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm']
       : ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
     for (var i = 0; i < list.length; i++) {
       if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(list[i])) return list[i];
@@ -190,6 +190,7 @@
   }
 
   var phase = 'setup';
+  var audioPrep = null, audioDone = false;
   function paintSheet(state, note) {
     phase = state;
     if (!sheet) return;
@@ -258,6 +259,15 @@
   }
 
   function start() {
+    /* the audio graph is built after the sheet opens. Tapping Start first used to
+       record a video with no sound at all, and the file said opus while carrying
+       no audio stream. Wait for the graph. */
+    if (audioPrep && !audioDone) {
+      paintSheet('running', 'Awaaz taiyaar kar raha hoon…');
+      audioPrep.then(function () { audioDone = true; start(); })
+               .catch(function () { audioDone = true; start(); });
+      return;
+    }
     running = true;
     paintSheet('running');
     t0 = 0;
@@ -389,7 +399,7 @@
         document.body.appendChild(sheet);
         paintSheet('setup');
 
-        Promise.all(loads).then(function () {
+        audioPrep = Promise.all(loads).then(function () {
           if (audioBlocks.length) {
             try {
               var AC = window.AudioContext || window.webkitAudioContext;
