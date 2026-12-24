@@ -29,7 +29,17 @@
   function hash(s) { var h = 5381; s = String(s || ''); for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return 'k' + (h >>> 0).toString(36); }
   function readMap() { try { return JSON.parse(localStorage.getItem(LS) || '{}') || {}; } catch (e) { return {}; } }
   function saveMap(m) { try { localStorage.setItem(LS, JSON.stringify(m)); } catch (e) {} }
-  function persist() { if (!state) return; var m = readMap(); m[state.key] = state; saveMap(m); }
+  function persist() {
+    if (!state) return;
+    var m = readMap();
+    var slim = JSON.parse(JSON.stringify(state));
+    /* audio data URLs stay in memory: they would blow the phone's quota */
+    ['voice', 'music'].forEach(function (k) {
+      (slim.tracks[k].blocks || []).forEach(function (b) { if (b.src && b.src.indexOf('data:') === 0) b.src = ''; });
+    });
+    m[state.key] = slim;
+    saveMap(m);
+  }
   function fmt(s) { s = Math.max(0, s); var m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ':' + (r < 10 ? '0' : '') + r; }
   function r2(n) { return Math.round(n * 100) / 100; }
   function byStart(a, b) { return a.start - b.start; }
@@ -101,6 +111,11 @@
     var aspect = p.size || [1080, 1920];
 
     var box = el('div', 'tlwrap');
+    var au = document.createElement('audio');
+    au.id = 'tlAudio';
+    au.preload = 'auto';
+    au.style.display = 'none';
+    box.appendChild(au);
 
     /* preview */
     var prev = el('div', 'tlprev');
@@ -311,7 +326,7 @@
         }
       }
     }
-    if (playing) keepVisible();
+    if (playing) { syncAudio(false); keepVisible(); }
   }
 
   function keepVisible() {
@@ -328,6 +343,7 @@
       var r = sc.getBoundingClientRect();
       t = Math.max(0, Math.min(state.dur, (ev.clientX - r.left + sc.scrollLeft) / state.pps));
       draw();
+      if (!playing) syncAudio(true);
     }
     function start(ev) {
       down = true; stop();
@@ -351,6 +367,29 @@
     }
   }
 
+  /* the voice or music block under the playhead, if it has a file */
+  function liveAudio() {
+    var list = ['voice', 'music'];
+    for (var i = 0; i < list.length; i++) {
+      var b = activeIn(list[i]);
+      if (b && b.src) return b;
+    }
+    return null;
+  }
+  function syncAudio(restart) {
+    var au = $('tlAudio');
+    if (!au) return;
+    var b = liveAudio();
+    try {
+      if (!b) { au.pause(); au.removeAttribute('src'); au.dataset.block = ''; return; }
+      if (au.dataset.block !== b.id) { au.dataset.block = b.id; au.src = b.src; restart = true; }
+      var want = Math.max(0, t - b.start);
+      if (restart || Math.abs((au.currentTime || 0) - want) > 0.25) au.currentTime = want;
+      if (playing && au.paused) { var pr = au.play(); if (pr && pr.catch) pr.catch(function () {}); }
+      if (!playing && !au.paused) au.pause();
+    } catch (e) {}
+  }
+
   function toggle() { playing ? stop() : play(); }
   function play() {
     if (playing) return;
@@ -358,11 +397,13 @@
     playing = true; lastMs = 0;
     var btn = $('tlPlay');
     if (btn) { btn.textContent = '❚❚'; btn.setAttribute('aria-label', 'Pause'); }
+    syncAudio(true);
     raf = requestAnimationFrame(tick);
   }
   function stop() {
     playing = false;
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    try { var au = $('tlAudio'); if (au) au.pause(); } catch (e) {}
     var btn = $('tlPlay');
     if (btn) { btn.textContent = '▶'; btn.setAttribute('aria-label', 'Play'); }
   }
@@ -434,6 +475,30 @@
       });
       lbl.appendChild(inp);
       box.appendChild(lbl);
+    }
+
+    if (tr.kind === 'audio') {
+      var albl = el('label', 'tlfile', b.src ? 'Replace audio' : 'Choose audio');
+      var ainp = document.createElement('input');
+      ainp.type = 'file';
+      ainp.accept = 'audio/*';
+      ainp.hidden = true;
+      ainp.addEventListener('change', function () {
+        var f = ainp.files && ainp.files[0];
+        if (!f) return;
+        if (f.size > 4 * 1024 * 1024) { if (window.GuildToast) window.GuildToast('Keep it under 4 MB'); return; }
+        var rd = new FileReader();
+        rd.onload = function () {
+          b.src = String(rd.result);
+          b.label = f.name;
+          var node = nodes[b.id];
+          if (node) node.textContent = b.label;
+          pick(trackId, id); draw(); syncAudio(true);
+        };
+        rd.readAsDataURL(f);
+      });
+      albl.appendChild(ainp);
+      box.appendChild(albl);
     }
 
     var row = el('div', 'tlbtns');
