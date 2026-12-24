@@ -3709,9 +3709,11 @@
 
   /* one queue for jobs: a second ask waits for the first instead of killing it */
   function queueJob(text) {
+    var t = String(text || '').trim();
+    if (!t) return;                 /* an empty line is not a job */
     window.GuildJobQueue = window.GuildJobQueue || [];
-    window.GuildJobQueue.push(String(text || ''));
-    addMsg({ who: 'me', text: text });
+    window.GuildJobQueue.push(t);
+    addMsg({ who: 'me', text: t });
     toast(window.GuildRendering ? 'Render chal raha hai — line queue mein hai.' : 'Ek kaam chal raha hai — line queue mein hai.');
     setTimeout(function () { if (window.GuildQueueDrain) window.GuildQueueDrain(); }, 300);
   }
