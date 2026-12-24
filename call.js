@@ -105,6 +105,15 @@
     }
   }
 
+  function sayText(text, agentId) {
+    var el = document.getElementById('callSay');
+    if (!el) return;
+    var who = NAMES[agentId || agents[0]] || 'Agent';
+    el.textContent = who + ': ' + String(text || '').slice(0, 400);
+    el.classList.add('on');
+  }
+  window.GuildCallSay = sayText;
+
   function lastAnswer(before) {
     var msgs = document.querySelectorAll('#talk .msg');
     for (var i = msgs.length - 1; i >= 0; i--) {
@@ -195,6 +204,8 @@
       if (ttl) ttl.textContent = NAMES[target] || target;
     }
     reactAll('thinking');
+    var sayEl = document.getElementById('callSay');
+    if (sayEl) { sayEl.textContent = 'You: ' + String(text || '').slice(0, 200); sayEl.classList.add('on'); }
     job.value = text;
     job.dispatchEvent(new Event('input', { bubbles: true }));
     window.GuildVoiceTurn = true;
@@ -211,7 +222,10 @@
         if (vt().sent) vt().tok = (Date.now() - vt().sent) / 1000;
         reactAll('done'); setTimeout(function () { reactAll('idle'); }, 2600);
         vtShow();
-        speak(ans, target || agents[0]);
+        /* the words come first: if speech is unavailable the call still answers
+           him in text instead of sitting silent */
+        sayText(ans, target || agents[0]);
+        try { speak(ans, target || agents[0]); } catch (e) {}
       }
       else if (waited > 45000) { clearInterval(iv); window.GuildVoiceTurn = false; reactAll('sad'); setTimeout(function () { reactAll('idle'); }, 3000); }
     }, 700);
