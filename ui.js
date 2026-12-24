@@ -86,6 +86,7 @@
       if (!card.querySelector('.cav')) {
         var img = document.createElement('img');
         img.className = 'cav';
+        img.onerror = function () { img.onerror = null; img.src = faceFallback(id); };
         img.src = id + '-512.webp?v=2';
         img.alt = '';
         img.loading = 'lazy';
