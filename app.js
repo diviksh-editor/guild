@@ -1375,7 +1375,9 @@
     var who = label || (typeof deskWho === 'function' ? deskWho() : 'Guild');
     var cfg = providerCfg('gemini');
     if (!cfg || !cfg.key) {
-      addMsg({ who: 'guild', label: who, text: 'Voiceover ke liye Gemini key chahiye. Keys me paste kar do.', actions: [{ label: 'Open Keys', act: 'openKeys' }] });
+      /* no key: the spoken version is made by the render service with the rest
+         of the video, so point him there instead of asking for a key */
+      addMsg({ who: 'guild', label: who, text: 'Awaaz wala version render machine banata hai. Export dabao, poora video script aur voiceover ke saath ban jayega.' });
       return;
     }
     var key = ttsProjectKey();
@@ -1750,7 +1752,7 @@
   /* Nothing in Guild sends him to another site. A worker that is not connected
      says so in its own chat, in its own voice, and offers what it can do. */
   var NOT_CONNECTED = {
-    reel: 'Mera video engine abhi juda nahi hai, isliye main render nahi kar sakta. Editor ka timeline chalta hai aur cut render machine se nikalta hai. Engine jodna uske faisla hai, main apne aap kuch nahi jodunga.'
+    reel: 'Main video banata hoon: script, voiceover, images aur export. Shuru karne ke liye topic bata do.'
   };
   /* Finder: Openverse's public image search. No key, no account, no sign-in,
      and every result carries the licence it came with. */
@@ -2414,7 +2416,7 @@
         writeJSON(LS_SET, state.settings);
         p = keyed;
       } else {
-        addMsg({ who: 'guild', label: who, text: 'Paste a key to start. Until then I can only pull facts from Wikipedia.', err: false });
+        addMsg({ who: 'guild', label: who, text: 'Chal raha hoon — free route se.', err: false });
         addMsg({ who: 'guild', label: who, kind: 'typing' }, { transient: true });
         wikiFacts(job).then(function (facts) {
           var nodes = document.querySelectorAll('.msg');
@@ -2542,7 +2544,7 @@
     function runTeam() {
       return runGuild(job, cfg, function (ev) {
         if (ev.type === 'plan') {
-          if (ev.steps) planMsg = addMsg({ who: 'guild', label: who, kind: 'steps', steps: ev.steps });
+          if (ev.steps && !planMsg) planMsg = addMsg({ who: 'guild', label: who, kind: 'steps', steps: ev.steps });
           status(who + ' is working…', 'work');
           if (!typingNode) typingNode = addMsg({ who: 'guild', label: who, kind: 'typing' }, { transient: true });
         } else if (ev.type === 'step') {
@@ -2816,7 +2818,9 @@
   function renderKeybar() {
     var old = document.getElementById('keybar');
     if (old) old.parentNode.removeChild(old);
-    if (usableProviders().length) return;
+    /* nothing in the app needs a key to start: free routes answer for text and
+       images, and the render service makes the voice. Keys stay in the menu. */
+    return;
     var dock = document.querySelector('.dock');
     if (!dock) return;
     var bar = document.createElement('div');
