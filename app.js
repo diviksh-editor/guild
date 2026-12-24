@@ -480,6 +480,8 @@
     function step() {
       var c = order[i];
       if (!c) finish(60);
+      /* a provider with no key is not a route at all: go on to the next one */
+      if (c.id !== 'pollinations' && !c.key) { i++; return step(); }
       if (i > 0 && !coolOpen(c.id)) { i++; return step(); }
       return apiChatOnce(c, messages, opts).then(function (t) {
         state.lastUsed = { provider: c.id, model: c.model };
@@ -487,8 +489,8 @@
         return t;
       }).catch(function (e) {
         var msg = (e && e.message) || '';
-        var limited = e && (e.status === 429 || e.status === 402
-          || /free limit|retry after|rate limit|too many requests|quota|exceeded/i.test(msg));
+        var limited = e && (e.status === 429 || e.status === 402 || e.status === 401 || e.status === 403
+          || /free limit|retry after|rate limit|too many requests|quota|exceeded|api key not valid|unauthor|invalid.*key|no key/i.test(msg));
         if (!limited) throw e;
         var secs = retryAfterSeconds(msg) || 60;
         coolSet(c.id, secs);
