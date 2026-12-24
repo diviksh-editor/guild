@@ -889,6 +889,7 @@
       state.settings.probe = set.probe || {};
       state.settings.probeSig = set.probeSig || {};
       state.settings.ready = set.ready || null;
+      state.settings.tts = set.tts || state.settings.tts || {};
       if (set.models) state.settings.models = set.models;
       if (set.modelList) state.settings.modelList = set.modelList;
     }
@@ -996,6 +997,223 @@
     }
     return cfg;
   }
+
+  /* -------------------------------------------------------------- voiceover
+     Gemini's speech model turns an agent's script into real audio in the browser,
+     with the same Gemini key he already pasted. A long script is split into small
+     calls and stitched back into one WAV, so nothing huge goes in one request. */
+  var TTS = {
+    provider: 'gemini',
+    model: 'gemini-3.8-flash-tts',
+    url: 'https://generativelanguage.googleapis.com/v1beta/interactions',
+    voice: 'Kore',
+    max: 900
+  };
+
+  function ttsProjectKey() {
+    var who = (typeof deskWho === 'function') ? deskWho() : 'anvil';
+    return String(who || 'anvil').toLowerCase();
+  }
+  function ttsVoiceFor(key) {
+    var t = state.settings.tts || {};
+    var map = t.voice || {};
+    return map[key] || t.default || TTS.voice;
+  }
+  function ttsSaveVoice(key, voice) {
+    state.settings.tts = state.settings.tts || {};
+    state.settings.tts.provider = TTS.provider;
+    state.settings.tts.model = TTS.model;
+    state.settings.tts.voice = state.settings.tts.voice || {};
+    state.settings.tts.voice[key] = voice;
+    writeJSON(LS_SET, state.settings);
+  }
+
+  /* sentence-sized pieces, so a long episode script goes in several small calls */
+  function ttsChunks(text, max) {
+    var s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    if (!s) return [];
+    var parts = s.match(/[^।.!?\u0964]+[।.!?\u0964]*/g) || [s];
+    var out = [], buf = '';
+    function flush() { if (buf.trim()) { out.push(buf.trim()); buf = ''; } }
+    parts.forEach(function (part) {
+      var piece = part.trim();
+      while (piece.length > max) {
+        var cut = piece.lastIndexOf(' ', max);
+        if (cut < max * 0.5) cut = max;
+        if (buf) flush();
+        out.push(piece.slice(0, cut).trim());
+        piece = piece.slice(cut).trim();
+      }
+      if ((buf + ' ' + piece).trim().length > max) flush();
+      buf = (buf ? buf + ' ' : '') + piece;
+    });
+    flush();
+    return out.filter(Boolean);
+  }
+
+  function b64Bytes(b64) {
+    var bin = atob(String(b64 || ''));
+    var u = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    return u;
+  }
+  function riffString(u, at, n) {
+    var s = '';
+    for (var i = 0; i < n; i++) s += String.fromCharCode(u[at + i]);
+    return s;
+  }
+  function u32(u, at) { return u[at] | (u[at + 1] << 8) | (u[at + 2] << 16) | (u[at + 3] << 24); }
+  function u16(u, at) { return u[at] | (u[at + 1] << 8); }
+
+  /* pull the PCM out of a WAV, or take it as it came */
+  function pcmOf(u8) {
+    if (u8.length > 44 && riffString(u8, 0, 4) === 'RIFF' && riffString(u8, 8, 4) === 'WAVE') {
+      var rate = 24000, channels = 1, bits = 16, at = 12;
+      while (at + 8 <= u8.length) {
+        var id = riffString(u8, at, 4), size = u32(u8, at + 4);
+        if (id === 'fmt ') { channels = u16(u8, at + 10); rate = u32(u8, at + 12); bits = u16(u8, at + 22); }
+        if (id === 'data') return { rate: rate, channels: channels, bits: bits, data: u8.slice(at + 8, at + 8 + size) };
+        at += 8 + size + (size % 2);
+      }
+    }
+    return { rate: 24000, channels: 1, bits: 16, data: u8 };
+  }
+
+  function wavBlob(parts) {
+    var rate = 24000, channels = 1, bits = 16, total = 0, i;
+    for (i = 0; i < parts.length; i++) {
+      total += parts[i].data.length;
+      if (parts[i].rate) rate = parts[i].rate;
+      if (parts[i].channels) channels = parts[i].channels;
+      if (parts[i].bits) bits = parts[i].bits;
+    }
+    var head = new ArrayBuffer(44), dv = new DataView(head);
+    function str(off, t) { for (var k = 0; k < t.length; k++) dv.setUint8(off + k, t.charCodeAt(k)); }
+    str(0, 'RIFF'); dv.setUint32(4, 36 + total, true); str(8, 'WAVE'); str(12, 'fmt ');
+    dv.setUint32(16, 16, true); dv.setUint16(20, 1, true); dv.setUint16(22, channels, true);
+    dv.setUint32(24, rate, true); dv.setUint32(28, rate * channels * (bits / 8), true);
+    dv.setUint16(32, channels * (bits / 8), true); dv.setUint16(34, bits, true);
+    str(36, 'data'); dv.setUint32(40, total, true);
+    var out = new Uint8Array(44 + total);
+    out.set(new Uint8Array(head), 0);
+    var at = 44;
+    for (i = 0; i < parts.length; i++) { out.set(parts[i].data, at); at += parts[i].data.length; }
+    return new Blob([out], { type: 'audio/wav' });
+  }
+
+  function ttsAudioFrom(json) {
+    var steps = (json && json.steps) || [];
+    for (var i = steps.length - 1; i >= 0; i--) {
+      var st = steps[i];
+      if (st && st.type && st.type !== 'model_output') continue;
+      var content = (st && st.content) || [];
+      for (var j = content.length - 1; j >= 0; j--) {
+        var c = content[j];
+        if (c && c.type === 'audio' && c.data) return { b64: c.data, mime: c.mime_type || 'audio/wav' };
+      }
+    }
+    var oa = json && (json.output_audio || json.outputAudio);
+    if (oa && oa.data) return { b64: oa.data, mime: oa.mime_type || 'audio/wav' };
+    return null;
+  }
+
+  function ttsOnce(text, voice, key) {
+    var body = {
+      model: TTS.model,
+      input: [{
+        type: 'user_input',
+        content: [{
+          type: 'text',
+          text: String(text),
+          annotations: [{ type: 'speech_metadata', style: 'warm, clear narration' }]
+        }]
+      }],
+      response_format: { type: 'audio', mime_type: 'audio/wav' },
+      generation_config: { speech_config: [{ voice: voice }] }
+    };
+    return fetch(TTS.url, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
+      body: JSON.stringify(body)
+    }).then(function (r) {
+      return r.text().then(function (t) {
+        var j = null;
+        try { j = JSON.parse(t); } catch (e) {}
+        if (!r.ok) {
+          var m = (j && j.error && (j.error.message || j.error)) || t.slice(0, 200);
+          var err = new Error(String(m));
+          err.status = r.status;
+          throw err;
+        }
+        var a = ttsAudioFrom(j);
+        if (!a) { var e2 = new Error('no audio in the reply'); e2.status = 200; throw e2; }
+        return a;
+      });
+    });
+  }
+
+  function ttsWhy(e) {
+    var st = (e && e.status) || 0;
+    var m = String((e && e.message) || '');
+    if (st === 404 || /not found|not supported|does not support|unsupported|only available/i.test(m)) return 'speech';
+    if (st === 400 && /model|speech|tts|audio/i.test(m)) return 'speech';
+    if (st === 401 || st === 403) return 'key';
+    if (st === 429 || st === 402) return 'busy';
+    if (/network ne roka|failed to fetch|load failed|cors/i.test(m)) return 'net';
+    if (/no audio in the reply/i.test(m)) return 'speech';
+    return 'other';
+  }
+
+  /* one voice per agent desk, remembered, so episodes keep sounding the same */
+  function runVoiceover(text, label) {
+    var who = label || (typeof deskWho === 'function' ? deskWho() : 'Guild');
+    var cfg = providerCfg('gemini');
+    if (!cfg || !cfg.key) {
+      addMsg({ who: 'guild', label: who, text: 'Voiceover ke liye Gemini key chahiye. Keys me paste kar do.', actions: [{ label: 'Open Keys', act: 'openKeys' }] });
+      return;
+    }
+    var key = ttsProjectKey();
+    var voice = ttsVoiceFor(key);
+    var chunks = ttsChunks(text, TTS.max);
+    if (!chunks.length) return;
+    var typing = addMsg({ who: 'guild', label: who, kind: 'typing' }, { transient: true });
+    var parts = [];
+    function next(i) {
+      if (i >= chunks.length) return Promise.resolve();
+      return ttsOnce(chunks[i], voice, cfg.key).then(function (a) {
+        parts.push(pcmOf(b64Bytes(a.b64)));
+        return next(i + 1);
+      });
+    }
+    next(0).then(function () {
+      if (typing && typing.parentNode) typing.parentNode.removeChild(typing);
+      ttsSaveVoice(key, voice);
+      var blob = wavBlob(parts);
+      var url = URL.createObjectURL(blob);
+      var stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
+      addMsg({
+        who: 'guild', label: who, kind: 'audio', text: '',
+        audio: { url: url, name: 'voiceover-' + stamp + '.wav', voice: voice, seconds: Math.round(parts.reduce(function (n, p) { return n + p.data.length; }, 0) / 48000) }
+      }, { transient: true });
+      deskState('done');
+    }).catch(function (e) {
+      if (typing && typing.parentNode) typing.parentNode.removeChild(typing);
+      var why = ttsWhy(e);
+      var msg = why === 'speech'
+        ? 'Is key par speech model available nahi hai, to audio nahi bana. Text hi hai.'
+        : why === 'key'
+          ? 'Gemini key speech ke liye accept nahi hui.'
+          : why === 'busy'
+            ? 'Speech model abhi limit par hai. Thodi der baad Voiceover dabao.'
+            : why === 'net'
+              ? 'Speech model tak pahunch nahi paya, network ki dikkat lagti hai.'
+              : 'Voiceover nahi bana. ' + trim(String((e && e.message) || e), 120);
+      addMsg({ who: 'guild', label: who, text: msg, err: why === 'other' });
+      deskState('failed');
+    });
+  }
+  window.GuildVoiceover = runVoiceover;
+  window.GuildTtsChunks = ttsChunks;
 
   /* --------------------------------------------------------------- key probe
      He pastes a key and the app finds the model itself: no list to choose from,
@@ -1326,6 +1544,18 @@
       saveThreads();
     }
     var node = buildMsg(rec);
+    /* a job that asked for a voiceover gets the audio without a second tap */
+    if (!opts.transient && !rec.err && rec.text && rec.who === 'guild' && rec.kind !== 'steps' && !rec.noVoice) {
+      var asked = '';
+      for (var mi = state.messages.length - 1; mi >= 0; mi--) {
+        if (state.messages[mi].who === 'me') { asked = String(state.messages[mi].text || ''); break; }
+      }
+      if (asked && /voice ?over|voiceover|awaaz|audio|narrat|tts|dubbing|voice bana/i.test(asked) && state.voiceAutoFor !== rec.ts) {
+        state.voiceAutoFor = rec.ts;
+        var autoText = rec.text, autoLabel = rec.label;
+        setTimeout(function () { window.GuildVoiceover(autoText, autoLabel); }, 400);
+      }
+    }
     document.body.classList.add('has-msgs');
     var talk = $('talk');
     var empty = talk.querySelector('.empty');
@@ -1389,6 +1619,9 @@
       dots.className = 'typing';
       for (var i = 0; i < 3; i++) dots.appendChild(document.createElement('i'));
       bub.appendChild(dots);
+    } else if (rec.kind === 'audio') {
+      bub.className = 'bub audio';
+      bub.textContent = 'Voiceover · ' + (rec.audio && rec.audio.voice ? rec.audio.voice : 'Kore') + (rec.audio && rec.audio.seconds ? ' · ' + rec.audio.seconds + 's' : '');
     } else {
       bub.textContent = rec.text || '';
     }
@@ -1422,6 +1655,33 @@
         yrow.textContent = '▶ Open video';
         wrap.appendChild(yrow);
       }
+    }
+    if (rec.audio && rec.audio.url) {
+      var afig = document.createElement('figure');
+      afig.className = 'gen';
+      var au = document.createElement('audio');
+      au.controls = true;
+      au.preload = 'metadata';
+      au.src = rec.audio.url;
+      afig.appendChild(au);
+      var dl = document.createElement('a');
+      dl.className = 'btn ghost small';
+      dl.href = rec.audio.url;
+      dl.download = rec.audio.name || 'voiceover.wav';
+      dl.textContent = 'Download';
+      afig.appendChild(dl);
+      wrap.appendChild(afig);
+    }
+    if (!rec.err && rec.text && rec.who !== 'me' && rec.kind !== 'steps' && !rec.noVoice) {
+      var vrow = document.createElement('div');
+      vrow.className = 'paste-row';
+      var vbtn = document.createElement('button');
+      vbtn.type = 'button';
+      vbtn.className = 'btn ghost small';
+      vbtn.textContent = 'Voiceover';
+      vbtn.addEventListener('click', function () { window.GuildVoiceover(rec.text, rec.label); });
+      vrow.appendChild(vbtn);
+      wrap.appendChild(vrow);
     }
     if (rec.image) {
       var fig = document.createElement('figure');
