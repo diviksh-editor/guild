@@ -1160,6 +1160,9 @@
     if (/newton|gati ke niyam|motion/.test(t)) return "Newton's laws of motion";
     if (/thermodynamic|ushma|heat/.test(t)) return 'Laws of thermodynamics';
     if (/ohm/.test(t)) return "Ohm's law";
+    /* a law asked without naming the subject is still Newton's: force, mass,
+       acceleration, inertia, reaction, or simply "law"/"niyam" */
+    if (/law|niyam|force|bal|mass|acceleration|inertia|jadatva|reaction|f\s*=\s*m/.test(t)) return "Newton's laws of motion";
     return '';
   }
   function numberedLaws(q) {
@@ -1233,13 +1236,21 @@
         if (!stmt) {
           return 'Iska pakka source nahi mila, to andaza nahi lagaunga. Jo law tum pooch rahe ho, uska number source mein nahi mila.';
         }
-        return apiChat(cfg, [
-          { role: 'system', content: identityFor(who) + ' Turn ONE sentence into Hinglish (Hindi in Roman letters, male forms). Keep the meaning exactly. Do not add another law, number or formula. One short sentence, no lists, no headings.' },
-          { role: 'user', content: stmt }
-        ], { temperature: 0.2, maxTokens: 160 }).then(function (t) {
-          var out = String(t || '').trim();
-          return out || stmt;
-        }).catch(function () { return stmt; });
+        var sysT = identityFor(who) + ' Turn ONE sentence into Hinglish: Hindi written in Roman letters, male forms, English words only where they are natural. The answer must be in Hinglish, never in English only. Keep the meaning exactly. Do not add another law, number or formula. One short sentence, no lists, no headings.';
+        function attempt(k) {
+          return apiChat(cfg, [
+            { role: 'system', content: sysT },
+            { role: 'user', content: stmt }
+          ], { temperature: 0.2, maxTokens: 160 }).then(function (t) {
+            var out = String(t || '').trim();
+            /* an answer in plain English is not what he asked for: try once more */
+            if (k === 0 && out && !/\b(hai|hain|ka|ki|ke|ko|hota|hoti|karta|karti|rahta|rahti|jab|tak|uska|uski|matlab|yaani)\b/i.test(out)) {
+              return attempt(1);
+            }
+            return out || stmt;
+          });
+        }
+        return attempt(0).catch(function () { return stmt; });
       });
     }
     var srcP = FACTUAL.test(q) ? sourceBlock(q) : Promise.resolve('');
