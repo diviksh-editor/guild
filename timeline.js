@@ -43,6 +43,10 @@
   function fmt(s) { s = Math.max(0, s); var m = Math.floor(s / 60), r = Math.floor(s % 60); return m + ':' + (r < 10 ? '0' : '') + r; }
   function r2(n) { return Math.round(n * 100) / 100; }
   function byStart(a, b) { return a.start - b.start; }
+  function preset() {
+    try { return (window.GuildPresetById && window.GuildPresetById(state && state.capStyle)) || null; } catch (e) { return null; }
+  }
+
   function prof() { try { return (window.GuildEditProfile && window.GuildEditProfile()) || {}; } catch (e) { return {}; } }
   function uid(p) { return p + Date.now().toString(36) + Math.floor(Math.random() * 900 + 100).toString(36); }
 
@@ -71,7 +75,11 @@
   function build(text) {
     var key = hash(String(text || 'cut'));
     var map = readMap();
-    if (map[key] && map[key].tracks) { map[key].key = key; return map[key]; }
+    if (map[key] && map[key].tracks) {
+      map[key].key = key;
+      if (!map[key].capStyle) map[key].capStyle = 'guild-box';
+      return map[key];
+    }
     var p = prof();
     var src = captionSource(text);
     var words = src.split(' ').filter(Boolean).slice(0, 60);
@@ -94,7 +102,7 @@
     if (p.music_gain_db != null || (p.music && p.music.on)) tr.music.blocks = [{ id: uid('m'), start: 0, dur: dur, label: 'Bed', src: '' }];
     if (p.image && p.image.data) tr.image.blocks = [{ id: uid('i'), start: 0, dur: dur, label: p.image.name || 'Image', src: p.image.data }];
 
-    var st = { key: key, dur: dur, pps: 0, tracks: tr };
+    var st = { key: key, dur: dur, pps: 0, tracks: tr, capStyle: 'guild-box' };
     map[key] = st; saveMap(map);
     return st;
   }
@@ -128,12 +136,19 @@
     frame.appendChild(ov);
     var capEl = el('span', 'tlcap');
     capEl.id = 'tlCap';
-    var fs = Math.max(9, Math.round((caps.size || 64) / 1080 * pw * 1.9));
+    var pr0 = preset();
+    var lk = (pr0 && pr0.look) || {};
+    var pc = (pr0 && pr0.cap) || caps;
+    var fs = Math.max(9, Math.round((pc.size || 64) / 1080 * pw * 1.9));
     capEl.style.fontSize = fs + 'px';
-    capEl.style.color = caps.color || '#fff';
-    capEl.style.textTransform = caps.upper ? 'uppercase' : 'none';
-    capEl.style.background = caps.box ? '#000' : 'transparent';
-    capEl.style.padding = caps.box ? '3px 5px' : '0';
+    capEl.style.color = pc.color || '#fff';
+    capEl.style.fontFamily = lk.font || 'Inter, sans-serif';
+    capEl.style.fontWeight = lk.weight || 700;
+    capEl.style.fontStyle = lk.italic ? 'italic' : 'normal';
+    capEl.style.textShadow = [lk.glow && lk.glow !== 'none' ? lk.glow : '', lk.shadow && lk.shadow !== 'none' ? lk.shadow : ''].filter(Boolean).join(', ') || 'none';
+    capEl.style.textTransform = pc.upper ? 'uppercase' : 'none';
+    capEl.style.background = pc.box ? '#000' : 'transparent';
+    capEl.style.padding = pc.box ? '3px 5px' : '0';
     if (caps.position === 'center') { capEl.style.top = '50%'; capEl.style.transform = 'translateY(-50%)'; }
     else if (caps.position === 'top') { capEl.style.top = '12%'; }
     else { capEl.style.bottom = '14%'; }
@@ -199,12 +214,14 @@
     var split = el('button', '', 'Split'); split.type = 'button';
     split.addEventListener('click', splitBlock);
     var addc = el('button', '', 'Add caption'); addc.type = 'button';
-    addc.addEventListener('click', function () { addBlock('caption'); });
+    addc.addEventListener('click', function () { addBlock('caption'); openPicker(); });
+    var styleBtn = el('button', '', 'Caption style'); styleBtn.type = 'button';
+    styleBtn.addEventListener('click', openPicker);
     var job = el('button', '', 'Copy job'); job.type = 'button';
     job.addEventListener('click', copyJob);
     var sett = el('button', '', 'Settings'); sett.type = 'button';
     sett.addEventListener('click', showPanel);
-    tools.appendChild(split); tools.appendChild(addc); tools.appendChild(job); tools.appendChild(sett);
+    tools.appendChild(split); tools.appendChild(addc); tools.appendChild(styleBtn); tools.appendChild(job); tools.appendChild(sett);
     box.appendChild(tools);
 
     box.appendChild(el('p', 'ednote', 'One playhead runs every layer. Tap the timeline to scrub, tap a block to trim it. Effects are asked for in the chat with Reel.'));
@@ -338,8 +355,8 @@
         if (!c) { capEl.style.display = 'none'; }
         else {
           capEl.style.display = 'inline-block';
-          var p = prof();
-          var accent = (p.style && p.style.accent) || '#FFD400';
+          var pr1 = preset();
+          var accent = (pr1 && pr1.style && pr1.style.accent) || '#FFD400';
           var fx = activeIn('line');
           if (fx) capEl.classList.add('anim-' + (fx.fx || 'pop'));
           else capEl.classList.remove('anim-pop', 'anim-fade');
@@ -486,6 +503,11 @@
     }
 
     var row = el('div', 'tlbtns');
+    if (tr.kind === 'cap') {
+      var stB = el('button', 'tlmini', 'Style'); stB.type = 'button';
+      stB.addEventListener('click', function () { openPicker(); });
+      row.appendChild(stB);
+    }
     var startB = el('button', 'tlmini', 'Start here'); startB.type = 'button';
     startB.addEventListener('click', function () {
       var end = b.start + b.dur;
@@ -551,8 +573,9 @@
       job_id: state.key,
       fps: p.fps || 30,
       size: p.size || [1080, 1920],
-      captions: p.captions || {},
-      style: p.style || {},
+      captions: Object.assign({}, p.captions || {}, (preset() && preset().cap) || {}),
+      style: Object.assign({}, p.style || {}, (preset() && preset().style) || {}),
+      caption_style_id: state.capStyle || 'guild-box',
       voice: p.voice || '',
       voice_rate: p.voice_rate || '+0%',
       music_url: (music && music.src) || '',
@@ -589,6 +612,74 @@
     back.addEventListener('click', function () { if (window.GuildTimelineOpen) window.GuildTimelineOpen(); });
     wrap.insertBefore(back, wrap.firstChild);
   }
+
+  /* ---------- caption style picker ---------- */
+  function closePicker() {
+    var old = document.getElementById('capPicker');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+  }
+
+  function card(p) {
+    var c = el('button', 'pkcard' + (state.capStyle === p.id ? ' on' : ''));
+    c.type = 'button';
+    c.setAttribute('aria-label', p.name);
+    var demo = el('div', 'pkdemo');
+    demo.style.background = p.cap.box ? '#0b0e12' : '#141a20';
+    var line = el('div', 'pkline');
+    line.style.fontFamily = p.look.font || 'Inter, sans-serif';
+    line.style.fontWeight = p.look.weight || 700;
+    line.style.fontStyle = p.look.italic ? 'italic' : 'normal';
+    line.style.color = p.style.base || p.cap.color || '#fff';
+    line.style.textTransform = p.cap.upper ? 'uppercase' : 'none';
+    line.style.textShadow = [p.look.glow && p.look.glow !== 'none' ? p.look.glow : '', p.look.shadow && p.look.shadow !== 'none' ? p.look.shadow : ''].filter(Boolean).join(', ') || 'none';
+    if (p.cap.box) { line.style.background = '#000'; line.style.padding = '2px 5px'; line.style.display = 'inline-block'; }
+    ['aaj', 'hum', 'baat', 'karenge'].forEach(function (w, i) {
+      var sp = el('span', '', w);
+      if (i === 2) sp.style.color = p.style.accent || '#FFD400';
+      line.appendChild(sp);
+    });
+    demo.appendChild(line);
+    c.appendChild(demo);
+    c.appendChild(el('span', 'pkname', p.name));
+    c.appendChild(el('span', 'pktag', p.source === 'alfaaz' ? 'Alfaaz' : 'Ours'));
+    c.addEventListener('click', function () {
+      state.capStyle = p.id;
+      persist();
+      closePicker();
+      paint();
+      if (window.GuildToast) window.GuildToast(p.name + ' applied');
+    });
+    return c;
+  }
+
+  function openPicker() {
+    var host = document.getElementById('view-edit');
+    if (!host) return;
+    closePicker();
+    var panel = el('div', 'pkpanel');
+    panel.id = 'capPicker';
+    var head = el('div', 'pkhead');
+    head.appendChild(el('h2', 'pktitle', 'Caption style'));
+    var x = el('button', 'pkx', '\u00d7');
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Close');
+    x.addEventListener('click', closePicker);
+    head.appendChild(x);
+    panel.appendChild(head);
+    panel.appendChild(el('p', 'pknote', 'Tap one to use it on this cut. Alfaaz marks a style measured from the app itself; Ours is one of ours. More styles are being added.'));
+
+    var list = (window.GuildCaptionPresets || []);
+    var cats = [];
+    list.forEach(function (p) { if (cats.indexOf(p.category) < 0) cats.push(p.category); });
+    cats.forEach(function (cat) {
+      panel.appendChild(el('h3', 'pkcat', cat));
+      var grid = el('div', 'pkgrid');
+      list.filter(function (p) { return p.category === cat; }).forEach(function (p) { grid.appendChild(card(p)); });
+      panel.appendChild(grid);
+    });
+    host.appendChild(panel);
+  }
+  window.GuildCaptionPicker = openPicker;
 
   /* ---------- entry ---------- */
   function open(text) {
