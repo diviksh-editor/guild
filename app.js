@@ -1184,20 +1184,37 @@
           .then(function (j) {
             var wt = j && j.parse && j.parse.wikitext && j.parse.wikitext['*'];
             if (!wt) return null;
+            /* every ordered list on the page, then the one that actually reads
+               like the three laws: first about rest, second about mass, third
+               about opposite forces. The first list on a page is not always it. */
             var lines = String(wt).split(/\n/);
-            var items = [], started = false;
+            var blocks = [], cur = [];
             for (var i = 0; i < lines.length; i++) {
               var m = lines[i].match(/^#\s*(.+)$/);
               if (m) {
-                started = true;
                 var txt = stripWiki(m[1]);
-                if (txt.length > 40) items.push(txt);
-                if (items.length >= 6) break;
-              } else if (started && items.length && /^\s*$/.test(lines[i])) {
-                break;
+                if (txt.length > 30) cur.push(txt);
+              } else if (cur.length) {
+                blocks.push(cur); cur = [];
               }
             }
-            return items.length >= 2 ? { title: title, items: items } : null;
+            if (cur.length) blocks.push(cur);
+            function score(items) {
+              var sc = 0;
+              if (items[0] && /rest|constant (speed|velocity)|straight line/i.test(items[0])) sc++;
+              if (items[1] && /mass|acceleration|momentum/i.test(items[1])) sc++;
+              if (items[2] && /opposite/i.test(items[2])) sc++;
+              if (items.length === 3) sc++;
+              return sc;
+            }
+            var best = null, bestSc = 0;
+            blocks.forEach(function (b) {
+              if (b.length < 2) return;
+              var sc = score(b);
+              if (sc > bestSc) { bestSc = sc; best = b; }
+            });
+            if (!best || bestSc < 2) return null;
+            return { title: title, items: best.slice(0, 6) };
           })
           .catch(function () { return null; });
       }));
