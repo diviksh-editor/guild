@@ -147,8 +147,11 @@
       else if (v.zoom === 'out') z = 1.08 - 0.08 * Math.min(1, (t - v.start) / Math.max(0.001, v.dur));
       drawCover(base, z);
     }
-    ['png', 'image'].forEach(function (tr) {
-      var o = active(tr, t);
+    /* One image drawn at a time made every change a hard cut. Two blocks that
+       meet on the timeline now cross-fade: the outgoing picture holds while the
+       incoming one comes up over it, so a photo change reads as a transition. */
+    var TRANS = 0.45;
+    function drawLayer(o, alpha) {
       var im = o && imgs[o.src];
       if (!im) return;
       var mfx = o.fx || 'none';
@@ -159,9 +162,26 @@
       else if (mfx === 'm-slide') dx = (1 - Math.min(1, age / 0.4)) * W;
       else if (mfx === 'm-fade') a = Math.min(1, age / 0.4);
       ctx.save();
-      ctx.globalAlpha = a;
+      ctx.globalAlpha = Math.max(0, Math.min(1, a * (alpha == null ? 1 : alpha)));
       ctx.drawImage(im, (W - im.width * sc) / 2 + dx, (H - im.height * sc) / 2, im.width * sc, im.height * sc);
       ctx.restore();
+    }
+    ['png', 'image'].forEach(function (tr) {
+      var list = blocksOf(tr).filter(function (b) { return b && b.src && imgs[b.src]; });
+      var cur = null, prev = null;
+      for (var bi = 0; bi < list.length; bi++) {
+        var b = list[bi];
+        if (t >= b.start && t < b.start + b.dur) { cur = b; break; }
+      }
+      if (!cur) return;
+      for (var bj = 0; bj < list.length; bj++) {
+        var q = list[bj];
+        if (q === cur) continue;
+        if (Math.abs((q.start + q.dur) - cur.start) < 0.02) { prev = q; break; }
+      }
+      var k = prev ? Math.min(1, Math.max(0, (t - cur.start) / TRANS)) : 1;
+      if (prev && k < 1) drawLayer(prev, 1 - k);
+      drawLayer(cur, k);
     });
     drawCaption(t);
   }
