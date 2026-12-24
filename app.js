@@ -2732,6 +2732,15 @@
     { key: 'thumb', ask: 'Thumbnail chahiye?', opts: ['Haan, chahiye', 'Nahi chahiye'] }
   ];
 
+  /* one of the offered answers is an answer, not a new job */
+  function isBriefAnswer(t) {
+    var n = normWords(t);
+    if (!n) return false;
+    return BRIEF_Q.some(function (q) {
+      return q.opts.some(function (o) { return normWords(o) === n; });
+    });
+  }
+
   function briefStep() {
     if (!state.brief) state.brief = { i: 0, topic: '' };
     return state.brief;
@@ -2768,7 +2777,7 @@
     window.GuildLastJob = String(job || '');
     /* a finished brief belonged to the last video: a new job asks again, every
        time, instead of quietly reusing the old answers */
-    if (!state.building && state.brief && state.brief.i >= BRIEF_Q.length) state.brief = null;
+    if (!state.building && state.brief && state.brief.i >= BRIEF_Q.length && !isBriefAnswer(job)) state.brief = null;
     if (String(deskWho()).toLowerCase() === 'reel' && !state.building) {
       if (briefGate(job)) return;
       if (state.brief && state.brief.i >= BRIEF_Q.length) {
