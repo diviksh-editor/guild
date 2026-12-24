@@ -508,7 +508,12 @@
       var mergedP = messages.map(function (x) { return (x.role === 'system' ? 'INSTRUCTIONS: ' : '') + x.content; }).join('\n\n');
       return fetch('https://text.pollinations.ai/' + encodeURIComponent(mergedP.slice(0, 3500)) + '?model=openai')
         .then(function (g) {
-          if (!g.ok) throw new Error('Pollinations: HTTP ' + g.status);
+          if (!g.ok) {
+            /* 402 here is the free queue: one reply every 45s per network */
+            var e2 = new Error('Pollinations: HTTP ' + g.status);
+            e2.status = g.status;
+            throw e2;
+          }
           return g.text();
         })
         .then(function (t) {
