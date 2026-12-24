@@ -671,8 +671,32 @@
     setClock(fmt(sec));
   }
 
+  function barShow() {
+    var bar = document.getElementById('callBar');
+    if (!bar) return;
+    var who = NAMES[agents[0]] || 'Agent';
+    var w = document.getElementById('callBarWho'); if (w) w.textContent = who;
+    var img = document.getElementById('callBarImg'); if (img) img.src = (agents[0] || 'anvil') + '-hi.webp?v=2';
+    bar.hidden = false;
+    barTick();
+  }
+  function barHide() { var bar = document.getElementById('callBar'); if (bar) bar.hidden = true; }
+  var barTimer = null;
+  function barTick() {
+    clearInterval(barTimer);
+    barTimer = setInterval(function () {
+      var el = document.getElementById('callBarTime');
+      if (!el) return;
+      if (!window.GuildCallActive) { clearInterval(barTimer); return; }
+      el.textContent = 'Call live · ' + fmt(Math.floor((Date.now() - started) / 1000)) + (recording ? ' · mic on' : '');
+    }, 1000);
+  }
+  window.GuildCallBar = barShow;
+
   window.GuildCallStart = function (id) {
     window.GuildCallActive = true;
+    var sayEl0 = document.getElementById('callSay');
+    if (sayEl0) { sayEl0.textContent = ''; sayEl0.classList.remove('on'); }
     agents = [id || 'anvil'];
     live = true; muted = false; speaker = true; micBlocked = false;
     if (window.GuildDesk) window.GuildDesk(id || 'anvil');
@@ -713,6 +737,7 @@
     agents = [];
     var view = $('view-call');
     if (view) view.hidden = true;
+    barHide();
     if (window.GuildShow) window.GuildShow('chat');
     else { var chat = $('view-chat'); if (chat) chat.hidden = false; }
   };
@@ -761,10 +786,19 @@
     if (!t || !t.closest) return;
     if (t.closest('#callEnd')) { window.GuildCallEnd(); return; }
     if (t.closest('#callMin')) {
+      /* minimising keeps the call running, so it has to stay visible */
       if (window.GuildShow) window.GuildShow('chat');
       else { var c = $('view-chat'); if (c) c.hidden = false; var v = $('view-call'); if (v) v.hidden = true; }
+      if (window.GuildCallActive) barShow();
       return;
     }
+    if (t.closest('#callBarBack')) {
+      if (window.GuildShow) window.GuildShow('call');
+      var vc = $('view-call'); if (vc) vc.hidden = false;
+      barHide();
+      return;
+    }
+    if (t.closest('#callBarEnd')) { window.GuildCallEnd(); return; }
     if (t.closest('#callMute')) {
       if (recording) pttStop(); else pttStart();
       return;
