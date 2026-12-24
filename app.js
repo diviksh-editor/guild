@@ -147,7 +147,7 @@
     if (!t || t.length > 300) return '';
     var mine = 'Main ' + capName(threadLabel(w)) + ' hoon. ';
     if (w !== 'reel'
-      && /(video|reel|short)\b/i.test(t)
+      && /\b(?:video|reels?|shorts?)\b/i.test(t)
       && /(banao|bana do|banade|banaao|edit karo|cut karo|export karo|render karo|\bmake\b|\bedit\b)/i.test(t)
       && !/(script|hook|idea|caption|thumbnail|voice ?over)/i.test(t)) {
       return mine + 'Video Reel ka kaam hai — Reel se karwao.';
@@ -164,7 +164,7 @@
   /* ---- pictures, made here ------------------------------------------------
      He asks in his own words. This decides whether he wants a picture MADE or a
      real photo FOUND, and a question about pictures is not a request for one. */
-  var PIC_NOUN = /(image|photo|picture|pic\b|tasveer|thumbnail|poster|portrait|wallpaper|illustration|drawing|sketch|painting|art\b)/i;
+  var PIC_NOUN = /\b(?:images?|photos?|pictures?|pic|tasveer|thumbnails?|posters?|portraits?|wallpapers?|illustrations?|drawings?|sketch|painting|art)\b/i;
   var PIC_MAKE = /(banao|bana do|banade|banaao|bana de|banwao|create|generate|\bmake\b|\bdraw\b|\bpaint\b|design)/i;
   var PIC_FIND = /(dhoondo|dhundo|dhoondh|\bsearch\b|\bfind\b|reference|asli photo|real photo|free photo|stock)/i;
   function pictureAsk(text) {
@@ -359,7 +359,7 @@
 
   var RESEARCH_SYS = 'You are the Researcher in a small studio. Give only what the writer needs: facts, names, numbers, dates, exact terms, and the shape the piece should take. Mark anything you are unsure about with (not sure). No intro, no closing. Under 220 words.';
 
-  var HINGLISH_RULE = 'Write the way he actually talks: simple spoken Hinglish in Roman letters. Short sentences, one idea each. Use everyday words and use the English word wherever English is the natural word (script, hook, shot, edit, thumbnail). Never use formal or Sanskritised Hindi — no dravyaman, tvaran, pratikriya, jadatv, sankshep, vishleshan — unless the subject truly needs a technical term, and then say it in English and explain it in one plain line. No textbook tone, no long clauses, no shuddh Hindi. If a line would not come out of his mouth, rewrite it.';
+  var HINGLISH_RULE = 'Write the way he actually talks: simple spoken Hinglish in Roman letters. Short sentences, one idea each. Use everyday words and use the English word wherever English is the natural word (script, hook, shot, edit, thumbnail). Never use formal or Sanskritised Hindi — no dravyaman, tvaran, pratikriya, jadatv, sankshep, vishleshan — unless the subject truly needs a technical term, and then say it in English and explain it in one plain line. No textbook tone, no long clauses, no shuddh Hindi. If a line would not come out of his mouth, rewrite it. Always speak as a male about yourself: main kar sakta hoon, main bana dunga, main dekh raha hoon. Never feminine forms: no sakti hoon, no dungi, no rahi hoon.';
 
   var WRITE_SYS = 'You are the Writer. Produce the actual deliverable the job asks for, ready to use. ' + HINGLISH_RULE + ' No preamble like "Here is". No closing notes. Plain text only, and no markdown markers: no asterisks, no hash headings, no square brackets around prompts. '
     + 'When the job is a video script, it must be a real script: '
@@ -1403,8 +1403,8 @@
 
   /* a question about the physical world gets the source in front of the model
      first, and an answer that names a law gets checked against that source */
-  var FACTUAL = /(law|niyam|formula|equation|theorem|force|velocity|acceleration|gravity|newton|einstein|thermodynamic|ohm|atom|molecule|reaction|energy|mass|momentum|physics|chemistry|maths?|pythagoras|derivative|integral)/i;
-  var NAMES_LAW = /(law|niyam|formula|equation|theorem|F\s*=\s*ma|E\s*=\s*mc)/i;
+  var FACTUAL = /\b(?:laws?|niyam|formula|equation|theorem|force|velocity|acceleration|gravity|newton|einstein|thermodynamic|ohms?|atom|molecule|reactions?|energy|mass|momentum|physics|chemistry|maths?|pythagoras|derivative|integral)\b/i;
+  var NAMES_LAW = /\b(?:laws?|niyam|formula|equation|theorem)\b|F\s*=\s*ma|E\s*=\s*mc/i;
 
   /* the exact lines of the source that state a law, so the answer can only
      restate them instead of recalling a law of its own */
@@ -1557,7 +1557,9 @@
     return out.slice(0, n || 3).map(function (x) { return x.s; });
   }
 
-  var FACTUAL_ANY = /(law|niyam|formula|equation|theorem|force|velocity|acceleration|gravity|newton|einstein|thermodynamic|ohm|atom|molecule|reaction|energy|mass|momentum|physics|chemistry|maths?|pythagoras|derivative|integral|kab|kab hua|kis saal|kitna (ooncha|lamba|bada|purana)|kaun (tha|the|banaya|likha|jeeta)|kahan hai|capital|capital city|population|height|tallest|longest|largest|oldest|history|itihaas|\bwar\b|\bjung\b|samrajya|empire|invent|khoj|discover|born|paida|died|mrityu)/i;
+  /* Every token here is word-bounded on purpose: a substring match once turned a warm cafe reel into a
+     fact question because "war" sits inside "warm", and refused it for having no source. */
+  var FACTUAL_ANY = /\b(?:laws?|niyam|formula|equation|theorem|force|velocity|acceleration|gravity|newton|einstein|thermodynamic|ohms?|atom|molecule|reactions?|energy|mass|momentum|physics|chemistry|maths?|pythagoras|derivative|integral|kab|kab hua|kis saal|kitna (?:ooncha|lamba|bada|purana)|kaun (?:tha|the|banaya|likha|jeeta)|kahan hai|capital|capital city|population|height|tallest|longest|largest|oldest|history|itihaas|war|jung|samrajya|empire|invent|khoj|discover|born|paida|died|mrityu)\b/i;
 
   /* the source for one question: the numbered statements when he asks for a
      numbered law, otherwise the best sentences from the fetched summaries */
@@ -3847,7 +3849,9 @@
         var ownLine = selfLine(whoId);
         if (ownLine) { sayAnswer(ownLine); return Promise.resolve(); }
       }
-      if (askedLawNumber(job) > 0 || FACTUAL_ANY.test(job)) {
+      /* a job the app is building (a reel, a script, a picture) is not a fact question,
+         even if one of its words looks like one */
+      if (!state.building && (askedLawNumber(job) > 0 || FACTUAL_ANY.test(job))) {
         return groundedAnswer(cfg, whoId, job, function (sec) {
           status(PROVIDERS[p].label + ' limit: waiting ' + sec + 's…', 'work');
         }).then(function (r) { sayAnswer(String((r && r.answer) || '')); });
@@ -4261,7 +4265,7 @@
   }
 
   function videoAsk(text) {
-    return /\bvideo|videos|reel|section|topic|library|playlist|episode|uploaded|posted|kitne\s+video|kaun\s+si\s+video|kis\s+par/i.test(String(text || ''));
+    return /\b(?:video|videos|reels?|sections?|topics?|library|playlists?|episodes?|uploaded|posted)\b|\bkitne\s+video|\bkaun\s+si\s+video|\bkis\s+par\b/i.test(String(text || ''));
   }
 
   function norm(x) { return String(x || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim(); }
