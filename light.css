@@ -857,3 +857,5 @@ body.light[data-view="agents"] { padding-bottom: 0; }
 #view-edit .phead, #view-approvals .phead { position: static; background: none; padding: 10px 0 2px; }
 
 #view-edit input[type=range] { accent-color: #16130f; }
+
+.edwhich { font: 12.5px/1.45 Inter, sans-serif; color: #6d655c; margin: 2px 0 12px; }
