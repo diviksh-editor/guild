@@ -432,9 +432,18 @@
   /* ---------- entry ---------- */
   function open(text) {
     state = build(text);
-    t = 0; sel = null; playing = false;
+    t = (state.caps[0] && state.caps[0].start) || 0;
+    sel = null; playing = false;
     paint();
   }
+  /* move the playhead to a time, in seconds — used by the transport and by tests */
+  window.GuildTimelineSeek = function (s) {
+    if (!state) return null;
+    t = Math.max(0, Math.min(state.dur, Number(s) || 0));
+    draw();
+    return t;
+  };
+  window.GuildTimelineState = function () { return state; };
   window.GuildTimelineOpen = function (text) {
     try { if (!text && state) { paint(); return; } open(text); }
     catch (e) { if (window.GuildEditPaint) window.GuildEditPaint(); }
