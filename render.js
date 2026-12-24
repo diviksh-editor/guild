@@ -150,10 +150,14 @@
     drawCaption(t);
   }
 
-  function pickMime() {
+  function pickMime(hasAudio) {
     /* webm first: Chrome will happily claim an mp4 container while writing
        vp9+opus into it, which most phone galleries then refuse to open */
-    var list = ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4'];
+    /* asking for an audio codec when the stream has no audio track gives a
+       recorder that produces nothing at all, so the list depends on that */
+    var list = hasAudio
+      ? ['video/webm;codecs=vp9,opus', 'video/webm;codecs=vp8,opus', 'video/webm', 'video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4']
+      : ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm', 'video/mp4;codecs=avc1.42E01E', 'video/mp4'];
     for (var i = 0; i < list.length; i++) {
       if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(list[i])) return list[i];
     }
@@ -240,13 +244,14 @@
     chunks = [];
     try {
       if (audioCtx && audioCtx.state === 'suspended' && audioCtx.resume) { try { audioCtx.resume(); } catch (e) {} }
-      var mime = pickMime();
+      var mime = pickMime(false);
       var stream = canvas.captureStream(fps);
       if (audioCtx && audioNodes.length) {
         var dest = audioCtx.createMediaStreamDestination();
         audioNodes.forEach(function (n) { n.connect(dest); });
         dest.stream.getAudioTracks().forEach(function (tr) { stream.addTrack(tr); });
       }
+      mime = pickMime(stream.getAudioTracks().length > 0);
       rec = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.min(6000000, W * H * 4) })
                  : new MediaRecorder(stream);
       /* if the browser ignored the request and built an mp4 out of vp9+opus,
@@ -294,6 +299,9 @@
 
   function finish() {
     var type = (rec && rec.mimeType) || 'video/webm';
+    if (!chunks.length) {
+      return fail('The recorder returned an empty file. That happens when the phone cannot encode this size; try again, and if it repeats tell me and I will drop the working size.');
+    }
     var blob = new Blob(chunks, { type: type });
     var url = URL.createObjectURL(blob);
     var ext = /mp4/.test(type) ? 'mp4' : 'webm';
