@@ -151,6 +151,25 @@
        meet on the timeline now cross-fade: the outgoing picture holds while the
        incoming one comes up over it, so a photo change reads as a transition. */
     var TRANS = 0.45;
+    /* Keyframes: a block can carry a list of {t, x, y, s, o} where t is seconds
+       from the block's own start, x and y are fractions of the frame, s is a
+       scale multiplier and o is opacity. Everything between two keys is eased,
+       so a layer can be timed to a word instead of moving on a fixed preset. */
+    function ease(p) { return p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2; }
+    function kfAt(o, age) {
+      var kf = (o && o.kf) || [];
+      if (!kf.length) return null;
+      var a = kf[0], b = kf[kf.length - 1];
+      for (var i = 0; i < kf.length - 1; i++) {
+        if (age >= kf[i].t && age <= kf[i + 1].t) { a = kf[i]; b = kf[i + 1]; break; }
+      }
+      if (age <= kf[0].t) return { x: kf[0].x || 0, y: kf[0].y || 0, s: kf[0].s == null ? 1 : kf[0].s, o: kf[0].o == null ? 1 : kf[0].o };
+      if (age >= kf[kf.length - 1].t) return { x: b.x || 0, y: b.y || 0, s: b.s == null ? 1 : b.s, o: b.o == null ? 1 : b.o };
+      var span = Math.max(0.0001, b.t - a.t);
+      var p = ease(Math.max(0, Math.min(1, (age - a.t) / span)));
+      function mix(u, v, d) { var uu = (u == null ? d : u), vv = (v == null ? d : v); return uu + (vv - uu) * p; }
+      return { x: mix(a.x, b.x, 0), y: mix(a.y, b.y, 0), s: mix(a.s, b.s, 1), o: mix(a.o, b.o, 1) };
+    }
     function drawLayer(o, alpha) {
       var im = o && imgs[o.src];
       if (!im) return;
@@ -161,9 +180,12 @@
       if (mfx === 'm-zoom') sc *= 1 + 0.14 * Math.min(1, age / Math.max(0.001, o.dur));
       else if (mfx === 'm-slide') dx = (1 - Math.min(1, age / 0.4)) * W;
       else if (mfx === 'm-fade') a = Math.min(1, age / 0.4);
+      var k = kfAt(o, age);
+      if (k) { sc *= k.s; dx += k.x * W; a *= k.o; }
+      var dy = k ? k.y * H : 0;
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, a * (alpha == null ? 1 : alpha)));
-      ctx.drawImage(im, (W - im.width * sc) / 2 + dx, (H - im.height * sc) / 2, im.width * sc, im.height * sc);
+      ctx.drawImage(im, (W - im.width * sc) / 2 + dx, (H - im.height * sc) / 2 + dy, im.width * sc, im.height * sc);
       ctx.restore();
     }
     ['png', 'image'].forEach(function (tr) {
