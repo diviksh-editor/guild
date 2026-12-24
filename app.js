@@ -204,6 +204,9 @@
 
   function providerForName(name) {
     var n = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    if (n.indexOf('gemini') >= 0 || n.indexOf('google') >= 0 || n.indexOf('aistudio') >= 0) return 'gemini';
+    if (n === 'zai' || n.indexOf('zai') >= 0 || n.indexOf('zhipu') >= 0) return 'zai';
+    if (n.indexOf('cohere') >= 0) return 'cohere';
     if (n.indexOf('groq') >= 0) return 'groq';
     if (n.indexOf('openrouter') >= 0) return 'openrouter';
     if (n.indexOf('cerebras') >= 0) return 'cerebras';
@@ -214,6 +217,7 @@
 
   function providerForKey(value) {
     var v = String(value || '');
+    if (/^AIza/.test(v)) return 'gemini';
     if (/^gsk_/.test(v)) return 'groq';
     if (/^sk-or-/.test(v)) return 'openrouter';
     if (/^csk-/.test(v)) return 'cerebras';
