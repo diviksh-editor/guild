@@ -852,3 +852,6 @@ body.light[data-view="agents"] { padding-bottom: 0; }
 .edpick { font: 500 12.5px/1 Inter, sans-serif; border: 1px solid var(--line-soft); border-radius: 10px; padding: 8px; background: #fff; color: var(--ink); max-width: 186px; }
 .edjson { margin-top: 24px; }
 .ednote { font: 12px/1.45 Inter, sans-serif; color: #6d655c; margin: 8px 0 0; }
+
+/* the switch must sit under the page title, not behind the sticky header */
+#view-edit .phead, #view-approvals .phead { position: static; background: none; padding: 10px 0 2px; }
