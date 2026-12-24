@@ -184,13 +184,16 @@
        avc1/mp4a, so the order starts with the combination that actually plays
        everywhere, and every later entry is a real container for the codecs it
        names. Never opus inside mp4: that plays nowhere. */
+    /* Sound is only ever attempted in the container that actually plays it: an
+       mp4 carrying avc1 + aac, which a phone-class device supports. On a browser
+       without those encoders (measured on this one: no avc1, no mp4a), we record
+       the video silently and say the sound is missing — a webm attempt here
+       returned an empty file, and an unlabelled webm will not open in his
+       gallery. Silent-but-playable beats a file that does not exist. */
     var list = hasAudio
       ? ['video/mp4;codecs=avc1.42E01E,mp4a.40.2',
-         'video/webm;codecs=vp8,opus',
-         'video/webm;codecs=vp9,opus',
          'video/mp4;codecs=avc1.42E01E',
-         'video/mp4',
-         'video/webm']
+         'video/mp4']
       : ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
     for (var i = 0; i < list.length; i++) {
       if (window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(list[i])) return list[i];
