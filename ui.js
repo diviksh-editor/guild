@@ -31,7 +31,7 @@
 
   /* ---------- pages ---------- */
   function show(view) {
-    ['chat', 'agents', 'call', 'approvals', 'edit'].forEach(function (v) {
+    ['chat', 'agents', 'call', 'approvals'].forEach(function (v) {
       var el = $('view-' + v);
       if (el) el.hidden = (v !== view);
     });
@@ -129,15 +129,11 @@
   ['callBtn', 'callBtn2'].forEach(function (id) {
     var b = $(id);
     if (b) b.addEventListener('click', function () {
+      /* the call runs without any key: phone voice for speech, the free route for
+         replies. A missing Groq key slows it, it does not stop it. */
       var hasKey = false;
       try { var kk = JSON.parse(localStorage.getItem('guild.keys.v1') || '{}'); hasKey = !!(kk && kk.groq); } catch (e) { hasKey = false; }
-      if (!hasKey) {
-        if (window.GuildToast) window.GuildToast('Groq key chahiye — tap to open Settings');
-        var sheet = document.getElementById('sheet');
-        if (sheet) { sheet.hidden = false; if (window.GuildSpeech) {} }
-        if (window.GuildShow) window.GuildShow('chat');
-        return;
-      }
+      if (!hasKey && window.GuildToast) window.GuildToast('Free route pe call — dheema chalega');
       if (window.GuildCallStart) window.GuildCallStart(document.getElementById('deskName') ? (window.GuildDeskId || 'anvil') : 'anvil');
       else show('call');
     });
