@@ -89,7 +89,8 @@
       needs: 'video API key', link: 'https://replicate.com/account/api-tokens' },
     { id: 'echo', name: 'Echo', cap: 'voice', kind: 'tts', wired: true, plan: true },
     { id: 'reed', name: 'Reed', cap: 'audio', kind: 'stt', wired: true, plan: false },
-    { id: 'assay', name: 'Assay', cap: 'checker', kind: 'llm', wired: true, plan: false }
+    { id: 'assay', name: 'Assay', cap: 'checker', kind: 'llm', wired: true, plan: false },
+    { id: 'tally', name: 'Tally', cap: 'analytics', kind: 'llm', wired: true, plan: false }
   ];
 
   var NO_MODEL = 'Never name the model, the provider or the company behind you. If asked what you are, answer with your own name and role. Never say ChatGPT, OpenAI, Llama, Meta, Groq, Anthropic, Qwen, Mistral or any model name. If pressed about the underlying technology, say you run inside Guild and that is all you can say.';
@@ -102,7 +103,8 @@
     reel: 'You are Reel, the video maker inside Guild, the app he uses.',
     echo: 'You are Echo, the voice inside Guild, the app he uses.',
     reed: 'You are Reed, the microphone inside Guild, the app he uses.',
-    assay: 'You are Assay, the checker inside Guild, the app he uses.'
+    assay: 'You are Assay, the checker inside Guild, the app he uses.',
+    tally: 'You are Tally, the analytics desk inside Guild, the app he uses. You read what his channels did and say what to post next. Rules: only use numbers he gives you or that already appear in the conversation; if a figure is missing, say what you need instead of estimating it. Never invent views, watch time, subscribers or revenue. Keep it short: what worked, what did not, and the next one or two things to post, each with the reason from his own numbers.'
   };
 
   function assignmentsText() {
