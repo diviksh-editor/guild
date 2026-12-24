@@ -145,7 +145,9 @@
     return '';
   }
 
-  var LANG_RULE = 'Reply in the same language and script he just used: Hindi in Devanagari, Hinglish in Roman script, English in English, and match any other language he writes in. Never answer a Hindi message in English. Keep product names, code and UI labels as they are.';
+  /* His rule, 24 Dec: Hindi as the language, Roman letters as the type. It lives here,
+     in the instructions every agent is built from, so it cannot drift between turns. */
+  var LANG_RULE = 'Reply in Hindi, written in Roman (English) letters, the way people text in India. Never write Devanagari characters, not even one word. If he writes in English, still reply in Hindi in Roman letters. Keep product names, code, links and UI labels exactly as they are.';
 
   function identityFor(id) {
     return (IDENT[id] || IDENT.anvil) + ' You work for him. ' + LANG_RULE + ' ' + profileText() + ' ' + assignmentsText() + ' ' + NO_MODEL;
@@ -335,8 +337,8 @@
     return 'english';
   }
   function langLineFor(text) {
-    if (asksForHindi(text)) return 'He asked for Hindi in this one message. Reply in Hindi for this turn only, then go back to English.';
-    return 'Reply in English. Write every word in English, whatever language his message is in.';
+    if (asksForEnglish(text)) return 'He asked for English in this message. Reply in English, in Roman letters.';
+    return 'Reply in Hindi, written in Roman (English) letters. Do not use Devanagari characters at all.';
   }
   function withLang(messages, text) {
     var out = messages.slice();
@@ -350,6 +352,51 @@
     out.splice(at, 0, { role: 'system', content: langLineFor(lastUser) });
     return out;
   }
+
+
+  /* ---------------------------------------------------------------- script guard
+     The instruction above is obeyed most of the time; this makes it certain. Every
+     model reply passes through here, so a Devanagari answer is transliterated to
+     Roman before it is ever shown, spoken or stored. ASCII is never touched. */
+  var DEVANAGARI = /[\u0900-\u097F]/;
+  var D_VOWEL = { 'अ':'a','आ':'aa','इ':'i','ई':'i','उ':'u','ऊ':'u','ऋ':'ri','ए':'e','ऐ':'ai','ओ':'o','औ':'au','ऍ':'e','ऑ':'o','ॐ':'om' };
+  var D_CONS = { 'क':'k','ख':'kh','ग':'g','घ':'gh','ङ':'n','च':'ch','छ':'chh','ज':'j','झ':'jh','ञ':'n',
+    'ट':'t','ठ':'th','ड':'d','ढ':'dh','ण':'n','त':'t','थ':'th','द':'d','ध':'dh','न':'n',
+    'प':'p','फ':'ph','ब':'b','भ':'bh','म':'m','य':'y','र':'r','ल':'l','व':'v','श':'sh','ष':'sh','स':'s','ह':'h',
+    'ळ':'l','क़':'q','ख़':'kh','ग़':'g','ज़':'z','ड़':'r','ढ़':'rh','फ़':'f','य़':'y' };
+  var D_MATRA = { 'ा':'a','ि':'i','ी':'i','ु':'u','ू':'u','ृ':'ri','े':'e','ै':'ai','ो':'o','ौ':'au','ॉ':'o','ॅ':'e','ॆ':'e','ॊ':'o' };
+  function romanWord(w) {
+    var chars = w.replace(/\u093C/g, '').split(''), out = '', i = 0;
+    while (i < chars.length) {
+      var ch = chars[i], nx = chars[i + 1];
+      if (D_CONS[ch]) {
+        out += D_CONS[ch];
+        if (nx && D_MATRA[nx]) { out += D_MATRA[nx]; i += 2; continue; }
+        if (nx === '\u094D') { i += 2; continue; }              /* virama: no vowel */
+        if (nx === '\u093C') { i += 2; continue; }              /* stray nukta */
+        if (i + 1 >= chars.length) { i += 1; continue; }        /* word-final schwa dropped */
+        out += 'a'; i += 1; continue;
+      }
+      if (D_VOWEL[ch]) { out += (ch === '\u0906' && i > 0) ? 'a' : D_VOWEL[ch]; i += 1; continue; }
+      if (ch === '\u0902' || ch === '\u0901') { out += 'n'; i += 1; continue; }   /* anusvara, chandrabindu */
+      if (ch === '\u0903') { out += 'h'; i += 1; continue; }                      /* visarga */
+      if (ch === '\u094D' || ch === '\u093C' || ch === '\u200D' || ch === '\u200C') { i += 1; continue; }
+      if (ch === '\u0964' || ch === '\u0965') { out += '.'; i += 1; continue; }   /* danda */
+      if (ch >= '\u0966' && ch <= '\u096F') { out += String(ch.charCodeAt(0) - 0x0966); i += 1; continue; }
+      out += ch; i += 1;
+    }
+    return out;
+  }
+  function romanize(text) {
+    var s = String(text == null ? '' : text);
+    if (!DEVANAGARI.test(s)) return s;
+    s = s.replace(/[\u0964\u0965]/g, '.');   /* danda is a full stop, not a letter */
+    return s.replace(/[\u0900-\u0963\u0966-\u097F]+/g, function (run) {
+      var w = romanWord(run);
+      return w || run;
+    });
+  }
+  window.GuildRomanize = romanize;
 
   function apiChat(cfg, messages, opts) {
     opts = opts || {};
@@ -390,7 +437,7 @@
         return step();
       });
     }
-    return step();
+    return step().then(function (t) { return romanize(t); });
   }
 
   function apiChatOnce(cfg, messages, opts) {
@@ -750,7 +797,7 @@
     var who = id || 'anvil';
     var whoId = String(who).toLowerCase();
     return apiChat(cfg, [
-      { role: 'system', content: identityFor(who) + ' You are on a voice call with him right now. Answer in one or two short spoken sentences, in his language. No lists, no headings.' + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '') },
+      { role: 'system', content: identityFor(who) + ' You are on a voice call with him right now. Answer in one or two short spoken sentences, in Hindi written in Roman letters. No lists, no headings.' + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '') },
       { role: 'user', content: String(text || '') }
     ], { temperature: 0.7, maxTokens: 240 }).then(function (t) { return String(t || '').trim(); });
   };
@@ -1754,7 +1801,7 @@
     /* the desk owner is also his assistant: what he says directly, that agent answers itself */
     var whoId = String(who || '').toLowerCase();
     function assistantReply() {
-      var sys = 'You are ' + who + ' inside Guild, the app he uses. He is talking to you directly, so answer him yourself, in his language, in one or two short sentences. No preamble, no lists, no mention of steps, plans, workers or checking. ' + profileText() + ' ' + NO_MODEL + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '');
+      var sys = 'You are ' + who + ' inside Guild, the app he uses. He is talking to you directly, so answer him yourself, in Hindi written in Roman letters, in one or two short sentences. No preamble, no lists, no mention of steps, plans, workers or checking. ' + profileText() + ' ' + NO_MODEL + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '');
       var wantLib = STATUS_AGENTS[whoId] && videoAsk(job);
       var prep = wantLib ? loadVideos().then(function (j) { return ' ' + videosFacts(j, job); }) : Promise.resolve('');
       return prep.then(function (extra) {
@@ -2186,7 +2233,7 @@
     } else {
       out.push('No video in the index matches this question. Say plainly that there is no video on that yet and offer to make one. Do not invent an entry or a link.');
     }
-    out.push('Answer in his language, short. Use only these entries and their exact links.');
+    out.push('Answer in Hindi written in Roman letters, short. Use only these entries and their exact links.');
     return out.join(' ');
   }
 
@@ -2316,6 +2363,18 @@
     inp.addEventListener('input', function () { if (err) err.hidden = true; });
   }
 
+
+  /* Naming another agent in a chat hands the message to that agent, the same way a
+     call does: the name opens that desk's thread and the question lands there. */
+  function namedInText(text) {
+    var t = String(text || '').toLowerCase();
+    for (var i = 0; i < WORKERS.length; i++) {
+      var id = WORKERS[i].id;
+      if (new RegExp('^\\s*' + id + '\\b').test(t) || new RegExp('\\b' + id + '\\s*[,:]').test(t)) return id;
+    }
+    return '';
+  }
+
   function boot() {
     if (!unlockedAlready()) { showGate(); return; }
     /* the composer is wired first, before anything else can throw: a dead send
@@ -2333,6 +2392,12 @@
         if (asksForHindi(text)) setLangOverride('hindi');
         else if (asksForEnglish(text)) setLangOverride('english');
         job0.value = '';
+        var to = namedInText(text);
+        if (to && to !== state.desk && window.GuildDesk) {
+          var stripped = text.replace(new RegExp('^\\s*' + to + '\\s*[,:;\\-]*\\s*', 'i'), '');
+          window.GuildDesk(to);
+          if (stripped) text = stripped;
+        }
         addMsg({ who: 'me', text: text });
         startRun(text);
       });
