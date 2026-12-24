@@ -342,7 +342,7 @@ body {
 }
 .prow .pstat { font-size: 10.5px; color: var(--ink-3); margin-top: 6px; min-height: 14px; }
 .prow .pstat.ok { color: var(--accent); }
-.prow .pstat.bad { color: #e0a08a; }
+.prow .pstat.bad { color: var(--accent); font-weight: 600; }
 .prow.free .pname::after { content: " · bina key"; font-size: 10px; color: var(--ink-3); font-weight: 400; letter-spacing: 0.04em; }
 .sheet-note { margin: 14px 0 0; font-size: 11px; line-height: 1.5; color: var(--ink-3); }
 
