@@ -63,6 +63,11 @@
       best = L; break;
     }
     if (!best) best = raw.replace(/https?:\/\/\S+/g, ' ');
+    /* the writer's own scaffolding is not dialogue: "Suno, main script bana raha
+       hoon:" and "Beat 3:" were being burned into the video as captions */
+    best = best.replace(/^(?:suno|theek hai|ok|yeh lo|here)[^:]{0,60}:\s*/i, '');
+    best = best.replace(/\b(?:hook|beat\s*\d+|scene\s*\d+)\s*:\s*/gi, '');
+    best = best.replace(/[\u201c\u201d"]/g, '');
     return best.replace(/\s+/g, ' ').trim();
   }
 
