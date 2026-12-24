@@ -57,21 +57,26 @@
   function drawCaptionOn(c2, W2, H2, preset, block, t2) {
     var cap = preset.cap || {};
     var look = preset.look || {};
-    var base = cap.color || '#FFFFFF';
-    var hi = cap.highlight || base;
-    var U = W2 / 1080;                       /* one unit, so it scales with the frame */
+    var base = (block && block.color) || cap.color || '#FFFFFF';
+    var hi = (block && block.highlight) || cap.highlight || base;
+    var U = W2 / 1080;
     var size = Math.round((cap.size || 72) * U);
     var font = look.font || 'Inter, sans-serif';
     var weight = look.weight || 700;
     var style = look.italic ? 'italic ' : '';
-    function setFont(px, w) {
-      c2.font = style + (w || weight) + ' ' + Math.round(px) + 'px ' + font;
+    function setFont(px, w, fam) {
+      c2.font = style + (w || weight) + ' ' + Math.round(px) + 'px ' + (fam || font);
       try { c2.letterSpacing = (Math.round((cap.spacing || 0) * U)) + 'px'; } catch (e) {}
     }
     setFont(size);
     c2.textAlign = 'left';
     c2.textBaseline = 'middle';
     var maxW = W2 * 0.82;
+    var perLine = cap.perLine || 0;
+    var words = (block.words || []).slice(0);
+    if (cap.upper) for (var iu = 0; iu < words.length; iu++) words[iu] = words[iu].toUpperCase();
+    if (cap.lower) for (var il = 0; il < words.length; il++) words[il] = words[il].toLowerCase();
+    if (cap.title) for (var it = 0; it < words.length; it++) words[it] = words[it].charAt(0).toUpperCase() + words[it].slice(1).toLowerCase();
     var lines = [], cur = '';
     function breakLong(word) {
       var piece = '';
@@ -82,14 +87,9 @@
       }
       cur = piece;
     }
-    /* case is applied BEFORE the words are measured: uppercasing after the
-       wrap made every line wider than the width it was wrapped to, which is why
-       lines ran past the frame edge */
-    var words = (block.words || []).slice(0);
-    if (cap.upper) for (var iu = 0; iu < words.length; iu++) words[iu] = words[iu].toUpperCase();
-    if (cap.lower) for (var il = 0; il < words.length; il++) words[il] = words[il].toLowerCase();
-    if (cap.title) for (var it = 0; it < words.length; it++) words[it] = words[it].charAt(0).toUpperCase() + words[it].slice(1).toLowerCase();
-    for (var i = 0; i < words.length; i++) {
+    if (perLine > 0) {
+      for (var g = 0; g < words.length; g += perLine) lines.push(words.slice(g, g + perLine).join(' '));
+    } else for (var i = 0; i < words.length; i++) {
       var w1 = words[i];
       var test = cur ? cur + ' ' + w1 : w1;
       if (c2.measureText(test).width > maxW) {
@@ -98,112 +98,201 @@
         else cur = w1;
       } else cur = test;
     }
-    if (cur) lines.push(cur);
+    if (cur && perLine <= 0) lines.push(cur);
     if (!lines.length) return;
-    /* one line at a time: it appears, it holds, the next line replaces it */
+    /* word-level timing: every word carries its own start and end, derived from
+       the voiceover when the cut has one, otherwise spread evenly across the
+       caption. Animations read these times, so a word moves when it is said. */
+    var flat = [];
+    for (var fl = 0; fl < lines.length; fl++) {
+      var ws0 = lines[fl].split(' ');
+      for (var wi0 = 0; wi0 < ws0.length; wi0++) flat.push(ws0[wi0]);
+    }
+    var wt = (block && block.wordTimes && block.wordTimes.length === flat.length) ? block.wordTimes : null;
+    function win(i2) {
+      if (wt) return wt[i2];
+      var perW = block.dur / Math.max(1, flat.length);
+      return { s: block.start + i2 * perW, e: block.start + (i2 + 1) * perW };
+    }
+    var ANIM = cap.anim || 'none';
+    function easeOut(p2) { return 1 - Math.pow(1 - p2, 2); }
+    function bounceOut(p2) {
+      if (p2 < 0.55) return 0.7 * (1 - Math.pow(1 - p2 / 0.55, 2));
+      if (p2 < 0.8) return 0.7 + 0.2 * easeOut((p2 - 0.55) / 0.25);
+      return 0.9 + 0.1 * easeOut((p2 - 0.8) / 0.2);
+    }
+    var lh = size * 1.16;
+    var topY = H2 * (cap.position === 'top' ? 0.18 : (cap.position === 'center' ? 0.5 : 0.78));
+    var showAll = !!cap.showAll;
     var per = block.dur / lines.length;
-    var li = Math.min(lines.length - 1, Math.max(0, Math.floor((t2 - block.start) / Math.max(0.001, per))));
-    var line = lines[li];
-    var lw = line.split(' ');
-    var total = c2.measureText(line).width;
-    var x0 = (cap.align === 'left') ? W2 * 0.06 : (W2 / 2 - total / 2);
-    var y = H2 * (cap.position === 'top' ? 0.18 : (cap.position === 'center' ? 0.5 : 0.78));
-    var inLine = Math.max(0.001, per / Math.max(1, lw.length));
-    var on = Math.floor(((t2 - block.start) - li * per) / inLine);
+    var li0 = showAll ? 0 : Math.min(lines.length - 1, Math.max(0, Math.floor((t2 - block.start) / Math.max(0.001, per))));
+    var li1 = showAll ? lines.length - 1 : li0;
+    /* which word is lit: a fixed index if the preset pins one, otherwise it
+       walks the line with the clock */
+    var pinLit = (typeof cap.litIndex === 'number') ? cap.litIndex : -1;
     var stroke = cap.stroke || 0;
-    var space = c2.measureText(' ').width;
     c2.save();
-    /* a kicker line above the main one, and a numbered tag in a corner */
-    if (cap.kicker) {
-      var ks = Math.round(size * 0.36);
-      setFont(ks, cap.kickerWeight || 700);
-      var kw = c2.measureText(String(cap.kicker).toUpperCase()).width;
-      var kx = (cap.align === 'left') ? x0 : (W2 / 2 - kw / 2);
-      c2.globalAlpha = 0.92;
-      c2.fillStyle = cap.kickerColor || base;
-      c2.fillText(String(cap.kicker).toUpperCase(), kx, y - size * 0.92);
-      c2.globalAlpha = 1;
-      setFont(size);
-    }
-    if (cap.tag) {
-      var ts = Math.round(size * 0.42);
-      setFont(ts, 700);
-      var tt = String(cap.tag);
-      var tw = c2.measureText(tt).width + ts * 1.1;
-      var tx = (cap.align === 'left') ? x0 : W2 * 0.06;
-      var ty = (cap.position === 'top') ? H2 * 0.06 : H2 * 0.07;
-      c2.fillStyle = cap.tagColor || hi;
-      var r = ts * 0.35;
-      c2.beginPath();
-      if (c2.roundRect) c2.roundRect(tx, ty, tw, ts * 1.9, r); else c2.rect(tx, ty, tw, ts * 1.9);
-      c2.fill();
-      c2.fillStyle = cap.tagText || '#111111';
-      c2.fillText(tt, tx + ts * 0.55, ty + ts * 0.95);
-      setFont(size);
-    }
-    /* reverse-out pill: the whole line on a coloured plate */
-    if (cap.pill) {
-      var pw = total + size * 0.7, ph = size * 1.5;
-      var px2 = (cap.align === 'left') ? x0 - size * 0.35 : (W2 / 2 - pw / 2);
-      c2.fillStyle = hi;
-      c2.beginPath();
-      if (c2.roundRect) c2.roundRect(px2, y - ph / 2, pw, ph, ph / 2); else c2.rect(px2, y - ph / 2, pw, ph);
-      c2.fill();
-    }
-    if (cap.shadow) {
-      c2.shadowColor = 'rgba(0,0,0,.55)';
-      c2.shadowBlur = Math.max(2, size * 0.12);
-      c2.shadowOffsetY = Math.max(1, size * 0.035);
-    } else { c2.shadowColor = 'transparent'; c2.shadowBlur = 0; c2.shadowOffsetY = 0; }
-    if (cap.glow) {
-      c2.shadowColor = cap.glow;
-      c2.shadowBlur = size * 0.4;
-      c2.shadowOffsetY = 0;
-    }
-    var x = x0;
-    for (var wi = 0; wi < lw.length; wi++) {
-      var w2 = lw[wi];
-      var isOn = (wi === on);
-      var px = size;
-      if (isOn && cap.scaleWord) px = size * cap.scaleWord;
-      if (px !== size) setFont(px);
-      var ww = c2.measureText(w2).width;
-      var yy = y;
-      if (isOn && cap.hiBlock) {
-        c2.save();
-        c2.shadowColor = 'transparent'; c2.shadowBlur = 0; c2.shadowOffsetY = 0;
+    for (var li = li0; li <= li1; li++) {
+      var line = lines[li];
+      var lw = line.split(' ');
+      var total = c2.measureText(line).width;
+      var y = topY + (showAll ? (li - (lines.length - 1) / 2) * lh : 0);
+      var x0 = (cap.align === 'left') ? W2 * 0.06 : (cap.align === 'right' ? W2 * 0.94 - total : (W2 / 2 - total / 2));
+      /* an inline number tag, in its own face, sitting to the left of the line */
+      if (cap.tag && cap.tagInline) {
+        var ts0 = Math.round(size * 0.5);
+        setFont(ts0, 700, cap.tagFont || font);
+        var tt0 = String(cap.tag);
+        var tw0 = c2.measureText(tt0).width;
         c2.fillStyle = hi;
-        var bh = px * 1.32;
-        c2.fillRect(x - px * 0.06, yy - bh / 2, ww + px * 0.12, bh);
-        c2.restore();
+        c2.fillText(tt0, x0 - tw0 - size * 0.3, y);
+        setFont(size);
       }
-      if (cap.underline && isOn) {
-        c2.save();
-        c2.shadowColor = 'transparent'; c2.shadowBlur = 0; c2.shadowOffsetY = 0;
-        c2.fillStyle = hi;
-        c2.fillRect(x, yy + px * 0.52, ww, Math.max(2, px * 0.09));
-        c2.restore();
-      }
-      if (stroke) {
-        c2.lineJoin = 'round';
-        c2.lineWidth = Math.max(1, px * stroke);
-        c2.strokeStyle = cap.strokeColor || 'rgba(0,0,0,.8)';
-        c2.strokeText(w2, x, yy);
-      }
-      if (cap.outlineType) {
-        c2.lineJoin = 'round';
-        c2.lineWidth = Math.max(1, px * (cap.stroke || 0.06));
-        c2.strokeStyle = isOn ? hi : base;
-        c2.strokeText(w2, x, yy);
-      } else {
-        c2.globalAlpha = (!isOn && cap.dim) ? cap.dim : 1;
-        c2.fillStyle = (isOn && cap.hiText) ? cap.hiText : (isOn ? hi : base);
-        if (cap.hiBlock && isOn && cap.hiText) c2.fillStyle = cap.hiText;
-        c2.fillText(w2, x, yy);
+      /* a kicker above the line, optionally in a second face */
+      if (cap.kicker && !showAll) {
+        var ks = Math.round(size * 0.34);
+        setFont(ks, cap.kickerWeight || 700, cap.kickerFont || font);
+        var kt = String(cap.kicker).toUpperCase();
+        var kw = c2.measureText(kt).width;
+        var kx = (cap.align === 'left') ? x0 : (cap.align === 'right' ? W2 * 0.94 - kw : (W2 / 2 - kw / 2));
+        c2.fillStyle = base;
+        c2.globalAlpha = 0.85;
+        c2.fillText(kt, kx, y - size * 0.95);
         c2.globalAlpha = 1;
+        setFont(size);
       }
-      if (px !== size) setFont(size);
-      x += ww + space;
+      /* a thin rule running from the caption out to the edge */
+      if (cap.rule) {
+        c2.save();
+        c2.shadowColor = 'transparent'; c2.shadowBlur = 0; c2.shadowOffsetY = 0;
+        c2.strokeStyle = base;
+        c2.globalAlpha = 0.7;
+        c2.lineWidth = Math.max(1, 2 * U);
+        c2.beginPath();
+        if (cap.align === 'left') { c2.moveTo(x0 + total + size * 0.3, y); c2.lineTo(W2 * 0.94, y); }
+        else { c2.moveTo(W2 * 0.06, y); c2.lineTo(x0 - size * 0.3, y); }
+        c2.stroke();
+        c2.globalAlpha = 1;
+        c2.restore();
+      }
+      /* the whole line on a rounded plate */
+      if (cap.pill) {
+        var pw = total + size * 0.8, ph = size * 1.5;
+        var px2 = (cap.align === 'left') ? x0 - size * 0.4 : (cap.align === 'right' ? W2 * 0.94 - pw + size * 0.4 : (W2 / 2 - pw / 2));
+        c2.save();
+        c2.shadowColor = 'transparent'; c2.shadowBlur = 0; c2.shadowOffsetY = 0;
+        c2.fillStyle = cap.pillColor || hi;
+        c2.beginPath();
+        if (c2.roundRect) c2.roundRect(px2, y - ph / 2, pw, ph, ph / 2); else c2.rect(px2, y - ph / 2, pw, ph);
+        c2.fill();
+        c2.restore();
+      }
+      if (cap.shadow) {
+        c2.shadowColor = 'rgba(0,0,0,.55)';
+        c2.shadowBlur = Math.max(2, size * 0.12);
+        c2.shadowOffsetY = Math.max(1, size * 0.035);
+      } else { c2.shadowColor = 'transparent'; c2.shadowBlur = 0; c2.shadowOffsetY = 0; }
+      if (cap.glow) { c2.shadowColor = cap.glow; c2.shadowBlur = size * 0.4; c2.shadowOffsetY = 0; }
+      var inLine = Math.max(0.001, per / Math.max(1, lw.length));
+      var on = (pinLit >= 0) ? pinLit : Math.floor(((t2 - block.start) - li * per) / inLine);
+      var x = x0;
+      var space = c2.measureText(' ').width;
+      var half = Math.ceil(lw.length / 2);
+      var gidx = 0;
+      for (var gl = 0; gl < li; gl++) gidx += lines[gl].split(' ').length;
+      for (var wi = 0; wi < lw.length; wi++) {
+        var w2 = lw[wi];
+        var gi = gidx + wi;
+        var W2t = win(gi);
+        var pr = Math.max(0, Math.min(1, (t2 - W2t.s) / Math.max(0.001, W2t.e - W2t.s)));
+        var started = t2 >= W2t.s;
+        var isOn = (wi === on);
+        var px = size;
+        if (isOn && cap.scaleWord) px = size * cap.scaleWord;
+        if (px !== size) setFont(px);
+        var ww = c2.measureText(w2).width;
+        var yy = y - (isOn && cap.lift ? cap.lift * size : 0);
+        var col = base;
+        if (cap.split) col = (wi < half) ? base : hi;
+        else if (isOn) col = hi;
+        /* nothing is drawn before its own start time */
+        if (!started) { x += ww + space; if (px !== size) setFont(size); continue; }
+        var a2 = 1, dy2 = 0, sc2 = 1, clipW = -1, text = w2, blurPx = 0;
+        if (ANIM === 'reveal') { a2 = Math.min(1, pr / 0.15); }
+        else if (ANIM === 'type') { var nch = Math.max(1, Math.ceil(w2.length * pr)); text = w2.slice(0, nch); }
+        else if (ANIM === 'pop') { var pp = Math.min(1, pr / 0.5); sc2 = 0.62 + 0.46 * Math.sin(pp * Math.PI * 0.85) + 0.0 * pp; if (pp >= 1) sc2 = 1; }
+        else if (ANIM === 'slide') { dy2 = (1 - Math.min(1, pr / 0.35)) * size * 0.55; a2 = Math.min(1, pr / 0.2); }
+        else if (ANIM === 'scale') { sc2 = 0.2 + 0.8 * Math.min(1, pr / 0.35); a2 = Math.min(1, pr / 0.2); }
+        else if (ANIM === 'blur') { blurPx = (1 - Math.min(1, pr / 0.4)) * 7; a2 = Math.min(1, pr / 0.25); }
+        else if (ANIM === 'sweep') { if (isOn) clipW = ww * Math.min(1, pr / 0.35); }
+        else if (ANIM === 'karaoke') { if (isOn) clipW = ww * Math.min(1, pr); }
+        else if (ANIM === 'wipe') { clipW = ww * Math.min(1, pr / 0.3); }
+        else if (ANIM === 'bounce') { dy2 = -(1 - bounceOut(Math.min(1, pr / 0.55))) * size * 0.9; }
+        c2.save();
+        c2.globalAlpha = a2;
+        if (blurPx > 0.2) { try { c2.filter = 'blur(' + blurPx.toFixed(1) + 'px)'; } catch (e) {} }
+        if (sc2 !== 1) { c2.translate(x + ww / 2, yy); c2.scale(sc2, sc2); c2.translate(-(x + ww / 2), -yy); }
+        if (dy2) c2.translate(0, dy2);
+        if (isOn && cap.hiBlock) {
+          c2.save();
+          c2.shadowColor = 'transparent'; c2.shadowBlur = 0; c2.shadowOffsetY = 0;
+          c2.fillStyle = hi;
+          var bh = px * 1.3;
+          c2.fillRect(x - px * 0.06, yy - bh / 2, ww + px * 0.12, bh);
+          c2.restore();
+        }
+        if (cap.underline && isOn) {
+          c2.save();
+          c2.shadowColor = 'transparent'; c2.shadowBlur = 0; c2.shadowOffsetY = 0;
+          c2.fillStyle = hi;
+          c2.fillRect(x, yy + px * 0.54, ww, Math.max(3, px * 0.12));
+          c2.restore();
+        }
+        if (cap.bracket && isOn) {
+          c2.save();
+          c2.shadowColor = 'transparent'; c2.shadowBlur = 0; c2.shadowOffsetY = 0;
+          c2.strokeStyle = hi;
+          c2.lineWidth = Math.max(2, px * 0.05);
+          var pad = px * 0.18, hh = px * 0.62, seg = px * 0.28;
+          var bx = x - pad, by = yy - hh, bw = ww + pad * 2, bh2 = hh * 2;
+          c2.beginPath();
+          c2.moveTo(bx, by + seg); c2.lineTo(bx, by); c2.lineTo(bx + seg, by);
+          c2.moveTo(bx + bw - seg, by); c2.lineTo(bx + bw, by); c2.lineTo(bx + bw, by + seg);
+          c2.moveTo(bx + bw, by + bh2 - seg); c2.lineTo(bx + bw, by + bh2); c2.lineTo(bx + bw - seg, by + bh2);
+          c2.moveTo(bx + seg, by + bh2); c2.lineTo(bx, by + bh2); c2.lineTo(bx, by + bh2 - seg);
+          c2.stroke();
+          c2.restore();
+        }
+        var clipFn = null;
+        if (clipW >= 0) { c2.beginPath(); c2.rect(x, yy - px * 0.9, clipW, px * 1.8); c2.clip(); }
+        if (cap.outlineType && !(isOn && cap.fillLit)) {
+          c2.lineJoin = 'round';
+          c2.lineWidth = Math.max(1, px * (stroke || 0.06));
+          c2.strokeStyle = (ANIM === 'karaoke' && clipW >= 0 && isOn) ? hi : col;
+          c2.strokeText(text, x, yy);
+        } else {
+          if (stroke) {
+            c2.lineJoin = 'round';
+            c2.lineWidth = Math.max(1, px * stroke);
+            c2.strokeStyle = cap.strokeColor || 'rgba(0,0,0,.8)';
+            c2.strokeText(text, x, yy);
+          }
+          c2.globalAlpha = a2 * ((!isOn && cap.dim) ? cap.dim : 1);
+          var fillCol = (isOn && cap.hiBlock && cap.hiText) ? cap.hiText : col;
+          if (ANIM === 'sweep' && isOn && clipW >= 0) fillCol = hi;
+          c2.fillStyle = fillCol;
+          if (isOn && cap.tilt) {
+            c2.save();
+            c2.translate(x + ww / 2, yy);
+            c2.rotate(cap.tilt * Math.PI / 180);
+            c2.fillText(text, -ww / 2, 0);
+            c2.restore();
+          } else c2.fillText(text, x, yy);
+        }
+        c2.restore();
+        if (px !== size) setFont(size);
+        x += ww + space;
+      }
     }
     c2.restore();
   }
