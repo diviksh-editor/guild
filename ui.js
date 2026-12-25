@@ -171,7 +171,10 @@
     anvil: EMO,
     compass: EMO,
     lens: EMO,
-    quill: ['idle', 'thinking', 'done', 'angry', 'sad', 'listening']
+    quill: ['idle', 'thinking', 'done', 'angry', 'sad', 'listening'],
+    /* Assay's six Flow clips, keyed and framed on one canvas so the body never
+       changes size between states; no happy clip, so happy falls back to the rig */
+    assay: ['idle', 'thinking', 'done', 'angry', 'sad', 'listening']
   };
 
   function buildRig(id) {
