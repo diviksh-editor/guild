@@ -4837,7 +4837,14 @@
     var miss = F.missing(state.slots);
     if (miss) {
       var who2 = threadLabel(String(deskWho() || 'reel'));
-      if (state.lastQ !== miss) { state.lastQ = miss; addMsg({ who: 'guild', label: who2, noVoice: true, text: F.question(miss) }); }
+      /* The question is asked again whenever his line came after it, even if it is the
+         same question: a repeated "script banao" that got no reply at all read as the
+         app going quiet (driven 25 Dec). */
+      var lastRec = (state.messages && state.messages.length) ? state.messages[state.messages.length - 1] : null;
+      if (state.lastQ !== miss || !lastRec || lastRec.who === 'me') {
+        state.lastQ = miss;
+        addMsg({ who: 'guild', label: who2, noVoice: true, text: F.question(miss) });
+      }
       return { handled: true };
     }
     state.lastQ = '';
