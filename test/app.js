@@ -5159,7 +5159,7 @@
     }
 
     function runTeam() {
-      var stepFails = [], lastScript = '';
+      var stepFails = [], lastScript = '', lastStepWhy = '';
       /* A run lives in this page, so a reload or a closed tab killed it silently and
          the thread looked like it was still working. The job is written down while
          it runs, and cleared when it ends, so the app can tell the truth on the next
@@ -5189,12 +5189,11 @@
              with nothing in the thread about the step that did not happen. */
           var stepName = (ev.step && ev.step.agent) ? wname(ev.step.agent) : 'Step';
           if (ev.err) {
+            /* One line at the end, not one per step: a stopped run used to leave three
+               red bubbles saying the same thing (driven at 360 on 25 Dec), which is a
+               text-heavy screen he does not want. */
             stepFails.push(stepName);
-            addMsg({
-              who: 'guild', label: who, noVoice: true, err: true,
-              text: stepName + ' step did not run: '
-                + plainWhy(String(ev.text || '').replace(/^.*?step failed:\s*/i, '') || 'route ne jawab nahi diya')
-            });
+            lastStepWhy = plainWhy(String(ev.text || '').replace(/^.*?step failed:\s*/i, '') || 'no answer came back');
           } else if (ev.step && ev.step.agent === 'quill' && ev.text && String(ev.text).length > 80) {
             /* the script is the deliverable: it belongs in the thread, under the
                writer's own name, not only inside the plan card. A retry after a
@@ -5215,10 +5214,13 @@
       }, tools).then(function (res) {
         return settle(res).then(function (ans) {
           clearJob();
-          if (stepFails.length && !(ans && ans.text)) {
+          if (stepFails.length) {
+            var many = stepFails.length > 1;
             addMsg({
               who: 'guild', label: who, noVoice: true, err: true,
-              text: 'Stopped here: the ' + stepFails.join(', ') + ' step did not run, so nothing after it ran either. Nothing below it was made.'
+              text: 'Stopped' + ((ans && ans.text) ? '' : ' here') + ': the ' + stepFails.join(' and ') + ' step'
+                + (many ? 's' : '') + ' did not run - ' + (lastStepWhy || 'no answer came back') + '.'
+                + ((ans && ans.text) ? '' : ' Nothing below ' + (many ? 'them' : 'it') + ' was made.')
             });
           }
           sayAnswer(ans.text, ans);
