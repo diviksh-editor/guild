@@ -5562,10 +5562,16 @@
     }
     var about = document.getElementById('aboutMe');
     if (about) {
-      var _seeded = seedProfileOnce();
+      seedProfileOnce();
       try { about.value = localStorage.getItem(LS_PROFILE) || ''; } catch (e) {}
+      /* the note stays while the box still holds the text the app wrote, and goes the
+         moment he edits or clears it: he always knows which words are his */
       var _sn = document.getElementById('aboutSeedNote');
-      if (_sn) _sn.hidden = !_seeded;
+      if (_sn) {
+        var _flag = '';
+        try { _flag = localStorage.getItem('guild.profile.seeded') || ''; } catch (e) {}
+        _sn.hidden = !(_flag === '1' && about.value === SEED_PROFILE);
+      }
       var saveAbout = function () {
         try {
           var v = about.value.trim();
