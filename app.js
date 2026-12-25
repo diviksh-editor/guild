@@ -3149,7 +3149,7 @@
     panel.id = 'msgList';
     panel.style.position = 'fixed';
     panel.style.left = '10px'; panel.style.right = '10px';
-    panel.style.bottom = '92px'; panel.style.maxHeight = '58vh';
+    panel.style.top = '124px'; panel.style.maxHeight = '58vh';
     panel.style.overflowY = 'auto';
     panel.style.zIndex = '2147483201';
     panel.style.background = 'var(--bg-2)';
@@ -3203,9 +3203,13 @@
     b.setAttribute('aria-label', 'Message actions');
     b.title = 'Message actions';
     b.textContent = '\u22ef';
+    /* Out of the composer's corner entirely. He circled it sitting on top of the send
+       arrow. It now lives under the header at the top right, where nothing else in the
+       text view is: no scroll position and no keyboard can bring it near the send
+       button or the text field. */
     b.style.position = 'fixed';
-    b.style.right = '12px';
-    b.style.bottom = '86px';
+    b.style.right = '10px';
+    b.style.top = '64px';
     b.style.width = '52px'; b.style.height = '52px';
     b.style.borderRadius = '26px';
     b.style.zIndex = '2147483100';
