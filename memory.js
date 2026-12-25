@@ -146,7 +146,21 @@
         if (sc >= 2 || (sc >= 1 && best >= 5)) hits.push({ sc: sc * 10 + best, ts: m.ts || 0, line: (m.who === 'me' ? 'He said' : (m.label || desk) + ' said') + ': ' + body });
       });
     });
-    hits.sort(function (a, b) { return b.sc - a.sc || b.ts - a.ts; });
+    /* When he names a time ("the day before yesterday", "last week"), the line he
+       means is the one from around then, not the newest one that happens to share a
+       word. Without a time word, the newest match wins. */
+    var t = String(text || '').toLowerCase();
+    var ago = 0;
+    if (/day before yesterday|parso/.test(t)) ago = 2;
+    else if (/yesterday|kal\b/.test(t)) ago = 1;
+    else if (/last week|pichhle hafta|pichle hafte/.test(t)) ago = 7;
+    else if (/last month|pichhle mahine/.test(t)) ago = 30;
+    var target = ago ? (Date.now() - ago * 86400000) : 0;
+    hits.sort(function (a, b) {
+      if (b.sc !== a.sc) return b.sc - a.sc;
+      if (target) return Math.abs(a.ts - target) - Math.abs(b.ts - target);
+      return b.ts - a.ts;
+    });
     var out = [], len = 0;
     hits.slice(0, max || 4).forEach(function (h) {
       if (len + h.line.length > 600) return;
