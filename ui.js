@@ -381,6 +381,8 @@
   }
   var bm = $('buildMark');
   if (bm && window.GUILD_BUILD) bm.textContent = 'build ' + window.GUILD_BUILD;
+  var bc = $('buildChip');
+  if (bc && window.GUILD_BUILD) bc.textContent = window.GUILD_BUILD;
 
   /* ---------- back: an agent's chat returns to the roster ---------- */
   function backToRoster() {
