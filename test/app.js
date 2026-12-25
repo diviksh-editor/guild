@@ -5950,6 +5950,26 @@
        button is the worst failure this app has */
     var job0 = $('job');
     var form0 = $('form');
+    /* The search box on the agent list had no handler at all: typing in it did nothing
+       (driven 25 Dec). It filters the rows by name and by their last line now, and says
+       how many match; clearing it puts the tally back. */
+    var as0 = document.getElementById('agentSearch');
+    if (as0) as0.addEventListener('input', function () {
+      var q = String(as0.value || '').toLowerCase().trim();
+      var rows = document.querySelectorAll('.grid2 .arow');
+      var shown = 0;
+      for (var ri = 0; ri < rows.length; ri++) {
+        var rt = String(rows[ri].textContent || '').toLowerCase();
+        var hit = !q || rt.indexOf(q) > -1;
+        rows[ri].style.display = hit ? '' : 'none';
+        if (hit) shown++;
+      }
+      var tl = document.getElementById('tally');
+      if (tl) {
+        if (q) tl.textContent = shown + (shown === 1 ? ' agent matches' : ' agents match');
+        else updateTally();
+      }
+    });
     if (form0 && job0) {
       form0.addEventListener('submit', function (e) {
         e.preventDefault();
