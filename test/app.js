@@ -4822,6 +4822,10 @@
              one list began "1. Subject: 5 topic ideas". */
           if (/^(subject|topic|topics|title|heading|list)\s*[:\-]/i.test(x)) return false;
           if (/\btopics? ideas?\b/i.test(x) && x.length < 44) return false;
+          /* a preamble is not a topic either: driven 25 Dec, a list began
+             "1. Five topics for your channel:" */
+          if (/[:：]\s*$/.test(x)) return false;
+          if (/^(here('| i)?s? (are|is)|sure|certainly|five|5|okay|of course)\b/i.test(x)) return false;
           return true;
         }).slice(0, 6);
       if (!lines.length) {
