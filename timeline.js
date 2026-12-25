@@ -687,6 +687,35 @@
         fitRow.appendChild(btn);
       });
       box.appendChild(fitRow);
+      /* The renderer has honoured rotation, a border and a hidden block since
+         25 Dec; these are the controls for them, so a layer can be edited on
+         its own instead of only replaced (CapCut: edited individually). */
+      var rotRow = el('div', 'tlseg');
+      var rotNow = Math.round(+b.rot || 0);
+      var rotLbl = el('button', 'tlmini', 'Rotate ' + rotNow + '°');
+      rotLbl.type = 'button';
+      rotLbl.addEventListener('click', function () {
+        b.rot = r2(((Math.round(+b.rot || 0) + 15) % 360 + 360) % 360);
+        persist(); pick(trackId, id); draw();
+      });
+      var rotReset = el('button', 'tlmini', 'Straight');
+      rotReset.type = 'button';
+      rotReset.addEventListener('click', function () { b.rot = 0; persist(); pick(trackId, id); draw(); });
+      rotRow.appendChild(rotLbl); rotRow.appendChild(rotReset);
+      box.appendChild(rotRow);
+
+      var lookRow = el('div', 'tlseg');
+      var brd = el('button', b.border ? 'on' : '', 'Border');
+      brd.type = 'button';
+      brd.addEventListener('click', function () {
+        b.border = b.border ? null : { color: '#ffffff', w: 6 };
+        persist(); pick(trackId, id); draw();
+      });
+      var hid = el('button', b.hidden ? 'on' : '', b.hidden ? 'Hidden' : 'Hide');
+      hid.type = 'button';
+      hid.addEventListener('click', function () { b.hidden = !b.hidden; persist(); pick(trackId, id); draw(); });
+      lookRow.appendChild(brd); lookRow.appendChild(hid);
+      box.appendChild(lookRow);
     }
 
     if (tr.kind === 'audio') {
