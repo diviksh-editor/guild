@@ -4871,6 +4871,13 @@
         text: 'Okay - nothing is running. Tell me what to make when you are ready.' });
       return { handled: true };
     }
+    /* A greeting is not a job. Driven 25 Dec: "hello" started a three-step plan. */
+    var GREET = /^\s*(hi|hii+|hello|hey|namaste|namaskar|salaam|good morning|good afternoon|good evening|yo)\b[!.\s]*$/i;
+    if (!state.lastQ && GREET.test(text)) {
+      addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+        text: 'Hi. Tell me what you want to make - a script, a video, a thumbnail - and I will start there.' });
+      return { handled: true };
+    }
     var intent = F.detectIntent(text);
     /* A new job typed while a question is open is a NEW request, never the answer to
        the question. Driven 25 Dec: "make the video now" became the script's topic.
