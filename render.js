@@ -666,13 +666,13 @@
        record a video with no sound at all, and the file said opus while carrying
        no audio stream. Wait for the graph. */
     if (audioPrep && !audioDone) {
-      paintSheet('running', 'Awaaz taiyaar kar raha hoon…');
+      paintSheet('running', 'Preparing the voice…');
       audioPrep.then(function () { audioDone = true; start(); })
                .catch(function () { audioDone = true; start(); });
       return;
     }
     if (!fontsDone) {
-      paintSheet('running', 'Fonts taiyaar kar raha hoon…');
+      paintSheet('running', 'Preparing fonts…');
       warmFonts().then(function () { fontsDone = true; start(); })
                  .catch(function () { fontsDone = true; start(); });
       return;
@@ -682,7 +682,7 @@
        silent at the head. Resume, wait for it to actually be running, then start. */
     if (audioCtx && audioCtx.state !== 'running' && audioCtx.resume && !audioResumed) {
       audioResumed = true;
-      paintSheet('running', 'Awaaz taiyaar kar raha hoon…');
+      paintSheet('running', 'Preparing the voice…');
       var pr2 = audioCtx.resume();
       if (pr2 && pr2.then) {
         pr2.then(function () { start(); }).catch(function () { start(); });
@@ -696,7 +696,7 @@
        the encoder is simply primed before the clock starts. */
     if (audioCtx && audioCtx.state === 'running' && !audioWarmed) {
       audioWarmed = true;
-      paintSheet('running', 'Awaaz taiyaar kar raha hoon…');
+      paintSheet('running', 'Preparing the voice…');
       setTimeout(function () { start(); }, 1200);
       return;
     }
@@ -821,12 +821,12 @@
     /* one short line, every time, saying what this file actually is */
     var isWebm = /webm/i.test(String(type));
     var kindText = !wantedAudio
-      ? ((isWebm ? 'WebM' : 'MP4') + ' · awaaz ke bina — project mein voice ya music nahi tha.')
+      ? ((isWebm ? 'WebM' : 'MP4') + ' · no sound — the project had no voice or music.')
       : (audioMissing
-        ? 'MP4 · awaaz file mein nahi aayi — video chalu hai, download kar sakte ho.'
+        ? 'MP4 · the sound did not make it into the file — the video works, you can download it.'
         : (isWebm
-          ? 'WebM · awaaz file mein hai. WhatsApp, YouTube aur browser chalate hain; gallery shayad nahi.'
-          : 'MP4 · awaaz file mein hai.'));
+          ? 'WebM · the sound is in the file. WhatsApp, YouTube and browsers play it; your gallery may not.'
+          : 'MP4 · the sound is in the file.'));
     var kind = el('p', 'rdline', kindText);
     if (audioMissing) kind.style.color = '#8a4a2c';
     box.appendChild(kind);
@@ -840,8 +840,8 @@
         window.GuildMsg({
           who: 'guild', label: 'Reel', noVoice: true,
           text: audioMissing
-            ? ('Video taiyaar hai — ' + dur.toFixed(1) + 's, par awaaz file mein nahi aayi. Video chalu hai.')
-            : ('Video taiyaar hai — ' + dur.toFixed(1) + 's' + (/webm/i.test(String(type)) ? ' (WebM, awaaz ke saath)' : '') + '. Neeche se download karo, ya Edit se dobara khol lo.'),
+            ? ('Video taiyaar hai — ' + dur.toFixed(1) + 's, but the sound did not make it into the file. The video works.')
+            : ('Video taiyaar hai — ' + dur.toFixed(1) + 's' + (/webm/i.test(String(type)) ? ' (WebM, awaaz ke saath)' : '') + '. Download it below, or open it again from Edit.'),
           videoUrl: url
         });
       }
