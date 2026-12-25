@@ -179,8 +179,11 @@ body.light .shell {
 
 /* 1. chat is one column: thread scrolls, composer always in the same place */
 #view-chat[hidden] { display: none !important; }
-#view-chat { display: flex; flex-direction: column; height: calc(100vh - 84px); min-height: 0; }
-@supports (height: 100dvh) { #view-chat { height: calc(100dvh - 84px); } }
+/* the chat fills the screen top to bottom, on one background: the -84px was the old
+   bottom tab bar, which no longer exists, and it left a strip of the page showing
+   under the composer (25 Dec 10:40am) */
+#view-chat { display: flex; flex-direction: column; height: 100vh; min-height: 0; background: #f7f5f2; }
+@supports (height: 100dvh) { #view-chat { height: 100dvh; } }
 #view-chat .talk { flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; padding-bottom: 14px; }
 #view-chat .dock { position: static; z-index: 25; padding: 6px 0 8px; background: #f7f5f2; border-top: 1px solid var(--line-soft); }
 body.kb #view-chat { height: auto; }
