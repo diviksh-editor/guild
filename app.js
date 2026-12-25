@@ -3248,17 +3248,35 @@
   }
   function deleteSel() {
     var ids = selIds().slice();
+    var n = ids.length;
+    /* the thread is mutated in place, so the array in state.threads is the same one
+       and saveThreads writes the deletion, not a stale copy */
     var arr = state.messages || [];
     var keep = arr.filter(function (rec) { return !(rec && ids.indexOf(rec.id) >= 0); });
     state.messages.length = 0;
     keep.forEach(function (r) { state.messages.push(r); });
     saveThreads();
+    /* write the encrypted copy now instead of on the next tick: a phone that is locked
+       or killed a moment later must not bring the deleted message back */
+    try { if (window.GuildVault && window.GuildVault.flush) window.GuildVault.flush(); } catch (e) {}
+    /* every node that carries a deleted id goes, not just the first match: a duplicate
+       id would otherwise leave a message on screen that is already gone from the thread */
     ids.forEach(function (id) {
-      var node = document.querySelector('.msg[data-mid="' + id + '"]');
-      if (node && node.parentNode) node.parentNode.removeChild(node);
+      var nodes;
+      try {
+        nodes = document.querySelectorAll('.msg[data-mid="' + String(id).replace(/"/g, '\\"') + '"]');
+      } catch (e) { nodes = []; }
+      for (var i = 0; i < nodes.length; i++) {
+        if (nodes[i].parentNode) nodes[i].parentNode.removeChild(nodes[i]);
+      }
     });
-    var n = ids.length;
     exitSel();
+    /* if anything is still on screen that is no longer in the thread, redraw from the
+       thread itself so the view and the data can never disagree */
+    try {
+      var left = document.querySelectorAll('#talk .msg').length;
+      if (left !== state.messages.length) renderChat();
+    } catch (e) {}
     toast(n > 1 ? (n + ' messages hat gaye') : 'Message hat gaya');
   }
 
