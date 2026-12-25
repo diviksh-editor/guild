@@ -312,7 +312,14 @@ body {
   transition: border-color 150ms var(--ease);
 }
 .paste:focus { border-color: rgba(22,19,15,0.6); }
-.paste-row { display: flex; gap: 8px; margin: 9px 0 16px; }
+.paste-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 9px 0 16px; }
+/* Options must fit a 360px phone. Three side by side do not: "Story / voiceover wala"
+   already wraps to three lines at his width, so the row is at its limit. On a narrow
+   screen the options stack full width instead - easier to read, easier to tap. */
+@media (max-width: 430px) {
+  .paste-row { flex-direction: column; align-items: stretch; }
+  .paste-row > .btn, .paste-row > a.btn { width: 100%; text-align: left; }
+}
 .btn {
   flex: 1 1 auto; min-height: 44px; padding: 0 14px; border-radius: 11px;
   background: transparent; border: 1px solid var(--line); color: var(--ink);
