@@ -14,7 +14,6 @@
     { id: 'video', label: 'Video', kind: 'clip' },
     { id: 'image', label: 'Image', kind: 'media' },
     { id: 'png', label: 'PNG', kind: 'media' },
-    { id: 'line', label: 'Line', kind: 'fx' },
     { id: 'caption', label: 'Caption', kind: 'cap' },
     { id: 'voice', label: 'Voice', kind: 'audio' },
     { id: 'music', label: 'Music', kind: 'audio' }
@@ -116,7 +115,7 @@
     var map = readMap();
     if (map[key] && map[key].tracks) {
       map[key].key = key;
-      if (!map[key].capStyle) map[key].capStyle = 'guild-box';
+      if (!map[key].capStyle) map[key].capStyle = 's1';
       if (!map[key].colors) map[key].colors = { text: '#FFFFFF', hi: '#FFD400' };
       return map[key];
     }
@@ -147,11 +146,10 @@
     var tr = emptyTracks();
     tr.video.blocks = [{ id: uid('v'), start: 0, dur: dur, label: 'Cut', src: '' }];
     tr.caption.blocks = caps;
-    tr.line.blocks = [{ id: uid('l'), start: caps[0].start, dur: r2(caps[caps.length - 1].start + caps[caps.length - 1].dur - caps[0].start), label: 'Pop', fx: (p.style && p.style.entrance) || 'pop' }];
     if (p.music_gain_db != null || (p.music && p.music.on)) tr.music.blocks = [{ id: uid('m'), start: 0, dur: dur, label: 'Bed', src: '' }];
     if (p.image && p.image.data) tr.image.blocks = [{ id: uid('i'), start: 0, dur: dur, label: p.image.name || 'Image', src: p.image.data }];
 
-    var st = { key: key, dur: dur, pps: 0, tracks: tr, capStyle: 'guild-box', colors: { text: '#FFFFFF', hi: '#FFD400' } };
+    var st = { key: key, dur: dur, pps: 0, tracks: tr, capStyle: 's1', colors: { text: '#FFFFFF', hi: '#FFD400' } };
     map[key] = st; saveMap(map);
     return st;
   }
@@ -511,9 +509,6 @@
           capEl.style.display = 'inline-block';
           var pr1 = preset();
           var accent = (pr1 && pr1.style && pr1.style.accent) || '#FFD400';
-          var fx = activeIn('line');
-          if (fx) capEl.classList.add('anim-' + (fx.fx || 'pop'));
-          else capEl.classList.remove('anim-pop', 'anim-fade');
           c.words.forEach(function (w, i) {
             var sp = el('span', i === k ? 'on' : '', w);
             if (i === k) sp.style.color = accent;
@@ -712,7 +707,7 @@
     }
 
     var row = el('div', 'tlbtns');
-    if (tr.kind === 'cap' || tr.kind === 'media' || tr.kind === 'clip') {
+    if (tr.kind === 'media' || tr.kind === 'clip') {
       var fxB = el('button', 'tlmini', 'Effect'); fxB.type = 'button';
       fxB.addEventListener('click', function () { openEffects(trackId, id); });
       row.appendChild(fxB);
