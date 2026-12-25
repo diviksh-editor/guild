@@ -1,0 +1,114 @@
+/* Guild — what the app knows across every chat, on the phone, in the browser.
+   He told it something five minutes earlier and it forgot, and then it invented a
+   reason for forgetting. A thread is now sent with every reply, but a thread is
+   only one conversation: he wants every chat to know what the earlier chats
+   decided. So this keeps a small digest beside the threads already stored here,
+   updated as he talks, and every prompt carries it.
+   Rules: no account, no server, nothing leaves the phone. The store is capped so
+   a long history cannot slow a reply or fill the context; older lines fold into
+   one summary line per thread instead of being deleted from the thread itself. */
+(function () {
+  'use strict';
+  var KEY = 'guild.mem.v1';
+  var TAIL = 40;          /* lines kept word for word per thread */
+  var DIGEST_MAX = 1500;  /* characters handed to the model */
+  var THREADS_IN_DIGEST = 4;
+
+  function read() {
+    try {
+      var m = JSON.parse(localStorage.getItem(KEY) || '{}');
+      if (!m || typeof m !== 'object') m = {};
+      m.facts = m.facts || {};
+      m.threads = m.threads || {};
+      return m;
+    } catch (e) { return { facts: {}, threads: {} }; }
+  }
+  function write(m) {
+    try { localStorage.setItem(KEY, JSON.stringify(m)); } catch (e) {}
+  }
+  function one(s, n) { return String(s == null ? '' : s).replace(/\s+/g, ' ').trim().slice(0, n || 220); }
+
+  /* The standing facts come from his own words by rule, not from a model call:
+     this has to work when every route is limited, which is most of the time. */
+  function learnFacts(text) {
+    var t = String(text || '');
+    var f = {};
+    var ch = /\b(youtube|youtube shorts|instagram|insta|reels?|tiktok|facebook)\b/i.exec(t);
+    if (ch) f.channel = ch[1].toLowerCase().replace('insta', 'instagram');
+    if (/\benglish\b/i.test(t) && !/\bhindi\b/i.test(t)) f.language = 'English';
+    else if (/\bhinglish\b/i.test(t)) f.language = 'Hinglish';
+    else if (/\bhindi\b/i.test(t)) f.language = 'Hindi';
+    var secs = /\b(\d{1,3})\s*(second|seconds|sec|secs|s)\b/i.exec(t);
+    var mins = /\b(\d{1,2})\s*(minute|minutes|min|mins)\b/i.exec(t);
+    if (secs) f.length = parseInt(secs[1], 10) + 's';
+    else if (mins) f.length = parseInt(mins[1], 10) + 'm';
+    if (/\b(faceless|vlog|explainer|documentary|history|story|news)\b/i.test(t)) {
+      var st = /\b(faceless|vlog|explainer|documentary|history|story|news)\b/i.exec(t);
+      f.style = st[1].toLowerCase();
+    }
+    return f;
+  }
+
+  /* one exchange, recorded against the thread it happened in */
+  function note(desk, who, text) {
+    var body = one(text, 300);
+    if (!body) return;
+    var m = read();
+    var d = String(desk || 'Anvil');
+    var th = m.threads[d] || { tail: [], folded: '' };
+    th.tail = (th.tail || []);
+    th.tail.push((who === 'me' ? 'He: ' : d + ': ') + body);
+    if (th.tail.length > TAIL) {
+      /* fold, do not delete: the thread itself still holds every message */
+      var drop = th.tail.length - TAIL;
+      var gone = th.tail.splice(0, drop);
+      th.folded = one((th.folded ? th.folded + ' ' : '') + gone.join(' '), 400);
+    }
+    m.threads[d] = th;
+    if (who === 'me') {
+      var f = learnFacts(text);
+      Object.keys(f).forEach(function (k) { m.facts[k] = f[k]; });
+    }
+    /* keep the store small: the newest threads win */
+    var names = Object.keys(m.threads);
+    if (names.length > 8) {
+      names.sort(function (a, b) { return (m.threads[b].tail || []).length - (m.threads[a].tail || []).length; });
+      names.slice(8).forEach(function (n) { delete m.threads[n]; });
+    }
+    write(m);
+  }
+
+  /* the block every prompt carries: the facts first, then the newest lines of the
+     newest threads, cut to a hard size so it can never crowd out the question */
+  function digest(desk) {
+    var m = read();
+    var out = [];
+    var fk = Object.keys(m.facts);
+    if (fk.length) {
+      out.push('What is already known about him, from his own words: '
+        + fk.map(function (k) { return k + ' ' + m.facts[k]; }).join(', ') + '.');
+    }
+    var names = Object.keys(m.threads);
+    names.sort(function (a, b) { return (m.threads[b].tail || []).length - (m.threads[a].tail || []).length; });
+    var here = String(desk || 'Anvil');
+    if (names.indexOf(here) >= 0) { names = [here].concat(names.filter(function (n) { return n !== here; })); }
+    names.slice(0, THREADS_IN_DIGEST).forEach(function (n) {
+      var th = m.threads[n] || {};
+      var tail = (th.tail || []).slice(-6);
+      if (!tail.length) return;
+      out.push('Thread with ' + n + ' (newest last):' + (th.folded ? ' earlier: ' + th.folded : '') + '\n' + tail.join('\n'));
+    });
+    var s = out.join('\n');
+    if (s.length > DIGEST_MAX) s = s.slice(s.length - DIGEST_MAX);
+    return s ? ('What this app already knows, from earlier chats on this phone. Use it; do not ask again for anything it answers.\n' + s) : '';
+  }
+
+  window.GuildMemory = {
+    note: note,
+    digest: digest,
+    facts: function () { return read().facts; },
+    threads: function () { var m = read(); return Object.keys(m.threads); },
+    size: function () { try { return (localStorage.getItem(KEY) || '').length; } catch (e) { return 0; } },
+    clear: function () { try { localStorage.removeItem(KEY); } catch (e) {} }
+  };
+})();
