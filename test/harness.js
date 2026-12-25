@@ -99,7 +99,14 @@
     var bot = fresh.filter(function (x) { return !x.me; }).map(function (x) { return x.text; }).join(' | ');
     var agents = planAgents();
     switch (c.expect.kind) {
-      case 'topics': return /(^|\| )\s*1\.\s/.test(bot) && !agents ? [true, 'numbered topic list, no plan'] : [false, 'expected topics, got: ' + bot.slice(0, 90)];
+      case 'topics': {
+        /* the desk label glues to the first number ("Reel1. Why..."), so a judge that
+           wants " 1. " never fires. Strip the label, then count numbered items. */
+        var strip = String(bot).replace(/^(Anvil|Compass|Quill|Lens|Reel|Echo|Reed|Assay|Tally|Finder)\s*/i, '');
+        var items = (strip.match(/(?:^|\s)\d\.\s+\S/g) || []).length;
+        return (items >= 2 && !agents) ? [true, 'numbered topic list (' + items + ' items), no plan']
+          : [false, 'expected topics, got: ' + String(bot).slice(0, 90)];
+      }
       case 'ask': return (fresh.filter(function (x) { return !x.me; }).length === 1 && /\?$/.test(bot.trim())) ? [true, 'one question'] : [false, 'expected exactly one question, got: ' + bot.slice(0, 90)];
       case 'slot': return /\?$/.test(bot.trim()) || !!agents ? [true, 'slot filled, moved on'] : [false, 'did not move on: ' + bot.slice(0, 90)];
       case 'run': {
