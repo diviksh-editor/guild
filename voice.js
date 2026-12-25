@@ -778,10 +778,10 @@
       /* a Hindi line is read by a Hindi voice, or not at all by an English one */
       var hv = hindiVoice();
       if (!hv) {
-        /* no Hindi voice on this phone: name the missing language, name the fix in
-           one line, and do not read the Hindi line with an English voice. The text
-           is already in the thread, so he reads it instead. */
-        sayOnce('noHindiVoice', 'Is phone par Hindi ki awaaz nahi hai, isliye Hindi bol nahi paunga. Phone settings mein Hindi voice add karo: Settings > System > Languages > Text-to-speech > install Hindi. Tab tak jawab likha hua hai, padh lo.');
+        /* No Hindi voice on this phone. He gets the answer in Hindi as text, as a
+           normal reply: no notice, no apology, no engine explanation, no settings
+           path. The medium changes, the answer does not. Never speak a Hindi line
+           with an English voice either - that is the one thing worse than silence. */
         if (typeof onEnd === 'function') onEnd();
         return false;
       } else {
