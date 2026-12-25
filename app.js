@@ -3852,6 +3852,9 @@
     $('send').disabled = on;
     $('send').classList.toggle('busy', on);
     $('job').disabled = on;
+    /* a line he typed while this run was going waits here, and goes the moment the
+       run is done instead of sitting in the queue until he types again */
+    if (!on) { try { setTimeout(function () { if (window.GuildQueueDrain) window.GuildQueueDrain(); }, 140); } catch (e) {} }
   }
 
   function markStep(index, cls) {
@@ -4257,60 +4260,101 @@
      first, one screen at a time, each with real options, and it treats "main
      khud dunga" as a real answer: if he supplies the voice or the pictures, the
      flow waits for his files instead of making its own. */
-  var BRIEF_Q = [
-    { key: 'type', ask: 'Kaisa video banana hai?', opts: ['Faceless explainer', 'Talking-head style', 'Story / voiceover wala'] },
-    { key: 'style', ask: 'Style kaunsa rakhna hai?', opts: ['Clean aur simple', 'Fast cuts, energetic', 'Slow aur calm'] },
-    { key: 'length', ask: 'Kitna lamba?', opts: ['30-40 second', '1 minute', '2 minute'] },
-    { key: 'media', ask: 'Voiceover aur images kaun banaye?', opts: ['Aap bana do', 'Main khud dunga'] },
-    { key: 'thumb', ask: 'Thumbnail chahiye?', opts: ['Haan, chahiye', 'Nahi chahiye'] }
+  /* One pass, not two. The Reel gate used to be a three-part script question
+     (topic, language, seconds) followed by a five-question brief, so one video could
+     cost him eight questions in a row. He has said, more than once, that he does not
+     want to be interrogated: ask only what is genuinely missing, once each, and take a
+     sensible default for the rest, out loud, so he can change it. */
+  var REEL_Q = [
+    { key: 'topic', ask: 'Kis topic par video banani hai?' },
+    { key: 'lang', ask: 'Kaunsi bhasha - Hindi ya English?' },
+    { key: 'length', ask: 'Kitna lamba - 30 second, 1 minute ya 2 minute?' },
+    { key: 'type', ask: 'Kaisa video - faceless explainer, talking-head, ya story?' }
   ];
+  var REEL_DEFAULT = { style: 'Clean aur simple', media: 'Main bana dunga', thumb: 'Nahi chahiye' };
 
-  /* one of the offered answers is an answer, not a new job */
-  function isBriefAnswer(t) {
-    var n = normWords(t);
-    if (!n) return false;
-    return BRIEF_Q.some(function (q) {
-      return q.opts.some(function (o) { return normWords(o) === n; });
-    });
+  function reelState() {
+    if (!state.reel || typeof state.reel !== 'object') state.reel = { answers: {}, asking: '' };
+    if (!state.reel.answers) state.reel.answers = {};
+    return state.reel;
   }
 
-  function briefStep() {
-    if (!state.brief) state.brief = { i: 0, topic: '' };
-    return state.brief;
+  /* anything he already said in the job is an answer: never ask it back */
+  function reelParse(t) {
+    var out = {};
+    var p = scriptAskParts(t);
+    if (p.topic) out.topic = p.topic;
+    if (p.lang) out.lang = p.lang;
+    if (p.secs) out.length = p.secs + ' second';
+    if (/faceless/i.test(t)) out.type = 'Faceless explainer';
+    else if (/talking|on camera|muh se/i.test(t)) out.type = 'Talking-head';
+    else if (/story|kahani/i.test(t)) out.type = 'Story';
+    if (/fast|energetic|jaldi/i.test(t)) out.style = 'Fast cuts, energetic';
+    else if (/slow|calm|shaant/i.test(t)) out.style = 'Slow aur calm';
+    else if (/clean|simple|saaf/i.test(t)) out.style = 'Clean aur simple';
+    if (/khud|main dunga|mai dunga|i will/i.test(t)) out.media = 'Main khud dunga';
+    if (/thumbnail|thumb/i.test(t)) {
+      if (/nahi|no\b|mat/i.test(t)) out.thumb = 'Nahi chahiye';
+      else if (/haan|yes|chahiye/i.test(t)) out.thumb = 'Haan, chahiye';
+    }
+    return out;
   }
 
-  function askBrief(q, i) {
-    /* no chips: the options, if any, are written into the question and he types */
-    var hint = (q.opts && q.opts.length) ? '  (jaise: ' + q.opts.join(' / ') + ')' : '';
-    addMsg({
-      who: 'guild', label: deskWho(),
-      text: q.ask + hint + '  (' + (i + 1) + '/' + BRIEF_Q.length + ')',
-      noVoice: true
-    });
+  function reelNext() {
+    var a = reelState().answers;
+    for (var i = 0; i < REEL_Q.length; i++) if (!a[REEL_Q[i].key]) return REEL_Q[i];
+    return null;
   }
 
-  /* returns true when the message was a brief answer and the build must wait */
-  function briefGate(job) {
-    var b = briefStep();
-    var i = b.i;
-    if (i >= BRIEF_Q.length) return false;
-    if (i === 0) { b.topic = String(job || '').trim(); b.i = 1; askBrief(BRIEF_Q[0], 0); return true; }
-    b[BRIEF_Q[i - 1].key] = String(job || '').trim();
-    if (b.i < BRIEF_Q.length) { askBrief(BRIEF_Q[b.i], b.i); b.i++; return true; }
+  function reelAsk(q) {
+    /* no chips, no options to tap: he answers in the field, in his own words */
+    addMsg({ who: 'guild', label: deskWho(), noVoice: true, text: q.ask });
+  }
+
+  /* true = the message was the answer to a question and the build must wait */
+  function reelGate(job) {
+    var st = reelState();
+    var typed = String(job || '').trim();
+    if (!typed) return false;
+    if (st.asking) {
+      /* the question on screen gets this message exactly as he typed it, even if it
+         matches nothing the app knows */
+      st.answers[st.asking] = typed;
+      st.asking = '';
+    } else if (reelNext() === null) {
+      /* the last brief is finished and this is a new job: start a fresh one instead of
+         reusing the old answers, and instead of wiping it while an answer is arriving */
+      st.answers = {};
+    }
+    var parsed = reelParse(typed);
+    Object.keys(parsed).forEach(function (k) { if (!st.answers[k]) st.answers[k] = parsed[k]; });
+    var next = reelNext();
+    if (next) { st.asking = next.key; reelAsk(next); return true; }
     return false;
   }
 
-  /* his answer, read from the brief itself, so no other flag can drift out of sync */
   function heSuppliesMedia() {
-    return /khud|main dunga|i will|mai dunga/i.test(String((state.brief && state.brief.media) || ''));
+    var a = (state.reel && state.reel.answers) || {};
+    return /khud|main dunga|mai dunga|i will/i.test(String(a.media || ''));
   }
   window.GuildHeSuppliesMedia = heSuppliesMedia;
 
-  function briefJobText() {
-    var b = state.brief || {};
-    return 'Video: ' + (b.topic || '') + '. Type: ' + (b.type || '') + '. Style: ' + (b.style || '') +
-      '. Length: ' + (b.length || '') + '. Voiceover aur images: ' + (b.media || '') +
-      '. Thumbnail: ' + (b.thumb || '') + '.';
+  function reelJobText() {
+    var a = reelState().answers;
+    return 'Video: ' + (a.topic || '') + '. Language: ' + (a.lang || '') + '. Length: ' + (a.length || '') +
+      '. Type: ' + (a.type || '') + '. Style: ' + (a.style || REEL_DEFAULT.style) +
+      '. Voiceover aur images: ' + (a.media || REEL_DEFAULT.media) + '. Thumbnail: ' + (a.thumb || REEL_DEFAULT.thumb) + '.';
+  }
+
+  /* what he did not say, said back to him once, so he can change it */
+  function reelDefaultsLine() {
+    var a = reelState().answers;
+    var parts = [];
+    if (!a.style) parts.push('style clean aur simple');
+    if (!a.media) parts.push('voiceover aur images main bana dunga');
+    if (!a.thumb) parts.push('thumbnail nahi');
+    if (!parts.length) return '';
+    return 'Theek hai — ' + parts.join(', ') + '. Badalna ho to bata do.';
   }
 
   function lastScriptInThread() {
@@ -4338,6 +4382,13 @@
     addMsg({ who: 'me', text: t });
     toast(window.GuildRendering ? 'Render chal raha hai — line queue mein hai.' : 'Ek kaam chal raha hai — line queue mein hai.');
     setTimeout(function () { if (window.GuildQueueDrain) window.GuildQueueDrain(); }, 300);
+    /* a run that never finishes must not hold his words for ever: after a minute the
+       queue takes over, because a stuck run is not worth losing a message over */
+    setTimeout(function () {
+      if (!window.GuildJobQueue || !window.GuildJobQueue.length) return;
+      if (state.busy) { try { setBusy(false); } catch (e) {} }
+      if (window.GuildQueueDrain) window.GuildQueueDrain();
+    }, 60000);
   }
   window.GuildQueueDrain = function () {
     if (state.busy || window.GuildRendering) return;
@@ -4386,31 +4437,29 @@
         window.GuildRevising = true;
       }
     }
-    /* a finished brief belonged to the last video: a new job asks again, every
-       time, instead of quietly reusing the old answers */
-    if (!state.building && state.brief && state.brief.i >= BRIEF_Q.length && !isBriefAnswer(job)) state.brief = null;
-    if (isScriptJob(job) && !window.GuildRevising) {
+    /* Reel runs ONE gate of its own. The script gate is for the other desks: running
+       both here asked him the same things twice and could cost eight questions. */
+    var _reelDesk = String(deskWho()).toLowerCase() === 'reel';
+    if (_reelDesk && !state.building && !window.GuildRevising) {
+      if (reelGate(job)) return;       /* the reply is the question, nothing else */
+      job = reelJobText();
+      window.GuildLastJob = job;
+      state.building = true;
+      var _dl = reelDefaultsLine();
+      if (_dl) addMsg({ who: 'guild', label: deskWho(), noVoice: true, text: _dl });
+      /* he said he is supplying the voice and the pictures: the run writes the
+         script and then waits for his files instead of making its own */
+      if (heSuppliesMedia()) {
+        addMsg({
+          who: 'guild', label: deskWho(), noVoice: true,
+          text: 'Theek hai. Script main likhta hoon. Voiceover aur images tum bhejo — jab bhejo, unhi se video banaunga, apni taraf se kuch nahi banaunga.'
+        });
+      }
+    } else if (isScriptJob(job) && !window.GuildRevising) {
       var sg = scriptGate(job);
       if (sg === true) return;         /* the reply is the question, nothing else */
       job = sg;
       window.GuildLastJob = job;
-    }
-    if (String(deskWho()).toLowerCase() === 'reel' && !state.building && !isScriptJob(job)) {
-      if (briefGate(job)) return;
-      if (state.brief && state.brief.i >= BRIEF_Q.length) {
-        job = briefJobText();
-        window.GuildLastJob = job;
-        state.building = true;
-        /* he said he is supplying the voice and the pictures: the run writes the
-           script and then waits for his files instead of making its own */
-        state.waitThumb = /nahi/i.test(String(state.brief.thumb || ''));
-        if (heSuppliesMedia()) {
-          addMsg({
-            who: 'guild', label: deskWho(), noVoice: true,
-            text: 'Theek hai. Script main likhta hoon. Voiceover aur images tum bhejo — jab bhejo, unhi se video banaunga, apni taraf se kuch nahi banaunga.'
-          });
-        }
-      }
     }
 
     var p = activeProvider();
@@ -5246,9 +5295,12 @@
         e.preventDefault();
         /* a message that arrives while work is running waits its turn: it never
            cancels the run and the run never swallows it */
-        if (state.busy || window.GuildRendering) { queueJob(text); return; }
+        /* the line is read BEFORE the busy check: reading it after meant the queue
+           was handed undefined, queueJob dropped it, and his words vanished with no
+           message and no toast - the app looked like it was ignoring him */
         var text = job0.value.trim();
         if (!text) { nudge(); toast('Write the job first'); return; }
+        if (state.busy || window.GuildRendering) { job0.value = ''; queueJob(text); return; }
         var src = (Date.now() - lastPttAt < 20000) ? 'ptt' : 'gesture';
         if (!sendGate(src, text)) {
           var why = (window.__sendLog && window.__sendLog.length) ? window.__sendLog[window.__sendLog.length - 1].reason : '';
