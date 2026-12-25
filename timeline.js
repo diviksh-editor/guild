@@ -693,7 +693,9 @@
       /* these two rows belong to the overlay tracks: the renderer draws a
          video-track block as the scene and honours rotation, border and hidden
          only on the png/image layers, so the controls appear where they work */
-      var isOverlay = (trackId === 'image' || trackId === 'png');
+      /* every layer can be edited on its own now: the scene draw honours crop,
+         rotation, border and hidden too, so the video track gets the same controls */
+      var isOverlay = true;
       var rotRow = el('div', 'tlseg');
       if (!isOverlay) rotRow.style.display = 'none';
       var rotNow = Math.round(+b.rot || 0);
