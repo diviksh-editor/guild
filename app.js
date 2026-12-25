@@ -232,7 +232,7 @@
       addMsg({
         who: 'guild', label: label, noVoice: true,
         text: why === 'limit'
-          ? 'The image could not be made right now — the free service allows one image every 45 seconds. Try again in a moment.'
+          ? 'The image service is limited right now — it allows one image every 45 seconds. Nothing was made; try again in a moment.'
           : 'The image could not be made right now.',
         actions: [{ label: 'Dobara banao', act: 'retryImage', prompt: pic.prompt }]
       });
@@ -249,8 +249,8 @@
       if (res && res.url) {
         finish();
         addMsg(res.found
-          ? { who: 'guild', label: label, noVoice: true, text: 'Yeh mili — search result hai, maine banayi nahi.', image: res.url, imageFound: { credit: res.credit || '', source: 'Openverse' } }
-          : { who: 'guild', label: label, noVoice: true, text: 'Yeh lo, bana di.', image: res.url });
+          ? { who: 'guild', label: label, noVoice: true, text: 'Found this — it is a search result, I did not make it.', image: res.url, imageFound: { credit: res.credit || '', source: 'Openverse' } }
+          : { who: 'guild', label: label, noVoice: true, text: 'Here it is.', image: res.url });
         return;
       }
       fail((res && res.why) || 'busy');
@@ -1087,6 +1087,31 @@
     });
   }
 
+  /* The free image service also answers its limit with a NOTICE CARD - a flat
+     graphic that says "Free limit reached, 1 free image every 45 seconds". It
+     arrives as a perfectly valid image, so only what is inside it tells the two
+     apart: a card is a handful of flat colours, a picture has hundreds of shades
+     even when it is mostly one background. He saw the app hand him that card and
+     say it had made him a picture, which is the one thing it must never do. */
+  function noticeCard(im) {
+    try {
+      var c = document.createElement('canvas');
+      c.width = 64; c.height = 64;
+      var x = c.getContext('2d');
+      x.drawImage(im, 0, 0, 64, 64);
+      var d = x.getImageData(0, 0, 64, 64).data;
+      var seen = {}, distinct = 0, top = 0, i, k;
+      for (i = 0; i < d.length; i += 4) {
+        k = (d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4);
+        if (seen[k] === undefined) { seen[k] = 0; distinct++; }
+        seen[k]++;
+        if (seen[k] > top) top = seen[k];
+      }
+      return distinct < 40 && top / 4096 > 0.5;
+    } catch (e) { return false; }
+  }
+  window.GuildNoticeCard = noticeCard;
+
   /* A response is only a picture if it really is one. The free service answers a
      limit with JSON or a banner image instead of failing, and neither may end up
      in his video. */
@@ -1097,6 +1122,16 @@
          real image, which is why Lens never had one to show him. Only the banner
          header, the bytes and the shape decide. */
       if (r.headers.get('x-pollinations-banner')) return { ok: false, why: 'banner', retryAfter: 0 };
+      /* a limit is a limit however the service dresses it: 402 and 429 are the
+         provider saying no, and retry-after says when to come back */
+      var ra = parseInt(String(r.headers.get('retry-after') || '0'), 10) || 0;
+      if (r.status === 402 || r.status === 429) {
+        return r.text().then(function (t) {
+          var j = null; try { j = JSON.parse(t); } catch (e) {}
+          var msg = (j && (j.error && j.error.message || j.message)) || '';
+          return { ok: false, why: 'limit', retryAfter: ra || (parseInt((/retry after (\d+)/i.exec(msg) || [])[1], 10) || 0) };
+        }).catch(function () { return { ok: false, why: 'limit', retryAfter: ra }; });
+      }
       var ct = String(r.headers.get('content-type') || '').toLowerCase();
       /* the free service answers its limit with JSON, not with a failed request */
       if (ct.indexOf('application/json') === 0) {
@@ -1119,8 +1154,9 @@
           im.onload = function () {
             var ratio = im.naturalHeight ? im.naturalWidth / im.naturalHeight : 0;
             var okRatio = ratio > 0.55 && ratio < 1.06;   /* portrait to square; a banner is not */
+            var card = okRatio && noticeCard(im);
             try { URL.revokeObjectURL(obj); } catch (e) {}
-            res({ ok: okRatio, why: okRatio ? '' : 'wrong shape: ' + im.naturalWidth + 'x' + im.naturalHeight, retryAfter: 0 });
+            res({ ok: okRatio && !card, why: card ? 'card' : (okRatio ? '' : 'wrong shape: ' + im.naturalWidth + 'x' + im.naturalHeight), retryAfter: 0 });
           };
           im.onerror = function () { try { URL.revokeObjectURL(obj); } catch (e) {} res({ ok: false, why: 'did not decode', retryAfter: 0 }); };
           im.src = obj;
@@ -2628,7 +2664,7 @@
       if (i >= order.length) return Promise.resolve(first ? { ok: true, provider: first.provider, model: first.model } : { ok: false, net: net, bad: bad });
       var id = order[i++];
       setStat(id, '', 'checking the key...');
-      return probeProvider(id).then(function (r) {
+      return probeProvider(id).catch(function (e) { return { net: true, msg: (e && e.message) || 'the provider did not answer' }; }).then(function (r) {
         state.settings.probeSig[id] = probeSigOf(id);
         state.settings.probeMsg = state.settings.probeMsg || {};
         if (r && r.ok) {
@@ -3808,11 +3844,11 @@
             imageTry(act.prompt, { allowFound: false }).then(function (res) {
               rb.disabled = false; rb.textContent = act.label;
               var url = res && res.url;
-              if (url) addMsg({ who: 'guild', label: threadLabel(state.desk), text: 'Yeh lo, bana di.', image: url, noVoice: true });
+              if (url) addMsg({ who: 'guild', label: threadLabel(state.desk), text: 'Here it is.', image: url, noVoice: true });
               else addMsg({
                 who: 'guild', label: threadLabel(state.desk), noVoice: true,
-                text: (res && res.why === 'limit')
-                  ? 'The image could not be made right now — the free service allows one image every 45 seconds. Try again in a moment.'
+                text: (res && (res.why === 'limit' || res.why === 'card'))
+                  ? 'The image service is limited right now — it allows one image every 45 seconds. Nothing was made; try again in a moment.'
                   : 'The image could not be made right now.',
                 actions: [{ label: act.label, act: 'retryImage', prompt: act.prompt }]
               });
@@ -4744,7 +4780,7 @@
     }
 
     function runTeam() {
-      var stepFails = [];
+      var stepFails = [], lastScript = '';
       return runGuild(job, cfg, function (ev) {
         if (ev.type === 'plan') {
           if (ev.steps && !planMsg) planMsg = addMsg({ who: 'guild', label: who, kind: 'steps', steps: ev.steps });
@@ -4770,8 +4806,13 @@
             });
           } else if (ev.step && ev.step.agent === 'quill' && ev.text && String(ev.text).length > 80) {
             /* the script is the deliverable: it belongs in the thread, under the
-               writer's own name, not only inside the plan card */
-            addMsg({ who: 'guild', label: stepName, noVoice: true, text: ev.text });
+               writer's own name, not only inside the plan card. A retry after a
+               limit runs the step again, and the same script used to land twice. */
+            var scriptNow = String(ev.text).trim();
+            if (scriptNow !== lastScript) {
+              lastScript = scriptNow;
+              addMsg({ who: 'guild', label: stepName, noVoice: true, text: ev.text });
+            }
           }
         } else if (ev.type === 'error') {
           dropTyping();
@@ -4985,6 +5026,9 @@
   function renderProviders() {
     var box = $('plist');
     box.innerHTML = '';
+    /* opening Settings is the moment he expects the key rows to be true: if one
+       is saved and never checked, check it now (guarded, so this cannot loop) */
+    setTimeout(function () { try { probeSaved(); } catch (e) {} }, 60);
     /* Gemini first, then Groq, then the rest */
     var order = ['gemini', 'groq'].concat(Object.keys(PROVIDERS).filter(function (id) {
       return id !== 'gemini' && id !== 'groq';
@@ -5088,7 +5132,9 @@
   }
 
   /* a saved key that has never been checked: probe it once, quietly, at startup */
+  var probeBusy = false;
   function probeSaved() {
+    if (probeBusy) return;
     var ids = Object.keys(state.keys).filter(function (k) { return PROVIDERS[k] && !PROVIDERS[k].keyless; });
     if (!ids.length) return;
     state.settings.probe = state.settings.probe || {};
@@ -5097,9 +5143,11 @@
     if (ready && state.keys[ready] && state.settings.probe[ready] === 'ok') return;
     var todo = ids.filter(function (id) { return state.settings.probeSig[id] !== probeSigOf(id); });
     if (!todo.length) return;
+    probeBusy = true;
     probeRun(todo).then(function (res) {
+      probeBusy = false;
       if (!res.ok && !$('sheet').hidden) renderProviders();
-    });
+    }, function () { probeBusy = false; });
   }
 
   /* a key already in the browser: fill the real model list without touching the sheet */
@@ -5157,13 +5205,76 @@
   }
 
   /* --------------------------------------------------------------------- pwa */
+  /* His phone was still showing a build from this morning: "About you" and
+     "Awaaz aur bhasha" were on screen after both had been removed. A cached
+     worker is how that happens, so three things guard it now - the worker is
+     registered with updateViaCache off and asked to update on every return to
+     the app, the page compares its own build with the one the server says is
+     live and reloads once past every cache, and the build number is printed in
+     Settings where he can see it and tap it to check. */
+  function liveBuild() {
+    return fetch('./version.json?t=' + Date.now(), { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (j) { return String((j && j.build) || ''); })
+      .catch(function () { return ''; });
+  }
+  function stampBuild() {
+    var b = document.getElementById('buildMark');
+    if (!b) return;
+    b.textContent = 'Build ' + (window.GUILD_BUILD || '?');
+    b.style.cursor = 'pointer';
+    b.addEventListener('click', function () {
+      b.textContent = 'Checking for a newer build…';
+      liveBuild().then(function (live) {
+        if (live && live !== window.GUILD_BUILD) {
+          try { sessionStorage.removeItem('guild.buildtried'); } catch (e) {}
+          location.reload();
+          return;
+        }
+        b.textContent = 'Build ' + (window.GUILD_BUILD || '?') + ' - this is the latest';
+      });
+    });
+  }
+  window.GuildBuildCheck = function () { return liveBuild(); };
+
   function setupPWA() {
+    stampBuild();
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function (reg) {
+        navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
           /* ask for the new worker now instead of whenever the browser feels like it */
           try { reg.update(); } catch (e) {}
+          document.addEventListener('visibilitychange', function () {
+            if (!document.hidden) { try { reg.update(); } catch (e) {} }
+          });
         }).catch(function () {});
+      });
+      /* a worker that takes over mid-session is serving a different build from
+         the one on screen: reload once so the page and the worker agree */
+      var swapped = false;
+      try {
+        navigator.serviceWorker.addEventListener('controllerchange', function () {
+          if (swapped) return;
+          swapped = true;
+          try {
+            if (sessionStorage.getItem('guild.swreload') === '1') return;
+            sessionStorage.setItem('guild.swreload', '1');
+          } catch (e) {}
+          location.reload();
+        });
+      } catch (e) {}
+      /* and if the server is on a newer build than this page, take it now */
+      window.addEventListener('load', function () {
+        setTimeout(function () {
+          liveBuild().then(function (live) {
+            if (!live || live === window.GUILD_BUILD) return;
+            try {
+              if (sessionStorage.getItem('guild.buildtried') === live) return;
+              sessionStorage.setItem('guild.buildtried', live);
+            } catch (e) {}
+            location.reload();
+          });
+        }, 2500);
       });
     }
     var btn = $('installBtn');
