@@ -5231,6 +5231,9 @@
           } else if (lastRunError) {
             addMsg({ who: 'guild', label: who, noVoice: true, err: true, text: 'Stopped: ' + lastRunError });
           }
+          /* a stop explanation counts as said: the catch below adds its own generic
+             "Stopped:" line when this is false, which put a second stop line in the thread */
+          if (stepFails.length || lastRunError) answerShown = true;
           sayAnswer(ans.text, ans);
           /* it does not chain on to the next thing: it asks, and waits for a yes */
           try {
