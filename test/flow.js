@@ -21,7 +21,10 @@
   var ASK_SCRIPT = /\b(script|scripts|likho|likh do|write|copy|voiceover)\b/i;
   var ASK_EDIT = /\b(edit|trim|cut|timeline|split|caption)\b/i;
   var ASK_EXPORT = /\b(export|render|download|save the video)\b/i;
-  var VERB = /\b(select|choose|pick|give|suggest|de|do|banao|chuno|list|need|want|make|write|likho)\b/i;
+  /* batao and bata do are how he asks for topics in Hinglish. Without them
+     koi topic batao mere video ke liye fell through and started a script run
+     (driven 25 Dec on the test page). */
+  var VERB = /\b(select|choose|pick|give|suggest|de|do|banao|chuno|list|need|want|make|write|likho|batao|bataao|bata do|bata de)\b/i;
 
   function detectIntent(text) {
     var t = String(text || '');
