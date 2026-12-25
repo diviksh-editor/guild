@@ -3948,6 +3948,17 @@
   }
   function normWords(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9\u0900-\u097F ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
 
+  /* the app has asked a question and is waiting for the answer: his next line is that
+     answer, however it happens to overlap the question's own words */
+  function awaitingAnswer() {
+    try {
+      if (state.reel && state.reel.asking) return true;
+      var sq = state.scriptAsk;
+      if (sq && !(sq.topic && sq.lang && sq.secs)) return true;
+    } catch (e) {}
+    return false;
+  }
+
   function sendGate(src, text) {
     var now = Date.now();
     var gesture = (now - lastGestureAt) < 4000;
@@ -3957,11 +3968,16 @@
     var ptt = (src === 'ptt') && (now - lastPttAt) < 20000;
     var allowed = gesture || ptt;
     var reason = allowed ? 'ok' : 'no gesture';
-    /* echo guard: a tiny message that is basically what the agent just said is not his */
-    if (allowed) {
+    /* echo guard: a tiny message that is basically what the agent just said is not his.
+       Two corrections, 25 Dec 9:54am: never while the app is waiting for his answer (the
+       question lists the options, so his answer is bound to be inside the question - that
+       blocked "faceless explainer" and made the gate impossible to pass), and a fragment is
+       not an echo: only a message that is most of the reply counts. */
+    if (allowed && !awaitingAnswer()) {
       var w = normWords(text).split(' ').filter(Boolean);
       var prev = normWords(lastReplyText());
-      if (w.length && w.length <= 3 && prev && prev.indexOf(normWords(text)) > -1) {
+      var nt = normWords(text);
+      if (w.length && w.length <= 3 && nt && prev && prev.indexOf(nt) > -1 && nt.length >= Math.min(prev.length, 40)) {
         allowed = false;
         reason = 'echo of last reply';
       }
