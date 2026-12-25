@@ -7,12 +7,9 @@
 (function () {
   'use strict';
   window.GuildEffects = [
-    { id: 'none', name: 'None', kind: 'text', note: 'Words simply appear.' },
-    { id: 'fade', name: 'Fade in', kind: 'text', note: 'The line fades up over 0.35s.' },
-    { id: 'pop', name: 'Pop in', kind: 'text', note: 'The line lands at 1.35x and settles.' },
-    { id: 'slide', name: 'Slide up', kind: 'text', note: 'The line rises 26px into place.' },
-    { id: 'type', name: 'Typewriter', kind: 'text', note: 'Words appear one at a time.' },
-    { id: 'glow', name: 'Glow', kind: 'text', note: 'A yellow halo sits behind every word.' },
+    /* Captions are static by his rule: no fade, pop, slide, typewriter or glow.
+       Those five used to sit in the picker and did nothing in an export, which is
+       a control that lies. Only the media effects below are real. */
     { id: 'none', name: 'None', kind: 'media', note: 'The picture stays still.' },
     { id: 'm-zoom', name: 'Zoom in', kind: 'media', note: 'The picture pushes in 14% over the clip.' },
     { id: 'm-slide', name: 'Slide in', kind: 'media', note: 'The picture slides in from the right.' },
