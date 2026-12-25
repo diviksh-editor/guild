@@ -4793,6 +4793,34 @@
     });
   }
 
+  /* The decision layer (flow.js): intent from his words only, slots filled from his
+     message, a run only when the required slots are filled, and the job built from
+     the slots. This sits in front of every older gate. */
+  function flowStep(job) {
+    var F = window.GuildFlow;
+    if (!F) return { handled: false };
+    state.slots = state.slots || {};
+    var text = String(job || '').trim();
+    /* an offer of the next step: only a yes starts it, only a no clears it */
+    if (state.offer) {
+      if (F.isYes(text)) { var what = state.offer; state.offer = ''; return { handled: false, job: what === 'thumbnail' ? 'make the thumbnail' : 'make the video for: ' + F.jobText(state.slots) }; }
+      if (F.isNo(text)) { state.offer = ''; addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true, text: 'Okay - nothing more for now. Say the word when you want it.' }); return { handled: true }; }
+      state.offer = '';
+    }
+    var intent = F.detectIntent(text);
+    if (intent === 'topics') { makeTopics(text); return { handled: true }; }
+    if (intent !== 'script') return { handled: false };
+    state.slots = F.fill(state.slots, text);
+    var miss = F.missing(state.slots);
+    if (miss) {
+      var who2 = threadLabel(String(deskWho() || 'reel'));
+      if (state.lastQ !== miss) { state.lastQ = miss; addMsg({ who: 'guild', label: who2, noVoice: true, text: F.question(miss) }); }
+      return { handled: true };
+    }
+    state.lastQ = '';
+    return { handled: false, job: F.jobText(state.slots) };
+  }
+
   function startRun(job) {
     /* "continue" runs the last job again, because that is exactly what the app
        tells him to say after a run was interrupted */
@@ -4809,6 +4837,11 @@
     /* A picture asked for in the thread is MADE, by the image desk, and the
        picture itself is what he gets. A prompt to paste into another site is not
        this app's work (his rule, 24 Dec 6:16pm). */
+    try {
+      var fl = flowStep(job);
+      if (fl && fl.handled) return;
+      if (fl && fl.job) job = fl.job;
+    } catch (e) {}
     if (topicAsk(job)) { makeTopics(job); return; }
     var pic = pictureAsk(job);
     if (pic && String(deskWho()).toLowerCase() !== 'reel') { makePicture(pic); return; }
@@ -5075,6 +5108,13 @@
             });
           }
           sayAnswer(ans.text, ans);
+          /* it does not chain on to the next thing: it asks, and waits for a yes */
+          try {
+            if (!stepFails.length && window.GuildFlow) {
+              state.offer = 'video';
+              addMsg({ who: 'guild', label: who, noVoice: true, text: window.GuildFlow.nextStepLine('video') });
+            }
+          } catch (e) {}
         });
       }, function (e) { clearJob(); throw e; });
     }
