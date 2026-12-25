@@ -253,6 +253,7 @@
     fbig.hidden = false;
     fbig.setAttribute('aria-hidden', 'false');
     buildEmotions(faceAgent);
+    sayNow('idle');
     document.body.classList.add('faceopen');
     faceOpen = true;
     var to = fbigStage ? fbigStage.getBoundingClientRect() : null;
@@ -306,6 +307,19 @@
   });
 
   /* the open agent's emotions, and only its own */
+  /* the state is said in the interface, never painted on the character */
+  var NOW = { idle: 'Idle', happy: 'Happy', thinking: 'Thinking', done: 'Done', angry: 'Angry', sad: 'Sad', listening: 'Listening' };
+  function sayNow(state) {
+    var el = document.getElementById('emNow');
+    if (el) el.textContent = NOW[state] || '';
+    var row = document.getElementById('emRow');
+    if (row) {
+      var all = row.querySelectorAll('.emo');
+      for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i].getAttribute('data-emotion') === state);
+    }
+  }
+  window.GuildFaceNow = sayNow;
+
   function buildEmotions(id) {
     var row = document.getElementById('emRow');
     if (!row) return;
@@ -319,6 +333,7 @@
       b.addEventListener('click', function () {
         var all = row.querySelectorAll('.emo');
         for (var i = 0; i < all.length; i++) all[i].classList.toggle('on', all[i] === b);
+        sayNow(state);
         playEmotion(state);
       });
       row.appendChild(b);
