@@ -767,6 +767,12 @@
     });
     var i = 0;
     var tried = [];
+    /* The keyless route answers one reply every 45 seconds per network. A job is several
+       steps, so the second step hit the limit and the whole run stopped with a red line,
+       even though the route was fine and only pacing itself (measured 26 Dec: the reply
+       body says "1 reply every 45 seconds per network"). On that route, and only when it is
+       the last one left, wait for the window and try again instead of stopping. */
+    var freeTries = 0;
     function finish(secs) {
       if (window.GuildLimit) window.GuildLimit(secs || 60);
       /* the leading ~ marks a line that is already his words: plainWhy passes it through */
@@ -828,7 +834,24 @@
         }
         var from = c, to = order[i + 1];
         i++;
-        if (!to) { finish(kind === 'limit' ? secs : 30); return; }
+        if (!to) {
+          var keyless = (c.id === 'pollinations' || c.id === 'pollinations-oa');
+          if (kind === 'limit' && keyless && freeTries < 2) {
+            freeTries++;
+            var wait = Math.min(Math.max(secs || 45, 20), 55);
+            return new Promise(function (res, rej) {
+              try { shiftLine('Free route is pacing itself. Next try in ' + Math.round(wait) + ' seconds.'); } catch (e2) {}
+              setTimeout(function () {
+                try { delete coolUntil[c.id]; localStorage.setItem(LS_COOL, JSON.stringify(coolUntil)); } catch (e3) {}
+                i = order.indexOf(c);
+                if (i < 0) i = 0;
+                step().then(res, rej);
+              }, wait * 1000);
+            });
+          }
+          finish(kind === 'limit' ? secs : 30);
+          return;
+        }
         if (window.GuildShift && kind === 'limit') window.GuildShift(from.id, to.id, to.model);
         return step();
       });
