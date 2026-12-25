@@ -9,13 +9,13 @@
 <title>Guild</title>
 <meta name="description" content="Guild — a small team that does the work. Everything runs in your browser.">
 <link rel="icon" href="anvil-v2.png">
-<link rel="manifest" href="manifest.webmanifest?v=349">
-<link rel="apple-touch-icon" href="apple-touch-icon-v2.png?v=349">
+<link rel="manifest" href="manifest.webmanifest?v=350">
+<link rel="apple-touch-icon" href="apple-touch-icon-v2.png?v=350">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Guild">
-<link rel="stylesheet" href="style.css?v=349">
-<link rel="stylesheet" href="light.css?v=349">
+<link rel="stylesheet" href="style.css?v=350">
+<link rel="stylesheet" href="light.css?v=350">
 </head>
 <body class="light locked" data-view="agents">
 <script>try{if(localStorage.getItem('guild.gate.v1')==='ok')document.body.classList.remove('locked');}catch(e){}</script>
@@ -23,7 +23,7 @@
 
 <div class="gate" id="gate">
   <div class="gatebox">
-    <img class="gateart" src="anvil-hi.webp?v=349" alt="">
+    <img class="gateart" src="anvil-hi.webp?v=350" alt="">
     <h1 class="gatetitle wordmark">Guild</h1>
     <input class="gateinput" id="gateCode" type="password" autocomplete="off" autocapitalize="none"
            spellcheck="false" placeholder="Code" aria-label="Access code">
@@ -185,7 +185,7 @@
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
   <div class="fbstage" id="fbStage">
-    <img id="fbImg" src="anvil-hi.webp?v=349" alt="">
+    <img id="fbImg" src="anvil-hi.webp?v=350" alt="">
   </div>
   <div class="emrow" id="emRow" aria-label="Emotions"></div>
 </div>
@@ -206,6 +206,11 @@
     <p class="sheet-lede" id="aboutSeedNote" hidden>Yeh text app ke purane profile se aaya tha, tumne likha nahi tha. Jo chahiye rakh lo, jo nahi chahiye hata do. Khali chhod doge to agents tumhare baare mein kuch nahi jaanenge.</p>
     <button class="abclear" id="aboutClear" type="button">Clear - agents ko mere baare mein kuch na pata ho</button>
 
+    <h3 class="sheet-sub">Awaaz aur bhasha</h3>
+    <p class="sheet-lede">Yeh app ne khud set kiya hai, tumne box mein nahi likha. Reset karne se sab default ho jayega.</p>
+    <p class="sheet-lede" id="prefsNow"></p>
+    <button class="abclear" id="prefsReset" type="button">Reset - awaaz aur bhasha default</button>
+
     <div class="plist" id="plist"></div>
 
     <p class="sheet-note">Only providers the browser can call directly are listed. The chain runs Gemini, Z.ai, Cohere, OpenRouter, then Groq, and drops to the next one when a limit hits.</p>
@@ -216,21 +221,21 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script>window.GUILD_BUILD = "v349";</script>
-<script src="vault.js?v=349"></script>
-<script src="voice.js?v=349"></script>
-<script src="app.js?v=349"></script>
-<script src="call.js?v=349"></script>
-<script src="ui.js?v=349"></script>
-<script src="edit.js?v=349"></script>
-<script src="presets.js?v=349"></script>
-<script src="effects.js?v=349"></script>
-<script src="render.js?v=349"></script>
-<script src="timeline.js?v=349"></script>
-<script src="react.js?v=349"></script>
+<script>window.GUILD_BUILD = "v350";</script>
+<script src="vault.js?v=350"></script>
+<script src="voice.js?v=350"></script>
+<script src="app.js?v=350"></script>
+<script src="call.js?v=350"></script>
+<script src="ui.js?v=350"></script>
+<script src="edit.js?v=350"></script>
+<script src="presets.js?v=350"></script>
+<script src="effects.js?v=350"></script>
+<script src="render.js?v=350"></script>
+<script src="timeline.js?v=350"></script>
+<script src="react.js?v=350"></script>
   <!-- a call that is still running has to be visible from anywhere in the app -->
   <div class="callbar" id="callBar" hidden>
-    <img id="callBarImg" src="anvil-hi.webp?v=349" alt="">
+    <img id="callBarImg" src="anvil-hi.webp?v=350" alt="">
     <span class="cbTxt"><b id="callBarWho">Anvil</b><i id="callBarTime">Call live</i></span>
     <button type="button" id="callBarBack">Wapas</button>
     <button type="button" class="cbEnd" id="callBarEnd" aria-label="End call">End</button>
