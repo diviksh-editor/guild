@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Guild · Gmail padho</title>
 <meta name="theme-color" content="#f7f5f2">
-<link rel="stylesheet" href="light.css?v=349">
+<link rel="stylesheet" href="light.css?v=350">
 <style>
   [hidden] { display: none !important; }
   .mailwrap { padding: 14px 16px 96px; }
@@ -42,7 +42,19 @@
 </header>
 
 <div class="mailwrap">
-  <div class="mailcard">
+  <div class="mailcard" id="setup">
+    <h2>Set up once</h2>
+    <p>Two things, kept on this device only and never written into this page: the Google client id from your own Cloud project, and the one address this page may read.</p>
+    <div class="msearch">
+      <input id="cfgClient" type="text" placeholder="Google client id" autocomplete="off" spellcheck="false">
+    </div>
+    <div class="msearch">
+      <input id="cfgOwner" type="email" placeholder="the one Gmail address allowed" autocomplete="off" spellcheck="false">
+    </div>
+    <button class="gbtn primary" id="cfgSave" type="button">Save on this device</button>
+  </div>
+
+  <div class="mailcard" id="connectCard" hidden>
     <h2>Connect Gmail</h2>
     <p>It asks Google for <b>read</b> access only (gmail.readonly). No permission to send, delete or change mail is requested.</p>
     <div class="who"><span class="dot off" id="dot"></span><span id="whoami">not connected</span></div>
@@ -66,9 +78,16 @@
 (function () {
   'use strict';
   /* Public values only. Client secret is never used in this flow. */
-  var CLIENT_ID = '485954394325-qe74fqk9qvhqoqj28uil1v6g88n1rne6.apps.googleusercontent.com';
+  /* Nothing about him is written in this file. The client id and the one address this
+     page may read are typed here once and kept on this device only. (25 Dec 10:30am) */
+  var CLIENT_ID = '';
   var SCOPE = 'https://www.googleapis.com/auth/gmail.readonly';
-  var ALLOWED = 'jarvis.diviksh@gmail.com';
+  var ALLOWED = '';
+  var CFG = 'guild.gmail.cfg.v1';
+  try {
+    var _c = JSON.parse(localStorage.getItem(CFG) || 'null');
+    if (_c && _c.client) { CLIENT_ID = _c.client; ALLOWED = _c.owner || ''; }
+  } catch (e) {}
   var SS = 'guild.gmail.token';
 
   var $ = function (id) { return document.getElementById(id); };
@@ -95,6 +114,42 @@
     $('connect').hidden = false;
     setState('');
   }
+
+  function showSetup() {
+    var st = document.getElementById('setup');
+    var cc = document.getElementById('connectCard');
+    if (st) st.hidden = !!CLIENT_ID;
+    if (cc) cc.hidden = !CLIENT_ID;
+    var ci = document.getElementById('cfgClient');
+    var oi = document.getElementById('cfgOwner');
+    if (ci && !ci.value) ci.value = CLIENT_ID;
+    if (oi && !oi.value) oi.value = ALLOWED;
+  }
+
+  (function wireSetup() {
+    var btn = document.getElementById('cfgSave');
+    if (!btn) return;
+    btn.addEventListener('click', function () {
+      var ci = document.getElementById('cfgClient');
+      var oi = document.getElementById('cfgOwner');
+      var client = ci ? ci.value.trim() : '';
+      var owner = oi ? oi.value.trim() : '';
+      if (!client || !/\.apps\.googleusercontent\.com$/.test(client)) {
+        setState('<div class="warn">That does not look like a Google client id. It ends with .apps.googleusercontent.com.</div>');
+        return;
+      }
+      if (!owner || owner.indexOf('@') < 0) {
+        setState('<div class="warn">Type the Gmail address this page may read.</div>');
+        return;
+      }
+      CLIENT_ID = client;
+      ALLOWED = owner;
+      try { localStorage.setItem(CFG, JSON.stringify({ client: client, owner: owner })); } catch (e) {}
+      showSetup();
+      setState('');
+    });
+  })();
+  showSetup();
 
   function api(path) {
     return fetch('https://gmail.googleapis.com/gmail/v1/' + path, {
