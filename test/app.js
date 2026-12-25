@@ -5825,7 +5825,7 @@
 
   /* the hash file can be swapped without touching the bundle */
   function loadGate() {
-    return fetch('data/gate.json?t=' + Date.now(), { cache: 'no-store' })
+    return fetch('/guild/test/data/gate.json?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         if (j && j.salt && j.hash) { gateSalt = String(j.salt); GATE_HASH = String(j.hash); }
