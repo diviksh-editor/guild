@@ -312,6 +312,14 @@ body {
   transition: border-color 150ms var(--ease);
 }
 .paste:focus { border-color: rgba(22,19,15,0.6); }
+/* A long press on a message belongs to the app, not to the browser. Without this,
+   Chrome's own callout (Copy / Select all / Web search / Share) wins the gesture and
+   the app's menu never appears - which is exactly what happened on his phone.
+   Inputs, code and anything he might genuinely want to copy stay selectable, and the
+   app's own menu offers "Select text" for a deliberate selection. */
+.msg, .msg * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.msg input, .msg textarea, .msg code, .msg pre, .msg a { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.msg.pickable, .msg.pickable * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 .paste-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 9px 0 16px; }
 /* Options must fit a 360px phone. Three side by side do not: "Story / voiceover wala"
    already wraps to three lines at his width, so the row is at its limit. On a narrow
