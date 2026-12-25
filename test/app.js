@@ -6307,7 +6307,14 @@
       }
       function open() {
         var v = window.GuildVault;
-        return !v || !v.isUnlocked || v.isUnlocked();
+        if (!v || !v.isUnlocked) return true;
+        if (v.isUnlocked()) return true;
+        /* No vault blob yet means this device has never had a passcode, so there is
+           nothing to unlock and the three questions must not wait for one. Driven 26 Dec:
+           on a cleared profile the wizard never appeared because isUnlocked() stayed
+           false with no vault to open. */
+        try { if (!localStorage.getItem('guild.vault.v1')) return true; } catch (e) { return true; }
+        return false;
       }
       function val(id) { var e = document.getElementById(id); return (e && e.value || '').trim(); }
       /* Reference videos: the file itself, kept on this phone in IndexedDB so the agents
