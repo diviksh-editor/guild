@@ -100,7 +100,7 @@
     var base = (block && block.color) || cap.color || '#FFFFFF';
     var hi = (block && block.highlight) || cap.highlight || base;
     var U = W2 / 1080;
-    var size = Math.round((cap.size || 72) * U);
+    var size = Math.round((cap.size || 72) * U * (block && block.scale ? Math.max(0.5, Math.min(2, +block.scale)) : 1));
     var font = look.font || 'Inter, sans-serif';
     var weight = look.weight || 700;
     var style = look.italic ? 'italic ' : '';
@@ -166,7 +166,11 @@
       return 0.9 + 0.1 * easeOut((p2 - 0.8) / 0.2);
     }
     var lh = size * 1.16;
-    var topY = H2 * (cap.position === 'top' ? 0.18 : (cap.position === 'center' ? 0.5 : 0.78));
+    /* a caption can carry its own place on the frame and its own size, so one
+       line can sit high and big while the next sits low, instead of one setting
+       for every caption in the cut (CapCut: each caption edited on its own) */
+    var cpos = (block && block.pos) || cap.position;
+    var topY = H2 * (cpos === 'top' ? 0.18 : (cpos === 'center' ? 0.5 : 0.78));
     var showAll = !!cap.showAll;
     var per = block.dur / lines.length;
     var li0 = showAll ? 0 : Math.min(lines.length - 1, Math.max(0, Math.floor((t2 - block.start) / Math.max(0.001, per))));
