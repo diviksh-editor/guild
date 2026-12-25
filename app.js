@@ -5611,8 +5611,17 @@
       try { if (localStorage.getItem(ME)) return; } catch (e) {}
       var n = document.getElementById('wName'), m = document.getElementById('wMail'),
           w = document.getElementById('wWhat'), go = document.getElementById('wGo');
-      wl.hidden = false;
-      document.body.classList.add('welcome-open');
+      /* the lock screen owns the first screen: the three questions wait until the
+         vault is open, so a fresh install is never two gates stacked on each other */
+      function show() {
+        wl.hidden = false;
+        document.body.classList.add('welcome-open');
+        if (n) { try { n.focus(); } catch (e) {} }
+      }
+      function open() {
+        var v = window.GuildVault;
+        return !v || !v.isUnlocked || v.isUnlocked();
+      }
       function save() {
         var me = {
           name: (n && n.value || '').trim(),
@@ -5632,7 +5641,13 @@
         document.body.classList.remove('welcome-open');
       }
       if (go) go.addEventListener('click', save);
-      if (n) { try { n.focus(); } catch (e) {} }
+      if (open()) { show(); return; }
+      var tries = 0;
+      var tick = setInterval(function () {
+        tries++;
+        if (open()) { clearInterval(tick); show(); }
+        else if (tries > 600) clearInterval(tick);
+      }, 400);
     })();
 
     document.addEventListener('keydown', function (e) {
