@@ -1390,6 +1390,7 @@
     var stepHint = namedStep(job);
     return apiChat(cfg, [
       { role: 'system', content: identityFor('anvil') + '\n' + HEAD_SYS + '\n' + langLineFor(job)
+        + (threadHistory(10) ? ('\nThe thread so far, oldest first. Everything he already said is here; do not ask for it again.\n' + threadHistory(10)) : '')
         + (stepHint ? ('\nHe named the step he wants: ' + stepHint + '. Plan that step and the ones it truly needs, and do not swap it for another kind of work.') : '') },
       { role: 'user', content: 'JOB: ' + job }
     ], { temperature: 0.3, maxTokens: 500, onRetry: retry })
@@ -4049,6 +4050,21 @@
   }
 
   /* --------------------------------------------------------------------- run */
+  /* What has already been said in this thread. Every reply now carries it: he
+     told the app something five minutes earlier in the same thread and it asked
+     him for it again, because each turn was sent with his last line and nothing
+     else. The record is the thread's own messages, oldest first, trimmed per
+     line rather than by dropping the ones that matter. */
+  function threadHistory(max) {
+    var list = (state.messages || []).filter(function (m) {
+      return m && m.text && !m.image && (m.who === 'me' || m.who === 'guild');
+    });
+    return list.slice(-(max || 14)).map(function (m) {
+      var who = m.who === 'me' ? 'He' : (m.label || 'You');
+      return who + ': ' + String(m.text).replace(/\s+/g, ' ').slice(0, 400);
+    }).join('\n');
+  }
+
   function deskWho() {
     var n = document.getElementById('deskName');
     var t = n && n.textContent ? n.textContent.trim() : '';
@@ -4900,7 +4916,10 @@
           status(PROVIDERS[p].label + ' limit: waiting ' + sec + 's…', 'work');
         }).then(function (r) { sayAnswer(String((r && r.answer) || '')); });
       }
-      var sys = identityFor(whoId) + ' He is talking to you directly. Answer in one or two short sentences. No preamble, no lists, no mention of steps, plans, workers or checking. ' + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '');
+      var hist = threadHistory(14);
+      var sys = identityFor(whoId) + ' He is talking to you directly. Answer in one or two short sentences. No preamble, no lists, no mention of steps, plans, workers or checking. '
+        + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '')
+        + (hist ? (' This is the thread so far, oldest first. Use it: never ask again for something he already said here, and when he told you to choose, choose.\n' + hist) : '');
       var wantLib = STATUS_AGENTS[whoId] && videoAsk(job);
       var prep = wantLib ? loadVideos().then(function (j) { return ' ' + videosFacts(j, job); }) : Promise.resolve('');
       return prep.then(function (extra) {
