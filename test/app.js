@@ -4904,8 +4904,11 @@
       /* A question or a courtesy is answered, even if a word in it happened to land in a
          slot: driven 25 Dec, "kya kar sakte ho" was taken as a slot answer and the app just
          repeated the language question. Anything a question line filled is undone. */
+      /* A question mark, a short meta question, or a courtesy. It must NOT be "starts with
+         why/how/what": driven 25 Dec, the topic "why sleep matters" was treated as a question
+         and its own subject was thrown away. */
       var isQorThanks = /\?\s*$/.test(text)
-        || /^(what|how|why|when|where|who|which|kya|kaise|kyun|kaun|can|could|do|does)\b/i.test(text)
+        || /^(kya kar sakte ho|what can you do|who are you|what is this|what is guild|kaise kaam karta hai|help me)\b/i.test(text)
         || /^(thanks|thank you|thx|ok|okay|cool|hmm|nice)\b/i.test(text);
       if (isQorThanks) {
         state.slots = JSON.parse(beforeSlots || '{}');
