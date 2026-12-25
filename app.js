@@ -2302,13 +2302,90 @@
     return 0;
   }
 
+  /* ---- voiceover audio lives in IndexedDB, never in localStorage ----------
+     A 60-second WAV is about 5 MB, and localStorage is about 5 MB for the whole
+     origin and is shared with the threads: one voiceover could fill it and take the
+     messages down with it. IndexedDB has room, and a quota failure there does not
+     destroy the thread. The message keeps a reference, not the audio. */
+  var VO_DB = 'guild.voice.v1', VO_STORE = 'audio', VO_RUNNING = false;
+  function voDb() {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open(VO_DB, 1);
+      r.onupgradeneeded = function () { try { r.result.createObjectStore(VO_STORE); } catch (e) {} };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+  function voPut(id, blob) {
+    return voDb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(VO_STORE, 'readwrite');
+        tx.objectStore(VO_STORE).put(blob, id);
+        tx.oncomplete = function () { res(id); };
+        tx.onerror = function () { rej(tx.error); };
+      });
+    });
+  }
+  function voGet(id) {
+    return voDb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var tx = db.transaction(VO_STORE, 'readonly');
+        var q = tx.objectStore(VO_STORE).get(id);
+        q.onsuccess = function () { res(q.result || null); };
+        q.onerror = function () { rej(q.error); };
+      });
+    });
+  }
+  window.GuildVoStore = { put: voPut, get: voGet };
+
+  /* the last voiceover in this thread, if any: if one exists the button must not
+     spend another generation */
+  function lastVoiceover() {
+    var arr = state.messages || [];
+    for (var i = arr.length - 1; i >= 0; i--) {
+      var m = arr[i];
+      if (m && m.kind === 'audio' && m.audio) return m;
+      if (m && m.who === 'me') break;
+    }
+    return null;
+  }
+
+  /* one failure, one message: if the thread already ends with this sentence, do not
+     stack an identical copy - that is how three presses became three error lines */
+  function sayOnceInThread(text, label) {
+    var arr = state.messages || [];
+    for (var i = arr.length - 1; i >= 0; i--) {
+      var m = arr[i];
+      if (!m || m.kind === 'typing') continue;
+      if (m.who === 'guild' && String(m.text || '').trim() === String(text || '').trim()) return false;
+      break;
+    }
+    addMsg({ who: 'guild', label: label || deskWho(), text: text, err: true });
+    return true;
+  }
+
   function runVoiceover(text, label) {
     var who = label || (typeof deskWho === 'function' ? deskWho() : 'Guild');
+    /* One press, one generation. Without this the first press gave no visible change,
+       he pressed again, and three presses spent the whole cap. */
+    if (VO_RUNNING) { toast('Voiceover ban raha hai — ruko.'); return; }
+    var had = lastVoiceover();
+    if (had) {
+      toast('Is chat mein voiceover pehle se hai — neeche play karo. Naya chahiye to pehle wala delete karo.');
+      return;
+    }
+    VO_RUNNING = true;
+    try { document.body.classList.add('vo-running'); } catch (e) {}
+    function doneVo() {
+      VO_RUNNING = false;
+      try { document.body.classList.remove('vo-running'); } catch (e) {}
+    }
     var cfg = providerCfg('gemini');
     if (!cfg || !cfg.key) {
       /* no key: the spoken version is made by the render service with the rest
          of the video, so point him there instead of asking for a key */
       addMsg({ who: 'guild', label: who, text: 'Awaaz wala version render machine banata hai. Export dabao, poora video script aur voiceover ke saath ban jayega.' });
+      doneVo();
       return;
     }
     var key = ttsProjectKey();
@@ -2316,11 +2393,13 @@
     var spoken = spokenOnly(text);
     if (!spoken) {
       addMsg({ who: 'guild', label: who, text: 'Is script mein bolne wali line nahi mili, sirf directions hain. Awaaz nahi banayi.', err: true });
+      doneVo();
       return;
     }
     var chunks = ttsChunks(spoken, TTS.max);
-    if (!chunks.length) return;
+    if (!chunks.length) { doneVo(); return; }
     var typing = addMsg({ who: 'guild', label: who, kind: 'typing' }, { transient: true });
+    void sayOnceInThread;
     var parts = [];
     function next(i) {
       if (i >= chunks.length) return Promise.resolve();
@@ -2333,13 +2412,20 @@
       if (typing && typing.parentNode) typing.parentNode.removeChild(typing);
       ttsSaveVoice(key, voice);
       var blob = wavBlob(parts);
-      var url = URL.createObjectURL(blob);
       var stamp = new Date().toISOString().slice(0, 16).replace(/[:T]/g, '-');
       var secs = Math.round(parts.reduce(function (n, p) { return n + p.data.length; }, 0) / (TTS_RATE * 2));
-      addMsg({
-        who: 'guild', label: '', kind: 'audio', text: '',
-        audio: { url: url, name: 'voiceover-' + stamp + '.wav', voice: voice, seconds: secs }
-      }, { transient: true });
+      var voId = 'vo' + Date.now().toString(36);
+      var url = URL.createObjectURL(blob);
+      /* stored, not transient: a voiceover he made is part of the chat and must
+         survive opening another chat and coming back. The audio itself goes to
+         IndexedDB; the message keeps the reference plus a live URL for this page. */
+      voPut(voId, blob).catch(function () {}).then(function () {
+        addMsg({
+          who: 'guild', label: '', kind: 'audio', text: '',
+          audio: { id: voId, url: url, name: 'voiceover-' + stamp + '.wav', voice: voice, seconds: secs }
+        });
+        doneVo();
+      });
       /* the length it was asked for and the length it got, said out loud when
          they disagree: never hand him a 2:37 for a 1:45 without a word */
       var target = briefSeconds();
@@ -2954,7 +3040,9 @@
       rec.ts = rec.ts || Date.now();
       rec.id = rec.id || ('m' + rec.ts.toString(36) + Math.floor(Math.random() * 900 + 100).toString(36));
       state.messages.push(rec);
-      if (state.messages.length > 60) state.messages = state.messages.slice(-60);
+      /* His messages are never dropped. The old code cut the thread to 60 by
+         replacing the array, which silently deleted older messages from memory and
+         from storage. Nothing he wrote disappears unless he deletes it. */
       saveThreads();
     }
     var node = buildMsg(rec);
@@ -3400,17 +3488,31 @@
         wrap.appendChild(yrow);
       }
     }
-    if (rec.audio && rec.audio.url) {
+    if (rec.audio && !rec.audio.url && rec.audio.id) {
+      /* after a reload the blob URL is dead: bring the audio back out of IndexedDB */
+      rec.audio.url = 'pending:' + rec.audio.id;
+      voGet(rec.audio.id).then(function (blob) {
+        if (!blob) return;
+        rec.audio.url = URL.createObjectURL(blob);
+        var dead = wrap.querySelector('audio[data-void]');
+        if (dead) dead.src = rec.audio.url;
+        var dl2 = wrap.querySelector('a[data-void]');
+        if (dl2) dl2.href = rec.audio.url;
+      }).catch(function () {});
+    }
+    if (rec.audio && (rec.audio.url || rec.audio.id)) {
       var afig = document.createElement('figure');
       afig.className = 'gen';
       var au = document.createElement('audio');
       au.controls = true;
       au.preload = 'metadata';
-      au.src = safeUrl(rec.audio.url);
+      au.setAttribute('data-void', '1');
+      au.src = /^pending:/.test(String(rec.audio.url || '')) ? '' : safeUrl(rec.audio.url);
       afig.appendChild(au);
       var dl = document.createElement('a');
       dl.className = 'btn ghost small';
-      dl.href = safeUrl(rec.audio.url);
+      dl.setAttribute('data-void', '1');
+      dl.href = /^pending:/.test(String(rec.audio.url || '')) ? '#' : safeUrl(rec.audio.url);
       dl.download = rec.audio.name || 'voiceover.wav';
       dl.textContent = 'Download';
       afig.appendChild(dl);
