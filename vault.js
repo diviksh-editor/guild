@@ -229,7 +229,7 @@
     var fg = wrap.querySelector('#gvForgot');
     if (fg) fg.addEventListener('click', function (e) {
       e.preventDefault();
-      var ok = window.confirm('Passcode recover nahi hota. Aage badhne ka ek hi raasta hai: sab data mita kar naya passcode set karna. Data wapas nahi aayega. Aage badhein?');
+      var ok = window.confirm('A passcode cannot be recovered. The only way forward is to erase everything and set a new one. The data will not come back. Continue?');
       if (ok) window.GuildVault.wipe();
     });
     setTimeout(function () { if (ins[0]) ins[0].focus(); }, 50);
@@ -242,14 +242,14 @@
     paint(
       '<div class="vbox">'
       + '<h1>Guild lock</h1>'
-      + '<p>Ek passcode set karo. Tumhara data, threads, settings aur API keys, sab isi se encrypted rahega.</p>'
+      + '<p>Set a passcode. Your data, threads, settings and API keys stay encrypted with it.</p>'
       + '<input type="password" autocomplete="new-password" inputmode="text" placeholder="Naya passcode" data-k="p1">'
       + '<input type="password" autocomplete="new-password" inputmode="text" placeholder="Wahi passcode dobara" data-k="p2">'
       + '<div class="verr"></div>'
-      + '<button type="button">Lock karo aur shuru karo</button>'
+      + '<button type="button">Lock and start</button>'
       + '<ul>'
-      + '<li>Passcode bhool gaya to data wapas nahi aayega. Koi recover nahi kar sakta, main bhi nahi.</li>'
-      + '<li>Yeh data ko phone par encrypted rakhta hai. Phone khula ho ya browser mein koi extension chal raha ho, us se yeh nahi bachata.</li>'
+      + '<li>If you forget the passcode the data does not come back. Nobody can recover it, not even me.</li>'
+      + '<li>This keeps the data encrypted on the phone. It does not protect against a phone that is already unlocked, or an extension running in the browser.</li>'
       + '<li>Passcode kahin save nahi hota, sirf usse bani key.</li>'
       + '</ul>'
       + '</div>'
@@ -261,14 +261,14 @@
     paint(
       '<div class="vbox">'
       + '<h1>Passcode daalo</h1>'
-      + '<p>Guild ka data encrypted hai. Passcode ke bina kuch nahi khulta.</p>'
+      + '<p>Guild data is encrypted. Nothing opens without the passcode.</p>'
       + '<input type="password" autocomplete="current-password" inputmode="text" placeholder="Passcode" data-k="p1">'
       + '<div class="verr"></div>'
       + '<button type="button">Kholo</button>'
       + '<p class="vsmall" style="margin-top:12px"><a href="#" id="gvForgot" style="color:#16130f">Passcode bhool gaya?</a></p>'
       + '<ul>'
-      + '<li>Passcode bhool gaya to data wapas nahi aayega. Koi recover nahi kar sakta, main bhi nahi.</li>'
-      + '<li>Yeh data ko phone par encrypted rakhta hai. Phone khula ho ya browser mein koi extension chal raha ho, us se yeh nahi bachata.</li>'
+      + '<li>If you forget the passcode the data does not come back. Nobody can recover it, not even me.</li>'
+      + '<li>This keeps the data encrypted on the phone. It does not protect against a phone that is already unlocked, or an extension running in the browser.</li>'
       + '</ul>'
       + '</div>'
     );
@@ -277,8 +277,8 @@
   function screenNoCrypto() {
     paint(
       '<div class="vbox">'
-      + '<h1>Yeh browser encryption nahi kar sakta</h1>'
-      + '<p>Guild ka data encrypted hai, aur is browser mein WebCrypto (crypto.subtle) nahi hai. Isi liye main app nahi khol raha. Chrome ya Safari mein https par kholo.</p>'
+      + '<h1>This browser cannot encrypt</h1>'
+      + '<p>Guild data is encrypted, and this browser has no WebCrypto (crypto.subtle). That is why the app is not opening. Open it in Chrome or Safari over https.</p>'
       + '</div>'
     );
   }
@@ -293,12 +293,12 @@
     var p2 = box.querySelector('[data-k="p2"]');
     var btn = box.querySelector('button');
     var v1 = p1 ? p1.value : '';
-    if (!v1 || v1.length < 6) { fail('Passcode kam se kam 6 character ka rakho.'); return; }
+    if (!v1 || v1.length < 6) { fail('Keep the passcode at least 6 characters.'); return; }
     if (btn) btn.disabled = true;
     fail('');
 
     if (mode === 'setup') {
-      if (!p2 || p2.value !== v1) { if (btn) btn.disabled = false; fail('Dono passcode same nahi hain.'); return; }
+      if (!p2 || p2.value !== v1) { if (btn) btn.disabled = false; fail('The two passcodes do not match.'); return; }
       var salt = rand(SALT_BYTES);
       derive(v1, salt, ITER).then(function (k) {
         ckey = k; meta = { iter: ITER, salt: salt };
@@ -313,7 +313,7 @@
       }).catch(function (e) {
         unlocked = false; ckey = null;
         if (btn) btn.disabled = false;
-        fail('Lock nahi bana: ' + ((e && e.message) || 'error'));
+        fail('The lock was not made: ' + ((e && e.message) || 'error'));
       });
       return;
     }
@@ -321,7 +321,7 @@
     /* unlock */
     var blob;
     try { blob = JSON.parse(window.localStorage.getItem(BLOB) || 'null'); } catch (e) { blob = null; }
-    if (!blob || !blob.ct) { if (btn) btn.disabled = false; fail('Vault mila nahi. Page dobara kholo.'); return; }
+    if (!blob || !blob.ct) { if (btn) btn.disabled = false; fail('The vault was not found. Open the page again.'); return; }
     derive(v1, unb64(blob.salt), blob.iter || ITER).then(function (k) {
       return subtle.decrypt({ name: 'AES-GCM', iv: unb64(blob.iv) }, k, unb64(blob.ct)).then(function (plain) {
         var obj = JSON.parse(dec(plain));
@@ -339,7 +339,7 @@
       /* a wrong passcode fails the GCM tag: nothing is decrypted, nothing is shown */
       unlocked = false; ckey = null; mem = {};
       if (btn) btn.disabled = false;
-      fail('Galat passcode. Data nahi khula.');
+      fail('Wrong passcode. The data did not open.');
     });
   }
 
