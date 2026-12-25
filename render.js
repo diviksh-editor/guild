@@ -9,7 +9,7 @@
    clear message instead of letting the tab die. */
 (function () {
   'use strict';
-  var W = 0, H = 0, fps = 30, dur = 0, baseSize = [1080, 1920];
+  var W = 0, H = 0, fps = 30, dur = 0, baseSize = [1080, 1920], capH = 1920;
   var canvas, ctx, rec, chunks = [], raf = 0, t0 = 0, running = false;
   var drawn = 0, drawMs = 0, worstMs = 0;
   var imgs = {}, videos = [], audioCtx = null, audioNodes = [], sheet = null;
@@ -873,7 +873,7 @@
            a phone from dying mid-render. It is a setting now (Settings -> Export size),
            1080x1920 by default, because 540 cannot be posted anywhere. If his phone
            stutters on a long cut, the smaller sizes are one tap away. */
-        var capH = 1920;
+        capH = 1920;
         try { capH = parseInt(localStorage.getItem('guild.export.cap'), 10) || 1920; } catch (e) {}
         baseSize = size;
         var scale = Math.min(1, capH / size[1]);
