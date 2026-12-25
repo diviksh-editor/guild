@@ -757,6 +757,20 @@
       if (audioCtx && audioNodes.length) {
         var dest = audioCtx.createMediaStreamDestination();
         audioNodes.forEach(function (n) { try { n.connect(dest); } catch (e) {} });
+        /* A live, silent source keeps the audio track producing buffers. Found by
+           instrumenting the recorder (25 Dec): on a second render in one session the
+           decoded sources delivered nothing, the destination went silent, and
+           MediaRecorder wrote ZERO bytes for the whole file even though the video
+           track was fine. With a live source on the destination the same second
+           render wrote 2.35 MB with sound. Gain is 0, so nothing is heard. */
+        try {
+          var keep = audioCtx.createConstantSource ? audioCtx.createConstantSource() : audioCtx.createOscillator();
+          var kg = audioCtx.createGain();
+          kg.gain.value = 0;
+          keep.connect(kg); kg.connect(dest);
+          if (keep.start) { try { keep.start(); } catch (e) {} }
+          audioNodes.push({ connect: function () {}, start: function () {}, stop: function () { try { keep.stop(); } catch (e) {} } });
+        } catch (e) { /* no keeper: the old behaviour, still works on the first render */ }
         aTracks = dest.stream.getAudioTracks();
       }
       /* both tracks into ONE stream. Adding an audio track onto a canvas capture
