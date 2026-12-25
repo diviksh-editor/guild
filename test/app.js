@@ -4847,6 +4847,13 @@
         text: 'Okay - stopped. Say the word when you want to pick this up again.' });
       return { handled: true };
     }
+    /* A bare no with nothing pending is not a job: answer it, never run it. Driven 25 Dec:
+       "no" on a fresh page started a run ("Fine - style clean aur simple..."). */
+    if (!state.lastQ && !state.offer && (F.isNo(text) || (STOPW.test(text) && text.split(/\s+/).length <= 4))) {
+      addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+        text: 'Okay - nothing is running. Tell me what to make when you are ready.' });
+      return { handled: true };
+    }
     var intent = F.detectIntent(text);
     /* A new job typed while a question is open is a NEW request, never the answer to
        the question. Driven 25 Dec: "make the video now" became the script's topic.
