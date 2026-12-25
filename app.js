@@ -2823,9 +2823,9 @@
       face.appendChild(img);
       if (on && w.wired) { var dot = document.createElement('i'); dot.className = 'rdot'; face.appendChild(dot); }
 
-      var tag = document.createElement('span'); tag.className = 'tag';
-      tag.textContent = w.wired ? 'ready' : ((w.needs || 'engine') + ' not connected');
-      row.appendChild(tag);
+      /* the "ready" label is gone from every row (25 Dec 10:22am). Nothing takes its
+         place: the row is the robot, the name, the last line and the time. An agent that
+         still needs a key says so when he taps it, which is where he can act on it. */
       var main = document.createElement('span'); main.className = 'rmain';
       var nm = document.createElement('span'); nm.className = 'rname'; nm.textContent = w.name;
       var pv = document.createElement('span'); pv.className = 'rprev';
