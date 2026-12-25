@@ -663,6 +663,24 @@
 
   /* when every route has failed, say WHICH route and WHY, in one line he can act on.
      "jawab nahi aa paya" on its own tells him nothing (25 Dec 10:42am). */
+  /* the provider's error is often a JSON blob: say the reason in his words and
+     never paste the blob into the thread (25 Dec 10:47am) */
+  function sayWhy(t) {
+    var s = String(t || '').trim();
+    try {
+      var j = JSON.parse(s);
+      var e = Array.isArray(j) ? (j[0] && (j[0].error || j[0])) : (j.error || null);
+      if (e) s = String(e.message || e.status || e);
+    } catch (_) {}
+    s = s.replace(/[{}[\]"]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!s) return '';
+    if (/pass a valid api key|api key not valid|api key is invalid|invalid api key|incorrect api key|invalid_api_key|api_key_invalid|unauthori|forbidden|permission denied/i.test(s)) return 'key galat hai ya band ho gayi';
+    if (/quota|exceeded|rate limit|too many requests/i.test(s)) return 'limit khatam';
+    if (/not found|no such model|unsupported|does not exist/i.test(s)) return 'model is naam se nahi mila';
+    if (/failed to fetch|network|cors|timed out/i.test(s)) return 'pahunch nahi paya';
+    return s.length > 90 ? s.slice(0, 90).trim() + '...' : s;
+  }
+
   function failLine(tried) {
     var bits = (tried || []).map(function (t) {
       var word = t.kind === 'key' ? 'key reject hui'
@@ -753,7 +771,7 @@
           window.__saidKey = window.__saidKey || {};
           if (!window.__saidKey[c.id]) {
             window.__saidKey[c.id] = 1;
-            shiftLine(lbl + ' ki key kaam nahi kar rahi: ' + (pm || 'provider ne accept nahi ki') + '. Doosre route se jawab aa raha hai.');
+            shiftLine(lbl + ' ki key kaam nahi kar rahi: ' + (sayWhy(pm) || 'provider ne accept nahi ki') + '. Doosre route se jawab aa raha hai.');
           }
         } else if (kind === 'net') {
           window.__saidNet = window.__saidNet || {};
@@ -847,7 +865,8 @@
         var data = null;
         try { data = JSON.parse(txt); } catch (e) { data = null; }
         if (!res.ok) {
-          var m = data && data.error && (data.error.message || data.error);
+          var de = data && (Array.isArray(data) ? (data[0] && data[0].error) : data.error);
+          var m = de && (de.message || de);
           if (m && typeof m !== 'string') m = JSON.stringify(m).slice(0, 180);
           var err = new Error(String(m || txt.slice(0, 180) || 'HTTP ' + res.status));
           err.status = res.status;
@@ -2618,7 +2637,7 @@
     if (!state.keys[id]) return 'key nahi hai';
     if (st === 'ok') return 'chal rahi hai';
     if (st === 'limit') return 'limit khatam - chalegi nahi jab tak limit reset na ho';
-    if (st === 'key') return 'key reject hui: ' + (msg || 'provider ne accept nahi ki');
+    if (st === 'key') return 'key reject hui: ' + (sayWhy(msg) || 'provider ne accept nahi ki');
     if (st === 'net') return 'pahunch nahi paya: ' + (msg || 'provider jawab nahi de raha');
     return 'saved hai, check nahi hui';
   }
