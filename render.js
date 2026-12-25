@@ -560,7 +560,8 @@
         if (canvas) { canvas.width = W; canvas.height = H; try { drawFrame(0); } catch (e) {} }
         info.textContent = dur.toFixed(1) + 's at ' + W + 'x' + H + ', ' + fps + ' fps';
         Array.prototype.forEach.call(row.querySelectorAll('[data-cap]'), function (b) {
-          b.classList.toggle('on', parseInt(b.getAttribute('data-cap'), 10) === cap);
+          b.classList.remove('on');
+          if (parseInt(b.getAttribute('data-cap'), 10) === cap) b.classList.add('on');
         });
       }
       [[854, '480x854'], [960, '540x960'], [1280, '720x1280'], [1920, '1080x1920']].forEach(function (o) {
@@ -575,7 +576,8 @@
       var eta = el('p', 'rdline', 'About ' + fmt(estimate()) + ' on this phone. It renders as it plays, so a ' + fmt(dur) + ' cut takes a little longer than that.');
       box.appendChild(eta);
       Array.prototype.forEach.call(row.querySelectorAll('[data-cap]'), function (b) {
-        b.classList.toggle('on', parseInt(b.getAttribute('data-cap'), 10) === capH);
+        b.classList.remove('on');
+        if (parseInt(b.getAttribute('data-cap'), 10) === capH) b.classList.add('on');
       });
       var small = el('button', 'btn wide', 'Start render');
       small.type = 'button';
