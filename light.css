@@ -1095,3 +1095,21 @@ body.sheet-open { overflow: hidden; }
 .abclear { margin: 8px 0 0; padding: 8px 12px; font: 600 12px/1 Inter, sans-serif;
   border: 1px solid rgba(22,19,15,0.25); border-radius: 10px; background: transparent; color: #16130f; }
 .abclear:active { background: rgba(22,19,15,0.06); }
+
+/* first run: three answers, once, on a clean white page. Nothing else is shown
+   until it is done, and the answers never leave this phone. */
+.welcome { position: fixed; inset: 0; z-index: 2147483001; background: #fff;
+  display: flex; align-items: center; justify-content: center; padding: 24px 18px; }
+.welcome[hidden] { display: none !important; }
+body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-events: none; }
+.wl-body { width: 100%; max-width: 380px; }
+.wl-mark { font-size: 12px; font-weight: 600; letter-spacing: .10em; text-transform: uppercase;
+  color: #8d877f; margin: 0 0 16px; }
+.wl-h { font-size: 26px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 6px; color: #16130f; }
+.wl-lede { font-size: 13.5px; line-height: 1.5; color: #6b6660; margin: 0 0 10px; }
+.wl-l { display: block; font-size: 12.5px; font-weight: 600; color: #16130f; margin: 16px 0 6px; }
+.wl-in { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 12px 14px;
+  border: 1px solid #e6e1da; border-radius: 12px; background: #fff; color: #16130f; }
+.wl-in:focus { outline: none; border-color: #16130f; }
+.wl-go { width: 100%; margin-top: 24px; padding: 14px; border: 0; border-radius: 12px;
+  background: #16130f; color: #fff; font: inherit; font-size: 15px; font-weight: 600; }
