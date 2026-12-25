@@ -1401,6 +1401,21 @@
     ], { temperature: 0.3, maxTokens: 500, onRetry: retry })
       .then(function (text) {
         steps = parsePlan(text) || fallbackPlan(job);
+        /* The plan is the model's, and twice tonight it left the writer out of a
+           script job - a plan with research and a check and no one to write. The
+           writer is put back here, in code, because a plan that cannot produce the
+           deliverable is not a plan. */
+        if (steps && steps.length && /\b(script|scripts|reel|video|shayari|monologue|voiceover|voice-over|copy)\b/i.test(String(job))) {
+          var hasQuill = false;
+          for (var sq = 0; sq < steps.length; sq++) { if (steps[sq] && steps[sq].agent === 'quill') { hasQuill = true; break; } }
+          if (!hasQuill) {
+            var at = steps.length;
+            for (var sa = 0; sa < steps.length; sa++) {
+              if (steps[sa] && (steps[sa].agent === 'assay' || steps[sa].agent === 'check')) { at = sa; break; }
+            }
+            steps.splice(at, 0, { agent: 'quill', goal: 'Write the script for this job, with a beginning, middle and end: ' + String(job).slice(0, 140) });
+          }
+        }
         emit({ type: 'plan', steps: steps });
         return steps.reduce(function (chain, step, index) {
           return chain.then(function () {
