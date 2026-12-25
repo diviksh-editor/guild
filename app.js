@@ -3065,10 +3065,25 @@
       if (sheet.parentNode) sheet.parentNode.removeChild(sheet);
       toast('Message hat gaya');
     });
+    /* deliberate selection lives here, behind an explicit choice, instead of the
+       browser taking the long press */
+    var selB = document.createElement('button');
+    selB.type = 'button'; selB.className = 'btn ghost'; selB.textContent = 'Select text';
+    selB.addEventListener('click', function () {
+      try {
+        node.classList.add('pickable');
+        var r = document.createRange();
+        r.selectNodeContents(node);
+        var sel = window.getSelection();
+        sel.removeAllRanges(); sel.addRange(r);
+        toast('Text select ho gaya - copy dabao.');
+      } catch (e) { toast('Select nahi ho paya.'); }
+      if (sheet.parentNode) sheet.parentNode.removeChild(sheet);
+    });
     var cancelB = document.createElement('button');
     cancelB.type = 'button'; cancelB.className = 'btn ghost'; cancelB.textContent = 'Cancel';
     cancelB.addEventListener('click', function () { if (sheet.parentNode) sheet.parentNode.removeChild(sheet); });
-    sheet.appendChild(copyB); sheet.appendChild(delB); sheet.appendChild(cancelB);
+    sheet.appendChild(copyB); sheet.appendChild(delB); sheet.appendChild(selB); sheet.appendChild(cancelB);
     document.body.appendChild(sheet);
   }
   window.GuildMsgMenu = msgMenu;
