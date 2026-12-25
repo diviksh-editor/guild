@@ -102,10 +102,17 @@
   function fill(slots, text) {
     var out = Object.assign({}, slots || {});
     var t = String(text || '');
-    if (!out.lang) { var l = lang(t); if (l) out.lang = l; }
-    if (!out.secs) { var s = secs(t); if (s) out.secs = s; }
+    /* a language or a length he says now wins over the earlier one: "actually 2
+       minutes" and "make it Hindi" are changes of mind, not noise */
+    var change = /\b(actually|instead|change|make it|kar do|badlo|no wait|rather)\b/i.test(t);
+    var l = lang(t); if (l && (!out.lang || change)) out.lang = l;
+    var s = secs(t); if (s && (!out.secs || change)) out.secs = s;
     if (!out.type) { var ty = type(t); if (ty) out.type = ty; }
-    if (!out.topic) { var tp = topic(t); if (tp) out.topic = tp; }
+    /* A new subject replaces the old one: a slot that is already filled must not
+       swallow his new request and leave the app asking about the old video (driven
+       25 Dec: a new topic was ignored and the app repeated "How long"). */
+    var tp = topic(t);
+    if (tp && tp !== out.topic) out.topic = tp;
     return out;
   }
 
