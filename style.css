@@ -429,3 +429,6 @@ body {
 @font-face{font-family:'GuildScript';src:url('fonts/caveat-700.woff2') format('woff2');font-weight:700;font-display:swap}
 @font-face{font-family:'GuildMono';src:url('fonts/space-mono-700.woff2') format('woff2');font-weight:700;font-display:swap}
 @font-face{font-family:'GuildBebas';src:url('fonts/bebas-neue.woff2') format('woff2');font-weight:400;font-display:swap}
+
+/* the voiceover control shows it is working, and cannot be pressed twice */
+body.vo-running .vbtn, body.vo-running [data-vo] { opacity: 0.55; pointer-events: none; }
