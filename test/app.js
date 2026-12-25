@@ -5207,7 +5207,12 @@
         } else if (ev.type === 'error') {
           dropTyping();
           answerShown = true;
-          addMsg({ who: 'guild', label: who, text: 'Stopped: ' + plainWhy(ev.message), err: true }); deskState('failed');
+          /* when a step already failed, the one summary line at the end says it with the
+             step's name; a second generic "Stopped:" line on top of it is noise */
+          if (!stepFails.length) {
+            addMsg({ who: 'guild', label: who, text: 'Stopped: ' + plainWhy(ev.message), err: true });
+          }
+          deskState('failed');
           if (window.GuildReact) window.GuildReact('anvil', 'sad');
           toast('Stopped: ' + plainWhy(ev.message));
         }
