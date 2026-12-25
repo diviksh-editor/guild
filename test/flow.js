@@ -133,7 +133,29 @@
     return /^\s*(no|nope|nahi|nahin|not now|baad me|baad mein|skip|later)\b/i.test(String(text || ''));
   }
 
-  var API = { detectIntent: detectIntent, fill: fill, missing: missing, question: question,
+  /* The script must be in the language the slot says. English means English: a
+     Devanagari character, or more than a few Hinglish function words, fails it. */
+  var HINGLISH_MARK = /\b(hai|hain|nahi|nahin|kya|kaise|kyun|aap|tum|mera|meri|hum|kar|karo|karta|hota|hogi|hoga|bhi|aur|par|se|ko|ka|ki|ke|ek|yeh|woh|jo|tha|thi|the)\b/gi;
+  function langMatches(text, lang) {
+    var t = String(text || '');
+    if (!t.trim()) return false;
+    var want = String(lang || '').toLowerCase();
+    var devanagari = /[\u0900-\u097F]/.test(t);
+    var marks = (t.match(HINGLISH_MARK) || []).length;
+    var words = t.split(/\s+/).filter(Boolean).length || 1;
+    var hinglishShare = marks / words;
+    if (want === 'english') return !devanagari && hinglishShare < 0.06;
+    if (want === 'hindi') return devanagari || hinglishShare > 0.06;
+    if (want === 'hinglish') return !devanagari || hinglishShare >= 0;
+    return true;
+  }
+  function languageLine(lang) {
+    var l = String(lang || 'English');
+    return 'Write the whole script in ' + l + '. This is absolute: every sentence in ' + l
+      + (l.toLowerCase() === 'english' ? ', with no Hindi or Hinglish words in it at all.' : '.');
+  }
+
+  var API = { detectIntent: detectIntent, langMatches: langMatches, languageLine: languageLine, fill: fill, missing: missing, question: question,
     jobText: jobText, secs: secs, lang: lang, topic: topic, nextStepLine: nextStepLine,
     isYes: isYes, isNo: isNo, QUESTIONS: Q };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
