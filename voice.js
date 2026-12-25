@@ -481,7 +481,7 @@
           setTimeout(function () { try { URL.revokeObjectURL(url); } catch (e) {} }, 500);
           if (err) {
           failed = true; ttsBusy = false; coolDown();
-          sayOnce('groqVoiceFailed', 'Groq ki awaaz abhi nahi chal rahi, isliye phone ki awaaz se bol raha hoon. Key theek hai, awaaz ka model jawab nahi de raha.');
+          sayOnce('groqVoiceFailed', 'The Groq voice is not working right now, so I am speaking with the phone voice. The key is fine; the voice model is not answering.');
           fallbackSynth(text, agentId, onEnd);
           return;
         }
