@@ -971,6 +971,7 @@ body.editing { overflow-x: hidden; }
 .rdsheet { position: absolute; left: 0; right: 0; bottom: 0; max-height: 86%; overflow-y: auto; background: #f7f5f2; border-radius: 18px 18px 0 0; padding: 16px 16px 24px; }
 .rdtitle { margin: 0 0 6px; font: 600 22px/1.1 Inter, sans-serif; color: #16130f; }
 .rdnote { margin: 0 0 12px; font: 400 12px/1.45 Inter, sans-serif; color: #6f6a62; }
+.rdpct { font-size: 34px; font-weight: 600; letter-spacing: -.02em; margin: 2px 0 10px; color: #16130f; }
 .rdline { margin: 8px 0; font: 400 13px/1.45 Inter, sans-serif; color: #16130f; }
 .rdbar { height: 10px; border-radius: 6px; background: #e4e0da; overflow: hidden; margin: 6px 0 10px; }
 .rdfill { height: 100%; width: 0; background: #16130f; transition: width .2s linear; }
