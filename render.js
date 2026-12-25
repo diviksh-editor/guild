@@ -435,6 +435,9 @@
     function drawLayer(o, alpha, tr) {
       var im = o && imgs[o.src];
       if (!im || !o || o.hidden) return;
+      /* a file that would not load has no dimensions yet: drawing it would
+         throw and stall the whole render, so it is skipped for that frame */
+      if (!(im.videoWidth || im.width) || !(im.videoHeight || im.height)) return;
       var mfx = o.fx || 'none';
       var age = Math.max(0, t - o.start);
       /* a photo fills the frame; a cut-out graphic (png track) is fitted whole so
