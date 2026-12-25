@@ -588,6 +588,11 @@
       close.addEventListener('click', closeSheet);
       box.appendChild(close);
     } else if (state === 'running') {
+      /* a real percentage that moves with the render, not a decoration: it comes from
+         the same clock the frame drawing uses, so 30 percent means a third is drawn */
+      var pct = el('p', 'rdpct', '0%');
+      pct.id = 'rdPct';
+      box.appendChild(pct);
       var bar = el('div', 'rdbar');
       var fill = el('div', 'rdfill');
       fill.id = 'rdFill';
@@ -748,6 +753,8 @@
       var fill = $('rdFill'), lab = $('rdLab');
       if (fill) fill.style.width = Math.min(100, (t / dur) * 100).toFixed(1) + '%';
       if (lab) lab.textContent = fmt(t) + ' of ' + fmt(dur) + '  ·  about ' + fmt(Math.max(0, dur - t)) + ' left';
+      var pctEl = $('rdPct');
+      if (pctEl) pctEl.textContent = Math.floor(Math.min(100, (t / dur) * 100)) + '%';
       raf = requestAnimationFrame(loop);
     }
     raf = requestAnimationFrame(loop);
