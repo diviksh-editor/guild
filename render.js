@@ -533,7 +533,7 @@
   }
 
   var phase = 'setup';
-  var audioPrep = null, audioDone = false, audioStateAtStart = '', audioResumed = false;
+  var audioPrep = null, audioDone = false, audioStateAtStart = '', audioResumed = false, audioWarmed = false;
   var forcedSilent = false;
   function paintSheet(state, note) {
     phase = state;
@@ -656,6 +656,17 @@
         pr2.then(function () { start(); }).catch(function () { start(); });
         return;
       }
+    }
+    /* Measured with a 5s probe: starting the recorder the moment the graph exists
+       loses 0.62s of the audio tail (video 4.42s, audio 3.80s). Letting the graph
+       run 1.2s first brings it to 0.03s, inside a frame (video 4.98s, audio 4.94s).
+       The sources are not playing yet, so the warm-up is silence: nothing shifts,
+       the encoder is simply primed before the clock starts. */
+    if (audioCtx && audioCtx.state === 'running' && !audioWarmed) {
+      audioWarmed = true;
+      paintSheet('running', 'Awaaz taiyaar kar raha hoon…');
+      setTimeout(function () { start(); }, 1200);
+      return;
     }
     running = true;
     /* a render holds a lock: a chat message must never take the view, the canvas
@@ -823,6 +834,7 @@
         audioNodes = [];
         fontsDone = false;
         audioResumed = false;
+        audioWarmed = false;
         try { warmFonts(); } catch (e) {}
         if (audioCtx && audioCtx.close) { try { audioCtx.close(); } catch (e) {} }
         audioCtx = null;
