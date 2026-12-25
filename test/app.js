@@ -2070,9 +2070,21 @@
       if (left && left.job && (Date.now() - (left.at || 0)) > 45000) {
         var d = left.desk || 'anvil';
         var arr = state.threads[d] || [];
+        /* Never quote a job whose fields are blank: driven on the test page 25 Dec, the
+           interrupted line read "Video: . Language: . Length: ." and looked broken. If the
+           saved job is empty, quote his own last line instead, and if there is none, say it
+           plainly without a quote. */
+        var quoted = String(left.job || '');
+        if (/:\s*\./.test(quoted) || quoted.replace(/[^a-z0-9]/gi, '').length < 8) {
+          var mine = [];
+          for (var qi = 0; qi < arr.length; qi++) if (arr[qi] && arr[qi].who === 'me' && arr[qi].text) mine.push(arr[qi].text);
+          quoted = mine.length ? String(mine[mine.length - 1]) : '';
+        }
         arr.push({
           who: 'guild', label: (left.who || 'Guild'), noVoice: true, err: true, ts: Date.now(),
-          text: 'That run stopped when the app was closed or reloaded, so nothing was finished: "' + String(left.job).slice(0, 90) + '". Say "continue" and I will run it again from the top.'
+          text: quoted
+            ? 'That run stopped when the app was closed or reloaded, so nothing was finished: "' + quoted.slice(0, 90) + '". Say "continue" and I will run it again from the top.'
+            : 'That run stopped when the app was closed or reloaded, so nothing was finished. Say "continue" and I will run it again from the top.'
         });
         state.threads[d] = arr;
         writeJSON(LS_THREADS, state.threads);
