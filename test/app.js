@@ -782,9 +782,37 @@
       err.tried = tried.slice();
       throw err;
     }
+    /* Every route is cooling and they are all the keyless one: that is pacing, not a
+       failure. Wait out the window (45s per network) and try the chain again, twice.
+       With a real key in the app this never runs - a keyed provider is preferred. */
+    function freeRetry() {
+      if (freeTries >= 2) return null;
+      var onlyLimit = tried.length > 0 && tried.every(function (t) { return t.kind === 'limit'; });
+      if (!onlyLimit) return null;
+      var hasKeyed = order.some(function (o) { return o && o.id !== 'pollinations' && o.id !== 'pollinations-oa' && o.key; });
+      if (hasKeyed) return null;
+      freeTries++;
+      return new Promise(function (res, rej) {
+        try { shiftLine('Free route is pacing itself. Next try in 48 seconds.'); } catch (e2) {}
+        setTimeout(function () {
+          try {
+            delete coolUntil['pollinations'];
+            delete coolUntil['pollinations-oa'];
+            localStorage.setItem(LS_COOL, JSON.stringify(coolUntil));
+          } catch (e3) {}
+          i = 0;
+          step().then(res, rej);
+        }, 48000);
+      });
+    }
     function step() {
       var c = order[i];
-      if (!c) finish(60);
+      if (!c) {
+        var rp = freeRetry();
+        if (rp) return rp;
+        finish(60);
+        return;
+      }
       /* a provider with no key is not a route at all: go on to the next one */
       if (c.id !== 'pollinations' && c.id !== 'pollinations-oa' && !c.key) { i++; return step(); }
       if (i > 0 && !coolOpen(c.id)) { i++; return step(); }
@@ -835,20 +863,8 @@
         var from = c, to = order[i + 1];
         i++;
         if (!to) {
-          var keyless = (c.id === 'pollinations' || c.id === 'pollinations-oa');
-          if (kind === 'limit' && keyless && freeTries < 2) {
-            freeTries++;
-            var wait = Math.min(Math.max(secs || 45, 20), 55);
-            return new Promise(function (res, rej) {
-              try { shiftLine('Free route is pacing itself. Next try in ' + Math.round(wait) + ' seconds.'); } catch (e2) {}
-              setTimeout(function () {
-                try { delete coolUntil[c.id]; localStorage.setItem(LS_COOL, JSON.stringify(coolUntil)); } catch (e3) {}
-                i = order.indexOf(c);
-                if (i < 0) i = 0;
-                step().then(res, rej);
-              }, wait * 1000);
-            });
-          }
+          var retryP = freeRetry();
+          if (retryP) return retryP;
           finish(kind === 'limit' ? secs : 30);
           return;
         }
