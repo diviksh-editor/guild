@@ -184,7 +184,7 @@
   }
 
   var AGENT_IDS = ['anvil', 'compass', 'quill', 'lens', 'reel', 'echo', 'reed', 'assay'];
-  /* "Anvil, aaj kya kya kara?" — the named agent takes the turn and owns the thread */
+  /* "Anvil, what did you get done today?" — the named agent takes the turn and owns the thread */
   /* who is being asked: his words, in whatever form he says them — "Reels",
      "reel ko bolo", "video wala", not only the exact desk name */
   var ROLE_WORDS = {
@@ -223,7 +223,7 @@
     if (!bar) return;
     floorAsk = { agent: askerId, text: text };
     var who = NAMES[askerId] || 'Agent';
-    bar.textContent = who + ': ' + String(text).slice(0, 200) + '  — ' + who + ' poochh raha hai: main beech mein bol sakta hoon?';
+    bar.textContent = who + ': ' + String(text).slice(0, 200) + '  — ' + who + ' asks: can I speak in between?';
     bar.classList.add('on');
     var pick = document.getElementById('callPick');
     if (pick) {
@@ -240,7 +240,7 @@
           if (pair[1] && a) {
             currentSpeaker = a.agent;
             try { speak(a.text, a.agent); } catch (e) {}
-            setLine(NAMES[a.agent] + ' bol raha hai');
+            setLine(NAMES[a.agent] + ' is speaking');
           } else {
             setLine('Ready');
           }
@@ -261,7 +261,7 @@
       /* not the one he is talking to: raise a hand and stay silent */
       handUp[id] = String(text || '');
       paintHands();
-      setLine((NAMES[id] || 'Agent') + ' haath utha raha hai');
+      setLine((NAMES[id] || 'Agent') + ' is raising a hand');
       return false;
     }
     if (talking && currentSpeaker && currentSpeaker !== id && window.GuildSpeech && window.GuildSpeech.stop) {
@@ -300,7 +300,7 @@
           paintHands();
           if (window.GuildSpeech && window.GuildSpeech.stop) { try { window.GuildSpeech.stop(); } catch (e) {} }
           currentSpeaker = who;
-          setLine(NAMES[who] + ' bol raha hai');
+          setLine(NAMES[who] + ' is speaking');
           var el = document.getElementById('callSay');
           if (el) { el.textContent = (NAMES[who] || 'Agent') + ': ' + String(words).slice(0, 400); el.classList.add('on'); }
           try { speak(words, who); } catch (e) {}
@@ -376,7 +376,7 @@
     if (off) { finish(off); return; }
     if (window.GuildCallStream) {
       window.GuildCallStream(target || agents[0], text, onDelta).then(finish).catch(function (e) {
-        finish('Jawab nahi aaya. Dobara bolo ya type karo.');
+        finish('No answer came back. Say it again or type it.');
         if (window.GuildDbg) window.GuildDbg('call stream: ' + ((e && e.message) || e));
       });
     } else if (job) {
@@ -641,7 +641,7 @@
       fd.append('file', wav, 'clip.wav');
       fd.append('model', slow >= 2 ? 'whisper-large-v3-turbo' : 'whisper-large-v3');
       fd.append('response_format', 'json');
-      fd.append('prompt', 'Haan bhai, main abhi check karta hoon. Kal shaam ko milte hain, tab tak ye kaam ho jayega.');
+      fd.append('prompt', 'Yes, I am on it. We meet tomorrow evening; this will be done by then.');
       fetch('https://api.groq.com/openai/v1/audio/transcriptions', {
         method: 'POST',
         headers: { Authorization: 'Bearer ' + key },
@@ -711,7 +711,7 @@
   var srText = '';
   function srStart() {
     var r = makeSR();
-    if (!r) { micNote('Is phone se mic se likhna nahi chalta. Neeche type karo.'); focusType(); return; }
+    if (!r) { micNote('Dictation does not work on this phone. Type below.'); focusType(); return; }
     recog = r;
     srText = '';
     recording = true;
@@ -727,11 +727,11 @@
     r.onerror = function (e) {
       recording = false; recog = null;
       var n = (e && e.error) || '';
-      if (n === 'no-speech') say('Sunai nahi diya. Dobara bolo ya type karo.');
+      if (n === 'no-speech') say('I did not hear that. Say it again or type it.');
       else if (n === 'not-allowed' || n === 'service-not-allowed' || n === 'audio-capture') {
         micBlocked = true;
         micNote('Mic band hai. Neeche type karke bhejo.');
-      } else say('Mic se samajh nahi aaya. Neeche type karke bhejo.');
+      } else say('I could not make that out. Type it below and send.');
       var mb2 = $('callMute');
       if (mb2) { mb2.classList.remove('rec'); var ml2 = mb2.querySelector('.clabel'); if (ml2) ml2.textContent = 'Record'; }
       focusType();
@@ -747,14 +747,14 @@
         setLine('You: ' + t.slice(0, 40));
         send(t);
       } else if (!micBlocked) {
-        say('Kuch sunai nahi diya. Dobara bolo ya type karo.');
+        say('I did not hear anything. Say it again or type it.');
         focusType();
       }
     };
     try { r.start(); }
     catch (e) {
       recording = false; recog = null;
-      micNote('Mic shuru nahi hua. Neeche type karke bhejo.');
+      micNote('The mic did not start. Type it below and send.');
       focusType();
     }
   }
@@ -772,7 +772,7 @@
     if (!groqKey() && srSupported()) { srStart(); return; }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       if (srSupported()) { srStart(); return; }
-      micNote('Is phone se mic nahi khulta. Neeche type karo.');
+      micNote('The mic will not open on this phone. Type below.');
       focusType();
       return;
     }
@@ -860,7 +860,7 @@
     if (!list.length) {
       var p0 = document.createElement('p');
       p0.className = 'chempty';
-      p0.textContent = 'Abhi koi call nahi hui.';
+      p0.textContent = 'No calls yet.';
       wrap.appendChild(p0);
       return wrap;
     }
