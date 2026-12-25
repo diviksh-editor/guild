@@ -1424,6 +1424,11 @@
             var ctx = contextFor(job, steps, done);
 
             if (w.kind === 'llm') {
+              /* the script must be in the language the slot says (flow.js) */
+              var wantLang = (state.slots && state.slots.lang) || '';
+              if (step.agent === 'quill' && wantLang && window.GuildFlow) {
+                step = Object.assign({}, step, { goal: String(step.goal || '') + ' ' + window.GuildFlow.languageLine(wantLang) });
+              }
               var temp = step.agent === 'assay' ? 0.2 : (step.agent === 'compass' ? 0.3 : 0.75);
               return chatStep(cfg, [
                 { role: 'system', content: identityFor(step.agent) + '\n' + SYSTEM[step.agent] },
