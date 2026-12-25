@@ -153,6 +153,10 @@
       return { s: block.start + i2 * perW, e: block.start + (i2 + 1) * perW };
     }
     var ANIM = cap.anim || 'none';
+    /* a static caption: the whole line is on screen from its first frame to its
+       last, and the marker sits on one fixed word for the whole cue. No word
+       moves, fades, types or scales. */
+    var staticCap = (ANIM === 'none');
     function easeOut(p2) { return 1 - Math.pow(1 - p2, 2); }
     function bounceOut(p2) {
       if (p2 < 0.55) return 0.7 * (1 - Math.pow(1 - p2 / 0.55, 2));
@@ -243,7 +247,7 @@
       } else { c2.shadowColor = 'transparent'; c2.shadowBlur = 0; c2.shadowOffsetY = 0; }
       if (cap.glow) { c2.shadowColor = cap.glow; c2.shadowBlur = size * 0.4; c2.shadowOffsetY = 0; }
       var inLine = Math.max(0.001, per / Math.max(1, lw.length));
-      var on = (pinLit >= 0) ? pinLit : Math.floor(((t2 - block.start) - li * per) / inLine);
+      var on = staticCap ? (pinLit >= 0 ? pinLit : lw.length - 1) : ((pinLit >= 0) ? pinLit : Math.floor(((t2 - block.start) - li * per) / inLine));
       var x = x0;
       var space = c2.measureText(' ').width;
       var half = Math.ceil(lw.length / 2);
@@ -266,9 +270,9 @@
         var yy = y - (isOn && cap.lift ? cap.lift * size : 0);
         var col = base;
         if (cap.split) col = (wi < half) ? base : hi;
-        else if (isOn) col = hi;
+        else if (isOn && !cap.hiBlock) col = hi;
         /* nothing is drawn before its own start time */
-        if (!started) { x += ww + space; if (px !== size) setFont(size); continue; }
+        if (!started && !staticCap) { x += ww + space; if (px !== size) setFont(size); continue; }
         var a2 = 1, dy2 = 0, sc2 = 1, clipW = -1, text = w2, blurPx = 0;
         if (ANIM === 'reveal') { a2 = Math.min(1, pr / 0.15); }
         else if (ANIM === 'type') { var nch = Math.max(1, Math.ceil(w2.length * pr)); text = w2.slice(0, nch); }
@@ -286,11 +290,23 @@
         if (sc2 !== 1) { c2.translate(x + ww / 2, yy); c2.scale(sc2, sc2); c2.translate(-(x + ww / 2), -yy); }
         if (dy2) c2.translate(0, dy2);
         if (isOn && cap.hiBlock) {
+          /* a marker pen, not a colour change: one stripe of ink laid behind the
+             word, a little past it on both sides and tipped by under a degree so
+             it reads as drawn rather than as a text box. The word is painted
+             afterwards, on top, in its own colour. */
           c2.save();
           c2.shadowColor = 'transparent'; c2.shadowBlur = 0; c2.shadowOffsetY = 0;
-          c2.fillStyle = hi;
-          var bh = px * 1.3;
-          c2.fillRect(x - px * 0.06, yy - bh / 2, ww + px * 0.12, bh);
+          c2.fillStyle = cap.hiColor || hi;
+          var mPadL = px * 0.10, mPadR = px * 0.13;
+          var mH = px * (cap.hiHeight || 1.16);
+          var mW = ww + mPadL + mPadR;
+          var tilt = (typeof cap.hiTilt === 'number') ? cap.hiTilt : -0.8;
+          c2.translate(x + ww / 2 - (mPadL - mPadR) / 2, yy + px * 0.02);
+          if (tilt) c2.rotate(tilt * Math.PI / 180);
+          c2.beginPath();
+          if (c2.roundRect) c2.roundRect(-mW / 2, -mH / 2, mW, mH, Math.min(px * 0.10, mH * 0.18));
+          else c2.rect(-mW / 2, -mH / 2, mW, mH);
+          c2.fill();
           c2.restore();
         }
         if (cap.underline && isOn) {
