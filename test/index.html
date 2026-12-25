@@ -2,6 +2,25 @@
 <html lang="en">
 <head>
 <base href="/guild/">
+<script>
+/* The test build shares an origin with his app, so it would share its localStorage and
+   his threads would show test messages. Every key on this page is prefixed instead:
+   the test build can never read or write his data. */
+(function () {
+  var P = 'gtest.';
+  var g = Storage.prototype.getItem, s2 = Storage.prototype.setItem, r = Storage.prototype.removeItem;
+  function k(x) { return P + x; }
+  Storage.prototype.getItem = function (x) { return g.call(this, k(x)); };
+  Storage.prototype.setItem = function (x, v) { return s2.call(this, k(x), v); };
+  Storage.prototype.removeItem = function (x) { return r.call(this, k(x)); };
+  try {
+    var kk = function () { var out = []; for (var i = 0; i < localStorage.length; i++) { var key = localStorage.key(i); if (key && key.indexOf(P) === 0) out.push(key.slice(P.length)); } return out; };
+    Object.defineProperty(Storage.prototype, 'length', { get: function () { return kk().length; }, configurable: true });
+    Storage.prototype.key = function (i) { return kk()[i] || null; };
+  } catch (e) {}
+})();
+</script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light">
@@ -15,8 +34,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Guild">
-<link rel="stylesheet" href="test/style.css?v=423">
-<link rel="stylesheet" href="test/light.css?v=423">
+<link rel="stylesheet" href="test/style.css?v=424">
+<link rel="stylesheet" href="test/light.css?v=424">
 </head>
 <body class="light locked" data-view="agents">
 <script>try{if(localStorage.getItem('guild.gate.v1')==='ok')document.body.classList.remove('locked');}catch(e){}</script>
@@ -261,20 +280,20 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script>window.GUILD_BUILD = "v423";</script>
-<script src="test/flow.js?v=423"></script>
-<script src="test/vault.js?v=423"></script>
-<script src="test/memory.js?v=423"></script>
-<script src="test/voice.js?v=423"></script>
-<script src="test/app.js?v=423"></script>
-<script src="test/call.js?v=423"></script>
-<script src="test/ui.js?v=423"></script>
-<script src="test/edit.js?v=423"></script>
-<script src="test/presets.js?v=423"></script>
-<script src="test/effects.js?v=423"></script>
-<script src="test/render.js?v=423"></script>
-<script src="test/timeline.js?v=423"></script>
-<script src="test/react.js?v=423"></script>
+<script>window.GUILD_BUILD = "v424";</script>
+<script src="test/flow.js?v=424"></script>
+<script src="test/vault.js?v=424"></script>
+<script src="test/memory.js?v=424"></script>
+<script src="test/voice.js?v=424"></script>
+<script src="test/app.js?v=424"></script>
+<script src="test/call.js?v=424"></script>
+<script src="test/ui.js?v=424"></script>
+<script src="test/edit.js?v=424"></script>
+<script src="test/presets.js?v=424"></script>
+<script src="test/effects.js?v=424"></script>
+<script src="test/render.js?v=424"></script>
+<script src="test/timeline.js?v=424"></script>
+<script src="test/react.js?v=424"></script>
   <!-- a call that is still running has to be visible from anywhere in the app -->
   <div class="callbar" id="callBar" hidden>
     <img id="callBarImg" src="anvil-hi.webp?v=420" alt="">
