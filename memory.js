@@ -112,7 +112,9 @@
   var STOP = ('a an the and or but if then that this these those is are was were be been being do does did ' +
     'to of in on for with at by from as it its i me my we our you your he she they them what which who ' +
     'how why when where can could should would will shall just about like so not no yes please tell said ' +
-    'say says told ask asked want wants need needs give gave make made').split(' ');
+    'say says told ask asked want wants need needs give gave make made ' +
+    'day days before yesterday week weeks month months earlier already mentioned discussed talked decided ' +
+    'agreed remember forget forgot same thing things again').split(' ');
 
   function looksBack(text) { return BACK.test(String(text || '')); }
 
@@ -145,6 +147,9 @@
         var age = Date.now() - (m.ts || 0);
         if (age < 120000) return;
         var body = one(m.text, 260), low = body.toLowerCase(), sc = 0, best = 0;
+        /* and a line that is just this message again is not a memory */
+        var q0 = String(text || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').trim().slice(0, 40);
+        if (q0 && low.replace(/[^a-z0-9 ]+/g, ' ').trim().indexOf(q0) === 0) return;
         q.forEach(function (w) { if (low.indexOf(w) >= 0) { sc++; if (w.length > best) best = w.length; } });
         /* one long distinctive word ("channel") is a better sign than two short
            common ones, and "I told you what my channel is" carries only one */
