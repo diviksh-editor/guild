@@ -795,6 +795,21 @@
       b.dur = r2(Math.max(0.2, t - b.start));
       persist(); layout(); pick(trackId, id); draw();
     });
+    /* the whole block again, straight after itself: the fastest way to repeat a
+       caption or a shot without rebuilding it by hand */
+    var dup = el('button', 'tlmini', 'Duplicate'); dup.type = 'button';
+    dup.addEventListener('click', function () {
+      var copy = JSON.parse(JSON.stringify(b));
+      copy.id = uid(trackId[0]);
+      copy.start = r2(b.start + b.dur);
+      if (copy.fileId) { delete copy.fileId; copy.vid = false; }
+      state.tracks[trackId].blocks.push(copy);
+      state.tracks[trackId].blocks.sort(byStart);
+      state.dur = Math.max(state.dur || 0, r2(copy.start + copy.dur));
+      persist(); layout(); pick(trackId, copy.id); draw();
+      if (window.GuildToast) window.GuildToast('Duplicated');
+    });
+    row.appendChild(dup);
     var del = el('button', 'tlmini', 'Delete'); del.type = 'button';
     del.addEventListener('click', function () {
       state.tracks[trackId].blocks = state.tracks[trackId].blocks.filter(function (x) { return x.id !== b.id; });
