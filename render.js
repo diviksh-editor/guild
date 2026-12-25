@@ -432,7 +432,7 @@
     }
     function drawLayer(o, alpha, tr) {
       var im = o && imgs[o.src];
-      if (!im) return;
+      if (!im || !o || o.hidden) return;
       var mfx = o.fx || 'none';
       var age = Math.max(0, t - o.start);
       /* a photo fills the frame; a cut-out graphic (png track) is fitted whole so
@@ -448,9 +448,43 @@
       var k = kfAt(o, age);
       if (k) { sc *= k.s; dx += k.x * W; a *= k.o; }
       var dy = k ? k.y * H : 0;
+      /* Editor layer model (25 Dec): a block can carry its own crop, rotation and
+         border, and can be hidden. Every one of them defaults to the old behaviour,
+         so a block that carries none of them draws exactly as it did before. */
+      var crop = o.crop || null;
+      var sx = 0, sy = 0, sw = iw2, sh = ih2;
+      if (crop) {
+        var cx = Math.max(0, Math.min(0.98, +crop.x || 0));
+        var cy = Math.max(0, Math.min(0.98, +crop.y || 0));
+        var cw = Math.max(0.02, Math.min(1 - cx, +crop.w || 1));
+        var ch = Math.max(0.02, Math.min(1 - cy, +crop.h || 1));
+        sx = cx * iw2; sy = cy * ih2; sw = cw * iw2; sh = ch * ih2;
+        /* a crop keeps the same scale as the uncropped fit, so cropping does not
+           silently zoom the picture */
+        iw2 = sw; ih2 = sh;
+      }
+      var rot = (+o.rot || 0) * Math.PI / 180;
+      var dw = iw2 * sc, dh = ih2 * sc;
+      var px = (W - dw) / 2 + dx, py = (H - dh) / 2 + dy;
       ctx.save();
       ctx.globalAlpha = Math.max(0, Math.min(1, a * (alpha == null ? 1 : alpha)));
-      ctx.drawImage(im, (W - iw2 * sc) / 2 + dx, (H - ih2 * sc) / 2 + dy, iw2 * sc, ih2 * sc);
+      if (rot) {
+        ctx.translate(px + dw / 2, py + dh / 2);
+        ctx.rotate(rot);
+        ctx.drawImage(im, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
+        if (o.border) {
+          ctx.strokeStyle = o.border.color || '#ffffff';
+          ctx.lineWidth = Math.max(1, (+o.border.w || 3) * (W / 1080));
+          ctx.strokeRect(-dw / 2, -dh / 2, dw, dh);
+        }
+      } else {
+        ctx.drawImage(im, sx, sy, sw, sh, px, py, dw, dh);
+        if (o.border) {
+          ctx.strokeStyle = o.border.color || '#ffffff';
+          ctx.lineWidth = Math.max(1, (+o.border.w || 3) * (W / 1080));
+          ctx.strokeRect(px, py, dw, dh);
+        }
+      }
       ctx.restore();
     }
     ['png', 'image'].forEach(function (tr) {
@@ -621,15 +655,19 @@
       dl.textContent = 'Download ' + state.name;
       box.appendChild(dl);
       box.appendChild(el('p', 'rdline', state.note || ''));
+      /* A second render has to rebuild the audio graph. Re-painting the setup sheet
+         reused the closed AudioContext and the stopped sources, and the next file
+         came out thin and silent (found 25 Dec by rendering twice in one session).
+         Re-opening runs the same path as the first render, from scratch. */
       var again = el('button', 'btn ghost wide', 'Render again');
       again.type = 'button';
-      again.addEventListener('click', function () { paintSheet('setup'); });
+      again.addEventListener('click', function () { window.GuildRender.open(src); });
       box.appendChild(again);
     } else if (state === 'error') {
       box.appendChild(el('p', 'rdline', state.message || 'The render stopped.'));
       var back = el('button', 'btn ghost wide', 'Back');
       back.type = 'button';
-      back.addEventListener('click', function () { paintSheet('setup'); });
+      back.addEventListener('click', function () { window.GuildRender.open(src); });
       box.appendChild(back);
     }
   }
