@@ -149,6 +149,22 @@
     if (want === 'hinglish') return !devanagari || hinglishShare >= 0;
     return true;
   }
+  /* A line that asks for WORK, as opposed to a value that answers the question the
+     app just asked. Used only while a question is open: a job typed there is held and
+     the question is re-asked, instead of being taken as the answer. Driven on the test
+     page 25 Dec: "make the video now" was taken as the topic of a script. */
+  var JOB_VERB = /\b(make|banao|bana do|banado|create|start|run|chalao|karo|kar do)\b/i;
+  var JOB_NOUN = /\b(video|videos|script|thumbnail|thumb|reel|edit|voiceover|export)\b/i;
+  var ANSWERISH = /\b(about|on|ke baare|regarding)\b/i;
+  function isNewRequest(text) {
+    var t = String(text || '');
+    if (!t.trim()) return false;
+    if (ANSWERISH.test(t)) return false;              /* "a video about trains" is an answer */
+    if (!JOB_NOUN.test(t)) return false;
+    if (!JOB_VERB.test(t) && !/\b(now|abhi)\b/i.test(t)) return false;
+    return true;
+  }
+
   function languageLine(lang) {
     var l = String(lang || 'English');
     return 'Write the whole script in ' + l + '. This is absolute: every sentence in ' + l
@@ -157,7 +173,7 @@
 
   var API = { detectIntent: detectIntent, langMatches: langMatches, languageLine: languageLine, fill: fill, missing: missing, question: question,
     jobText: jobText, secs: secs, lang: lang, topic: topic, nextStepLine: nextStepLine,
-    isYes: isYes, isNo: isNo, QUESTIONS: Q };
+    isYes: isYes, isNo: isNo, isNewRequest: isNewRequest, QUESTIONS: Q };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.GuildFlow = API;
 })(typeof window !== 'undefined' ? window : this);
