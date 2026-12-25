@@ -4829,6 +4829,32 @@
     return { handled: false, job: F.jobText(state.slots) };
   }
 
+  /* The harness drives the page through this: it types into the real composer and
+     presses the real send button, so what it tests is the app's own path, not a
+     shortcut. It resolves when a new agent line lands, or after a timeout. */
+  window.GuildHarnessSend = function (text) {
+    return new Promise(function (resolve) {
+      try {
+        var box = document.getElementById('job');
+        if (!box) return resolve({ ok: false, why: 'no composer' });
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, String(text || ''));
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        var before = document.querySelectorAll('.msg').length;
+        var btn = document.querySelector('button.send');
+        if (!btn) return resolve({ ok: false, why: 'no send button' });
+        btn.click();
+        var waited = 0;
+        var iv = setInterval(function () {
+          waited += 250;
+          if (document.querySelectorAll('.msg').length > before || waited > 15000) {
+            clearInterval(iv);
+            resolve({ ok: true, waited: waited });
+          }
+        }, 250);
+      } catch (e) { resolve({ ok: false, why: String(e && e.message) }); }
+    });
+  };
+
   function startRun(job) {
     /* "continue" runs the last job again, because that is exactly what the app
        tells him to say after a run was interrupted */
