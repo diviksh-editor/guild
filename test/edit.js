@@ -12,7 +12,7 @@
 
   var DEFAULT = {
     aspect: '9:16', res: 1080, fps: 30, zoom: 'in',
-    cap: { on: true, size: 64, pos: 'bottom', box: true, upper: false, color: '#FFFFFF' },
+    cap: { on: true, size: 64, pos: 'bottom', box: false, upper: false, color: '#FFFFFF' },
     voice: 'hi-IN-SwaraNeural', rate: '+0%', effect: 'pop', accent: '#FFD400',
     music: { on: true, db: -20 }
   };
@@ -190,7 +190,9 @@
     wrap.appendChild(row('Captions', toggle(p.cap.on, function (v) { p.cap.on = v; })));
     wrap.appendChild(row('Size', range(44, 96, 2, p.cap.size, 'px', function (v) { p.cap.size = v; })));
     wrap.appendChild(row('Place', seg([['bottom', 'Bottom'], ['center', 'Middle'], ['top', 'Top']], p.cap.pos, function (v) { p.cap.pos = v; })));
-    wrap.appendChild(row('Box behind', toggle(p.cap.box, function (v) { p.cap.box = v; })));
+    /* no 'Box behind' row: the renderer never draws a box (his rule), so the toggle
+       changed the preview and nothing else - a dead control whose preview lied about
+       the export. Found 26 Dec at phone size. */
     wrap.appendChild(row('Capitals', toggle(p.cap.upper, function (v) { p.cap.upper = v; })));
     wrap.appendChild(row('Colour', seg([['#FFFFFF', 'White'], ['#16130f', 'Black']], p.cap.color, function (v) { p.cap.color = v; })));
 
