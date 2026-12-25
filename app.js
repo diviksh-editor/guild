@@ -14,7 +14,7 @@
       fallback: ['gemini-4-carbon'],
       note: 'free tier · strongest',
       signup: 'https://aistudio.google.com/apikey',
-      terms: 'Google AI Studio keys are 18+'
+      terms: 'Google AI Studio needs an 18+ Google account (their rule, not ours)'
     },
     zai: {
       id: 'zai', label: 'Z.ai', prefix: '',
@@ -2548,16 +2548,23 @@
     state.settings.probe = state.settings.probe || {};
     state.settings.probeSig = state.settings.probeSig || {};
     var order = PROBE_ORDER.filter(function (x) { return ids.indexOf(x) >= 0 && state.keys[x]; });
-    var i = 0, net = false, bad = false;
+    var i = 0, net = false, bad = false, first = null;
     function step() {
-      if (i >= order.length) return Promise.resolve({ ok: false, net: net, bad: bad });
+      if (i >= order.length) return Promise.resolve(first ? { ok: true, provider: first.provider, model: first.model } : { ok: false, net: net, bad: bad });
       var id = order[i++];
       setStat(id, '', 'checking the key...');
       return probeProvider(id).then(function (r) {
         state.settings.probeSig[id] = probeSigOf(id);
         state.settings.probeMsg = state.settings.probeMsg || {};
-        if (r && r.ok) { state.settings.probe[id] = 'ok'; state.settings.probeMsg[id] = ''; return { ok: true, provider: id, model: r.model }; }
-        if (r && r.bad) { bad = true; state.settings.probe[id] = 'key'; state.settings.probeMsg[id] = r.msg || ''; }
+        if (r && r.ok) {
+          state.settings.probe[id] = r.limited ? 'limit' : 'ok';
+          state.settings.probeMsg[id] = r.limited ? (r.msg || '') : '';
+          /* the first one that answers is the one the app runs on, but the rest are
+             still checked: he needs to know which keys are actually live, and before
+             this every provider after the first working one stayed "abhi check nahi hui"
+             for ever */
+          if (!first) first = { provider: id, model: r.model };
+        } else if (r && r.bad) { bad = true; state.settings.probe[id] = 'key'; state.settings.probeMsg[id] = r.msg || ''; }
         else { net = true; state.settings.probe[id] = 'net'; state.settings.probeMsg[id] = (r && r.msg) || ''; }
         setStat(id, state.settings.probe[id], null);
         return step();
@@ -2583,9 +2590,10 @@
     var msg = String(((state.settings.probeMsg || {})[id]) || '').slice(0, 120);
     if (!state.keys[id]) return 'key nahi hai';
     if (st === 'ok') return 'chal rahi hai';
-    if (st === 'key') return 'fail: ' + (msg || 'provider ne key accept nahi ki');
-    if (st === 'net') return 'fail: ' + (msg || 'browser se pahunch nahi paya');
-    return 'saved, abhi check nahi hui';
+    if (st === 'limit') return 'limit khatam - chalegi nahi jab tak limit reset na ho';
+    if (st === 'key') return 'key reject hui: ' + (msg || 'provider ne accept nahi ki');
+    if (st === 'net') return 'pahunch nahi paya: ' + (msg || 'provider jawab nahi de raha');
+    return 'saved hai, check nahi hui';
   }
   window.GuildKeyStatus = function () {
     var out = {};
@@ -2597,7 +2605,7 @@
   window.GuildProbeNow = function (ids) { return probeRun(ids || Object.keys(state.keys || {})); };
   function probeClass(id) {
     var st = (state.settings.probe || {})[id];
-    return st === 'ok' ? ' ok' : (st === 'key' ? ' bad' : '');
+    return st === 'ok' ? ' ok' : ((st === 'key' || st === 'limit') ? ' bad' : '');
   }
   function setStat(id, kind, text) {
     var el = $('stat-' + id);
@@ -4788,6 +4796,9 @@
   /* --------------------------------------------------------------- keys sheet */
   function openSheet() {
     $('sheet').hidden = false;
+    document.body.classList.add('sheet-open');
+    /* Settings is a page now: it opens at the top, not wherever the sheet was left */
+    try { var _sb = document.querySelector('.sheet-body'); if (_sb) _sb.scrollTop = 0; } catch (e) {}
     renderProviders();
     autoLoadModels();
     updateOnDot();
@@ -4807,7 +4818,10 @@
     } catch (e) {}
   }
   if (/[?&]sheet=1/.test(location.search) && dbgOn()) setTimeout(openSheet, 500);
-  function closeSheet() { $('sheet').hidden = true; }
+  function closeSheet() {
+    $('sheet').hidden = true;
+    document.body.classList.remove('sheet-open');
+  }
 
   /* a lock he can use on purpose: forgets the device key, so the passcode is
      needed again next time the app opens */
@@ -5092,18 +5106,32 @@
   var PRIVACY_RULE = 'Never state or guess his age, city, state, school, class, exams, family, health, address, phone number or money at home. If he asks about any of that, say you do not have it.';
 
   function profileText() {
-    /* what he wrote on this device wins, and never leaves it */
+    /* ONE source: the box in Settings. Nothing else in the build describes him, and an
+       empty box means the agents know nothing about him. (25 Dec 10:23am: a shipped
+       profile.json used to describe him while the box sat empty.) */
     var own = '';
     try { own = localStorage.getItem(LS_PROFILE) || ''; } catch (e) {}
     if (own) {
       return ' What you know about him, from his own note on this device (the only source of truth about him): ' +
         String(own).slice(0, 1400) + ' ' + PRIVACY_RULE;
     }
-    var j = profileCache.data;
-    if (!j || !j.summary) {
-      return ' You have no profile data about him right now, so do not claim to know anything about his channels, clients or projects. ' + PRIVACY_RULE;
-    }
-    return ' What you know about him, from his profile file (the only source of truth about him): ' + String(j.summary).slice(0, 1400) + ' ' + PRIVACY_RULE;
+    return ' You know nothing about him yet: his About-you box is empty, so do not claim to know anything about him, his channels, clients or projects. ' + PRIVACY_RULE;
+  }
+
+  /* The app used to know a summary about him from a shipped file, while the box he can
+     edit was empty. That text now lives in the box, once, where he can read it, edit it
+     or clear it, and the file itself is emptied. */
+  var SEED_PROFILE = 'Runs faceless YouTube channels: long videos and Shorts. Edits videos for paying clients. Builds small web apps and sites. Likes short, direct answers with no flattery and no long explanations, and cares about how things look and move.';
+
+  function seedProfileOnce() {
+    try {
+      var own = localStorage.getItem(LS_PROFILE) || '';
+      if (own) return false;
+      if (localStorage.getItem('guild.profile.seeded') === '1') return false;
+      localStorage.setItem(LS_PROFILE, SEED_PROFILE);
+      localStorage.setItem('guild.profile.seeded', '1');
+      return true;
+    } catch (e) { return false; }
   }
 
   var videoCache = { at: 0, data: null };
@@ -5521,9 +5549,23 @@
     loadProfile();
     setInterval(loadProfile, 600000);
 
+    var aboutClear = document.getElementById('aboutClear');
+    if (aboutClear) {
+      aboutClear.addEventListener('click', function () {
+        var a = document.getElementById('aboutMe');
+        if (a) { a.value = ''; a.dispatchEvent(new Event('input', { bubbles: true })); }
+        try { localStorage.removeItem(LS_PROFILE); } catch (e) {}
+        var sn = document.getElementById('aboutSeedNote');
+        if (sn) sn.hidden = true;
+        toast('Clear ho gaya - agents ab tumhare baare mein kuch nahi jaante');
+      });
+    }
     var about = document.getElementById('aboutMe');
     if (about) {
+      var _seeded = seedProfileOnce();
       try { about.value = localStorage.getItem(LS_PROFILE) || ''; } catch (e) {}
+      var _sn = document.getElementById('aboutSeedNote');
+      if (_sn) _sn.hidden = !_seeded;
       var saveAbout = function () {
         try {
           var v = about.value.trim();
