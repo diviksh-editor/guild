@@ -2986,16 +2986,64 @@
        Speech belongs to the call. A reply is voiced only when he taps Voiceover
        on that reply, which is a button, not a side effect of arriving. */
     if (!opts.transient) {
+      /* Long press has to work on a real finger, so touch events drive it and pointer
+         events are only the desktop fallback. A synthetic pointerdown is not proof:
+         on Android Chrome a touch produces pointer events too, and the browser's own
+         gesture handling cancels them, which is how the menu looked broken while a
+         desktop test said it worked. Cancelled by a move of more than 8px (that is a
+         scroll) and by touchend before the timer fires (that is a tap). */
       (function (node2, rec2) {
-        var timer = 0, moved = false;
+        var timer = 0, sx = 0, sy = 0, moved = false, opened = false;
+        function cancel() { if (timer) { clearTimeout(timer); timer = 0; } }
+        function begin(x, y) {
+          sx = x; sy = y; moved = false; opened = false;
+          cancel();
+          timer = setTimeout(function () {
+            timer = 0;
+            if (moved) return;
+            opened = true;
+            msgMenu(rec2, node2);
+          }, 500);
+        }
+        function movedTo(x, y) {
+          if (Math.abs(x - sx) > 8 || Math.abs(y - sy) > 8) { moved = true; cancel(); }
+        }
+        function onButton(e) {
+          return !!(e.target && /^(BUTTON|A|INPUT|TEXTAREA)$/.test(e.target.tagName));
+        }
+        node2.addEventListener('touchstart', function (e) {
+          if (onButton(e)) return;
+          var t = e.touches && e.touches[0];
+          if (!t) return;
+          begin(t.clientX, t.clientY);
+        }, { passive: true });
+        node2.addEventListener('touchmove', function (e) {
+          var t = e.touches && e.touches[0];
+          if (!t) return;
+          movedTo(t.clientX, t.clientY);
+        }, { passive: true });
+        node2.addEventListener('touchend', cancel);
+        node2.addEventListener('touchcancel', cancel);
         node2.addEventListener('pointerdown', function (e) {
-          if (e.target && /^(BUTTON|A|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
-          moved = false;
-          timer = setTimeout(function () { if (!moved) msgMenu(rec2, node2); }, 520);
+          if (e.pointerType === 'touch') return;    /* the touch path already has it */
+          if (onButton(e)) return;
+          begin(e.clientX, e.clientY);
         });
-        node2.addEventListener('pointermove', function () { moved = true; if (timer) { clearTimeout(timer); timer = 0; } });
+        node2.addEventListener('pointermove', function (e) {
+          if (e.pointerType === 'touch') return;
+          movedTo(e.clientX, e.clientY);
+        });
         ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
-          node2.addEventListener(ev, function () { if (timer) { clearTimeout(timer); timer = 0; } });
+          node2.addEventListener(ev, function (e) {
+            if (e && e.pointerType === 'touch') return;
+            cancel();
+          });
+        });
+        /* the browser's own menu never gets this node: right click opens ours, and on
+           Android this is also what stops the callout coming back */
+        node2.addEventListener('contextmenu', function (e) {
+          e.preventDefault();
+          msgMenu(rec2, node2);
         });
       })(node, rec);
     }
