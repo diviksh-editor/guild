@@ -5159,7 +5159,7 @@
     }
 
     function runTeam() {
-      var stepFails = [], lastScript = '', lastStepWhy = '';
+      var stepFails = [], lastScript = '', lastStepWhy = '', lastRunError = '';
       /* A run lives in this page, so a reload or a closed tab killed it silently and
          the thread looked like it was still working. The job is written down while
          it runs, and cleared when it ends, so the app can tell the truth on the next
@@ -5209,9 +5209,10 @@
           answerShown = true;
           /* when a step already failed, the one summary line at the end says it with the
              step's name; a second generic "Stopped:" line on top of it is noise */
-          if (!stepFails.length) {
-            addMsg({ who: 'guild', label: who, text: 'Stopped: ' + plainWhy(ev.message), err: true });
-          }
+          /* the reason is kept, not printed: the step summary at the end names the steps
+             and the reason in one line, and the run-level error event arrives before the
+             step events, so printing it here would put a second stop line in the thread */
+          lastRunError = plainWhy(ev.message);
           deskState('failed');
           if (window.GuildReact) window.GuildReact('anvil', 'sad');
           toast('Stopped: ' + plainWhy(ev.message));
@@ -5224,9 +5225,11 @@
             addMsg({
               who: 'guild', label: who, noVoice: true, err: true,
               text: 'Stopped' + ((ans && ans.text) ? '' : ' here') + ': the ' + stepFails.join(' and ') + ' step'
-                + (many ? 's' : '') + ' did not run - ' + (lastStepWhy || 'no answer came back') + '.'
+                + (many ? 's' : '') + ' did not run - ' + (lastStepWhy || lastRunError || 'no answer came back') + '.'
                 + ((ans && ans.text) ? '' : ' Nothing below ' + (many ? 'them' : 'it') + ' was made.')
             });
+          } else if (lastRunError) {
+            addMsg({ who: 'guild', label: who, noVoice: true, err: true, text: 'Stopped: ' + lastRunError });
           }
           sayAnswer(ans.text, ans);
           /* it does not chain on to the next thing: it asks, and waits for a yes */
