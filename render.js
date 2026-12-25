@@ -301,10 +301,10 @@
           c2.shadowColor = 'transparent'; c2.shadowBlur = 0; c2.shadowOffsetY = 0;
           c2.fillStyle = cap.hiColor || hi;
           var mPadL = px * 0.10, mPadR = px * 0.13;
-          var mH = px * (cap.hiHeight || 1.16);
+          var mH = px * (cap.hiHeight || 1.30);
           var mW = ww + mPadL + mPadR;
           var tilt = (typeof cap.hiTilt === 'number') ? cap.hiTilt : -0.8;
-          c2.translate(x + ww / 2 - (mPadL - mPadR) / 2, yy + px * 0.02);
+          c2.translate(x + ww / 2 - (mPadL - mPadR) / 2, yy + px * 0.03);
           if (tilt) c2.rotate(tilt * Math.PI / 180);
           c2.beginPath();
           if (c2.roundRect) c2.roundRect(-mW / 2, -mH / 2, mW, mH, Math.min(px * 0.10, mH * 0.18));
