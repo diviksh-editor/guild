@@ -4856,6 +4856,9 @@
 
     function sayAnswer(text, extra) {
       if (answerShown || !text) return;
+      /* the run's own answer must not repeat the script that a step already put in
+         the thread: it landed twice tonight, once as QUILL and once as quill */
+      if (lastScript && String(text).trim().indexOf(lastScript.slice(0, 120)) === 0) { answerShown = true; return; }
       answerShown = true;
       dropTyping();
       addMsg({
