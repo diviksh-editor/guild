@@ -21,11 +21,13 @@
    "outline": 0,
    "position": "bottom",
    "align": "center",
-   "stroke": 0,
-   "shadow": true,
+   "stroke": 0.05,
+   "shadow": false,
    "spacing": 0,
    "perLine": 0,
-   "anim": "reveal"
+   "anim": "none",
+   "showAll": true,
+   "hiBlock": true
   },
   "style": {
    "accent": "#FFD400",
@@ -45,12 +47,12 @@
  {
   "id": "s2",
   "code": "S2",
-  "name": "Huge Word Card",
+  "name": "Huge Word",
   "category": "Reel 2025",
   "source": "guild",
-  "note": "Huge Word Card",
+  "note": "Huge Word",
   "cap": {
-   "size": 190,
+   "size": 186,
    "box": false,
    "upper": true,
    "title": false,
@@ -58,11 +60,13 @@
    "outline": 0,
    "position": "center",
    "align": "center",
-   "stroke": 0,
+   "stroke": 0.05,
    "shadow": false,
    "spacing": 0,
    "perLine": 1,
-   "anim": "pop"
+   "anim": "none",
+   "showAll": true,
+   "hiBlock": true
   },
   "style": {
    "accent": "#FFD400",
@@ -82,12 +86,12 @@
  {
   "id": "s3",
   "code": "S3",
-  "name": "Yellow Key Word",
+  "name": "Marker Line",
   "category": "Reel 2025",
   "source": "guild",
-  "note": "Yellow Key Word",
+  "note": "Marker Line",
   "cap": {
-   "size": 92,
+   "size": 96,
    "box": false,
    "upper": true,
    "title": false,
@@ -95,11 +99,13 @@
    "outline": 0,
    "position": "bottom",
    "align": "center",
-   "stroke": 0.06,
+   "stroke": 0.055,
    "shadow": false,
    "spacing": 0,
    "perLine": 0,
-   "anim": "pop"
+   "anim": "none",
+   "showAll": true,
+   "hiBlock": true
   },
   "style": {
    "accent": "#FFD400",
@@ -119,24 +125,26 @@
  {
   "id": "s4",
   "code": "S4",
-  "name": "Karaoke Fill",
+  "name": "Tall Marker",
   "category": "Reel 2025",
   "source": "guild",
-  "note": "Karaoke Fill",
+  "note": "Tall Marker",
   "cap": {
-   "size": 96,
+   "size": 112,
    "box": false,
    "upper": true,
    "title": false,
    "lower": false,
    "outline": 0,
    "position": "bottom",
-   "align": "center",
-   "stroke": 0.06,
+   "align": "left",
+   "stroke": 0.05,
    "shadow": false,
    "spacing": 0,
-   "perLine": 0,
-   "anim": "karaoke"
+   "perLine": 2,
+   "anim": "none",
+   "showAll": true,
+   "hiBlock": true
   },
   "style": {
    "accent": "#FFD400",
@@ -146,8 +154,8 @@
    "entrance": "none"
   },
   "look": {
-   "font": "GuildCondensed",
-   "weight": 700,
+   "font": "GuildBebas",
+   "weight": 400,
    "italic": false,
    "glow": "none",
    "shadow": "none"
@@ -156,12 +164,12 @@
  {
   "id": "s5",
   "code": "S5",
-  "name": "Typewriter Mono",
+  "name": "Mono Marker",
   "category": "Reel 2025",
   "source": "guild",
-  "note": "Typewriter Mono",
+  "note": "Mono Marker",
   "cap": {
-   "size": 64,
+   "size": 62,
    "box": false,
    "upper": true,
    "title": false,
@@ -169,11 +177,13 @@
    "outline": 0,
    "position": "bottom",
    "align": "center",
-   "stroke": 0,
-   "shadow": true,
+   "stroke": 0.045,
+   "shadow": false,
    "spacing": 2,
    "perLine": 0,
-   "anim": "type"
+   "anim": "none",
+   "showAll": true,
+   "hiBlock": true
   },
   "style": {
    "accent": "#FFD400",
@@ -193,12 +203,12 @@
  {
   "id": "s6",
   "code": "S6",
-  "name": "Bounce Stack",
+  "name": "Round Stack",
   "category": "Reel 2025",
   "source": "guild",
-  "note": "Bounce Stack",
+  "note": "Round Stack",
   "cap": {
-   "size": 104,
+   "size": 100,
    "box": false,
    "upper": true,
    "title": false,
@@ -206,11 +216,13 @@
    "outline": 0,
    "position": "bottom",
    "align": "left",
-   "stroke": 0.05,
+   "stroke": 0.055,
    "shadow": false,
    "spacing": 0,
    "perLine": 2,
-   "anim": "bounce"
+   "anim": "none",
+   "showAll": true,
+   "hiBlock": true
   },
   "style": {
    "accent": "#FFD400",
@@ -220,8 +232,8 @@
    "entrance": "none"
   },
   "look": {
-   "font": "GuildCondensed",
-   "weight": 700,
+   "font": "GuildRound",
+   "weight": 800,
    "italic": false,
    "glow": "none",
    "shadow": "none"
@@ -247,7 +259,9 @@
    "shadow": false,
    "spacing": 2,
    "perLine": 0,
-   "anim": "reveal"
+   "anim": "none",
+   "showAll": true,
+   "hiBlock": false
   },
   "style": {
    "accent": "#FFD400",
