@@ -3002,7 +3002,7 @@
             timer = 0;
             if (moved) return;
             opened = true;
-            msgMenu(rec2, node2);
+            enterSel(rec2);
           }, 500);
         }
         function movedTo(x, y) {
@@ -3043,12 +3043,19 @@
            Android this is also what stops the callout coming back */
         node2.addEventListener('contextmenu', function (e) {
           e.preventDefault();
-          msgMenu(rec2, node2);
+          enterSel(rec2);
+        });
+        /* a plain tap while a selection is live adds or removes this message */
+        node2.addEventListener('click', function (e) {
+          if (!SEL) return;
+          if (onButton(e)) return;
+          e.preventDefault();
+          e.stopPropagation();
+          toggleSel(rec2);
         });
       })(node, rec);
     }
     document.body.classList.add('has-msgs');
-    try { mountMsgTools(); } catch (e) {}
     var talk = $('talk');
     var empty = talk.querySelector('.empty');
     if (empty) empty.remove();
@@ -3059,83 +3066,147 @@
     return node;
   }
 
-  /* Long press on any message: copy its text, or delete that one message. Delete
-     removes the record from the thread that is stored, so a reload does not bring it
-     back. Copy falls back to selecting the text when the browser refuses clipboard
-     access, rather than showing a button that does nothing. */
-  function msgMenu(rec, node) {
-    var old = document.getElementById('msgMenu');
-    if (old && old.parentNode) old.parentNode.removeChild(old);
-    var sheet = document.createElement('div');
-    sheet.id = 'msgMenu';
-    sheet.className = 'paste-row';
-    sheet.style.position = 'fixed';
-    sheet.style.left = '12px';
-    sheet.style.right = '12px';
-    sheet.style.bottom = '84px';
-    sheet.style.zIndex = '2147483200';
-    sheet.style.background = 'var(--bg-2)';
-    sheet.style.padding = '10px';
-    sheet.style.borderRadius = '14px';
-    sheet.style.boxShadow = '0 10px 30px rgba(0,0,0,0.18)';
-    var copyB = document.createElement('button');
-    copyB.type = 'button'; copyB.className = 'btn'; copyB.textContent = 'Copy';
-    copyB.addEventListener('click', function () {
-      var txt = String(rec.text || '');
-      function fallback() {
-        try {
-          var r = document.createRange();
-          r.selectNodeContents(node);
-          var sel = window.getSelection();
-          sel.removeAllRanges(); sel.addRange(r);
-          toast('Text select ho gaya - copy dabao.');
-        } catch (e) { toast('Copy nahi ho paya.'); }
-      }
-      try {
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(txt).then(function () { toast('Copy ho gaya'); })
-            .catch(fallback);
-        } else fallback();
-      } catch (e) { fallback(); }
-      sheet.parentNode && sheet.parentNode.removeChild(sheet);
-    });
-    var delB = document.createElement('button');
-    delB.type = 'button'; delB.className = 'btn ghost'; delB.textContent = 'Delete';
-    delB.addEventListener('click', function () {
-      var arr = state.messages || [];
-      var id = rec.id || '';
-      var at = -1;
-      for (var i = 0; i < arr.length; i++) {
-        if ((id && arr[i].id === id) || (!id && arr[i].ts === rec.ts && arr[i].text === rec.text)) { at = i; break; }
-      }
-      if (at >= 0) arr.splice(at, 1);
-      saveThreads();
-      if (node.parentNode) node.parentNode.removeChild(node);
-      if (sheet.parentNode) sheet.parentNode.removeChild(sheet);
-      toast('Message hat gaya');
-    });
-    /* deliberate selection lives here, behind an explicit choice, instead of the
-       browser taking the long press */
-    var selB = document.createElement('button');
-    selB.type = 'button'; selB.className = 'btn ghost'; selB.textContent = 'Select text';
-    selB.addEventListener('click', function () {
-      try {
-        if (!node) { toast('Is message ka text select nahi ho sakta.'); return; }
-        node.classList.add('pickable');
-        var r = document.createRange();
-        r.selectNodeContents(node);
-        var sel = window.getSelection();
-        sel.removeAllRanges(); sel.addRange(r);
-        toast('Text select ho gaya - copy dabao.');
-      } catch (e) { toast('Select nahi ho paya.'); }
-      if (sheet.parentNode) sheet.parentNode.removeChild(sheet);
-    });
-    var cancelB = document.createElement('button');
-    cancelB.type = 'button'; cancelB.className = 'btn ghost'; cancelB.textContent = 'Cancel';
-    cancelB.addEventListener('click', function () { if (sheet.parentNode) sheet.parentNode.removeChild(sheet); });
-    sheet.appendChild(copyB); sheet.appendChild(delB); sheet.appendChild(selB); sheet.appendChild(cancelB);
-    document.body.appendChild(sheet);
+  /* Long press a message and it is selected, the way WhatsApp does it: the message
+     highlights, a bar offers Copy and Delete, and tapping more messages adds them to
+     the selection. The browser cannot win the gesture because nothing in a message is
+     selectable any more (see .msg in style.css), so there is no selection for it to
+     start. Movement beyond 8px, pointercancel or a lift before 500ms cancels. */
+  var SEL = null;                 /* { ids: [] } while a selection is live */
+
+  function selIds() { return (SEL && SEL.ids) || []; }
+  function selHas(id) { return selIds().indexOf(id) >= 0; }
+  function msgById(id) {
+    var arr = state.messages || [];
+    for (var i = 0; i < arr.length; i++) if (arr[i] && arr[i].id === id) return arr[i];
+    return null;
   }
+  function paintSel() {
+    var nodes = document.querySelectorAll('.msg[data-mid]');
+    for (var i = 0; i < nodes.length; i++) {
+      var on = selHas(nodes[i].getAttribute('data-mid'));
+      nodes[i].classList[on ? 'add' : 'remove']('sel');
+    }
+  }
+  function selBar() {
+    var bar = document.getElementById('selBar');
+    if (!SEL) { if (bar && bar.parentNode) bar.parentNode.removeChild(bar); return; }
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'selBar';
+      bar.style.position = 'fixed';
+      bar.style.left = '8px'; bar.style.right = '8px'; bar.style.top = '8px';
+      bar.style.zIndex = '2147483300';
+      bar.style.display = 'flex';
+      bar.style.alignItems = 'center';
+      bar.style.gap = '8px';
+      bar.style.padding = '8px';
+      bar.style.borderRadius = '14px';
+      bar.style.background = '#16130f';
+      bar.style.color = '#fff';
+      bar.style.boxShadow = '0 10px 26px rgba(0,0,0,0.28)';
+      document.body.appendChild(bar);
+    }
+    bar.innerHTML = '';
+    var n = document.createElement('b');
+    n.textContent = selIds().length + ' selected';
+    n.style.flex = '1';
+    n.style.fontSize = '14px';
+    bar.appendChild(n);
+    function mk(label, cls, fn) {
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn ' + (cls || '');
+      b.textContent = label;
+      b.style.minHeight = '44px'; b.style.minWidth = '64px';
+      b.addEventListener('click', fn);
+      bar.appendChild(b);
+      return b;
+    }
+    mk('Copy', 'ghost', function () { copySel(); });
+    mk(selIds().length > 1 ? 'Delete ' + selIds().length : 'Delete', '', function (e) {
+      var b = e.currentTarget;
+      if (selIds().length > 1 && !b.__armed) {
+        b.__armed = true;
+        b.textContent = 'Sure? Delete ' + selIds().length;
+        setTimeout(function () { b.__armed = false; b.textContent = 'Delete ' + selIds().length; }, 4000);
+        return;
+      }
+      deleteSel();
+    });
+    mk('Cancel', 'ghost', function () { exitSel(); });
+  }
+  function enterSel(rec) {
+    if (!rec || !rec.id) return;
+    SEL = { ids: [rec.id] };
+    paintSel(); selBar();
+  }
+  function toggleSel(rec) {
+    if (!SEL) return enterSel(rec);
+    if (!rec || !rec.id) return;
+    var at = SEL.ids.indexOf(rec.id);
+    if (at >= 0) SEL.ids.splice(at, 1); else SEL.ids.push(rec.id);
+    if (!SEL.ids.length) return exitSel();
+    paintSel(); selBar();
+  }
+  function exitSel() {
+    SEL = null;
+    paintSel();
+    var bar = document.getElementById('selBar');
+    if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+  }
+  window.GuildSelState = function () { return SEL ? selIds().slice() : []; };
+  window.GuildSelExit = exitSel;
+
+  function selText() {
+    var arr = (state.messages || []).slice();
+    var out = [];
+    arr.forEach(function (rec) {
+      if (!rec || !selHas(rec.id)) return;
+      var when = '';
+      try { when = new Date(rec.ts || Date.now()).toLocaleString(); } catch (e) {}
+      var who = rec.who === 'me' ? 'You' : (rec.label || 'Guild');
+      out.push(who + ' · ' + when + '\n' + String(rec.text || ''));
+    });
+    return out.join('\n\n');
+  }
+  function copySel() {
+    var txt = selText();
+    function fallback() {
+      try {
+        var probe = document.createElement('textarea');
+        probe.value = txt;
+        probe.style.position = 'fixed'; probe.style.left = '-9999px';
+        document.body.appendChild(probe);
+        probe.select();
+        var ok = false;
+        try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+        document.body.removeChild(probe);
+        toast(ok ? 'Copy ho gaya' : 'Copy nahi ho paya');
+      } catch (e) { toast('Copy nahi ho paya'); }
+      exitSel();
+    }
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(function () { toast('Copy ho gaya'); exitSel(); }).catch(fallback);
+      } else fallback();
+    } catch (e) { fallback(); }
+  }
+  function deleteSel() {
+    var ids = selIds().slice();
+    var arr = state.messages || [];
+    var keep = arr.filter(function (rec) { return !(rec && ids.indexOf(rec.id) >= 0); });
+    state.messages.length = 0;
+    keep.forEach(function (r) { state.messages.push(r); });
+    saveThreads();
+    ids.forEach(function (id) {
+      var node = document.querySelector('.msg[data-mid="' + id + '"]');
+      if (node && node.parentNode) node.parentNode.removeChild(node);
+    });
+    var n = ids.length;
+    exitSel();
+    toast(n > 1 ? (n + ' messages hat gaye') : 'Message hat gaya');
+  }
+
+  function msgMenu(rec, node) { enterSel(rec); }
   window.GuildMsgMenu = msgMenu;
 
   /* A long press is a race the browser wins on Android, so there is a control you can
@@ -3522,7 +3593,6 @@
 
   function openThread(id) {
     if (!id || id === state.desk) return;
-    try { mountMsgTools(); } catch (e) {}
     /* a line typed for one agent must never be sent to another */
     var box = document.getElementById('job');
     if (box && box.value) { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); }
