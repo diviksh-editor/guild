@@ -2973,12 +2973,12 @@
           if (mm && (mm.kind === 'audio' || mm.audio)) { asked = ''; break; }
         }
       }
-      if (asked && !heSuppliesMedia() && /voice ?over|voiceover|awaaz|audio|narrat|tts|dubbing|voice bana/i.test(asked) && state.voiceAutoFor !== rec.ts) {
-        state.voiceAutoFor = rec.ts;
-        rec.noVoice = true;
-        var autoText = rec.text, autoLabel = rec.label;
-        setTimeout(function () { window.GuildVoiceover(autoText, autoLabel); }, 400);
-      }
+      /* His rule, 25 Dec 9:02am: in a thread every reply is written. Voice belongs
+         to the call and only to the call. The auto-voiceover that fired here when a
+         message mentioned a voiceover is gone: it put a spoken message in the thread
+         without him asking for one. The Voiceover button on a reply is his own tap
+         and stays; the call still speaks. */
+      void asked;
     }
     if (rec.who === 'guild' && rec.text) window.GuildLastReply = { text: String(rec.text), at: Date.now(), label: rec.label || '' };
     /* His rule, 24 Dec 6:17pm: during chat it does not speak, it only writes.
@@ -3934,13 +3934,9 @@
       });
       saveThreads();
       deskState('done');
-      if (window.__voiceTurnReply) {
-        window.__voiceTurnReply = false;
-        try {
-          var spkId = String(who || '').toLowerCase();
-          if (window.GuildSpeech) window.GuildSpeech.speak(text, null, { agent: spkId, full: true });
-        } catch (e) {}
-      }
+      /* a reply in a thread is never spoken, even on a voice turn: the words are
+         written and the call is where speech happens */
+      if (window.__voiceTurnReply) window.__voiceTurnReply = false;
     }
 
     /* only the thread owner speaks: worker notes, drafts, verdicts and step prompts stay internal */
