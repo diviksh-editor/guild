@@ -3169,6 +3169,27 @@
     });
     mk('Cancel', 'ghost', function () { exitSel(); });
   }
+  /* Which hook opened the menu. He cannot tell us what his phone does, so the app
+     says it out loud for now: "menu (press)" means contextmenu arrived, "menu
+     (long-press)" means our own timer won. Remove once we know. */
+  function sayHow(how) {
+    try { if (window.GuildToast) window.GuildToast('menu (' + how + ')'); } catch (e) {}
+  }
+
+  /* Android Chrome dispatches contextmenu on a long press. Trust it first: it does not
+     depend on a timer outliving the browser's own gesture handling. Delegated at the
+     document so it survives a thread re-render. */
+  document.addEventListener('contextmenu', function (e) {
+    var t = e.target;
+    var node = (t && t.closest) ? t.closest('.msg[data-mid]') : null;
+    if (!node) return;
+    e.preventDefault();
+    var rec = msgById(node.getAttribute('data-mid'));
+    if (!rec) return;
+    enterSel(rec);
+    sayHow('press');
+  }, true);
+
   function enterSel(rec) {
     if (!rec || !rec.id) return;
     SEL = { ids: [rec.id] };
@@ -3346,6 +3367,7 @@
         opened = true;
         openedAt = Date.now();
         enterSel(rec2);
+        sayHow('long-press');
       }, 500);
     }
     function movedTo(x, y) {
@@ -3382,12 +3404,9 @@
         cancel();
       });
     });
-    /* the browser's own menu never gets this node: right click opens ours, and on
-       Android this is also what stops the callout coming back */
-    node2.addEventListener('contextmenu', function (e) {
-      e.preventDefault();
-      enterSel(rec2);
-    });
+    /* contextmenu is handled once, delegated at the document (see openFromContextMenu):
+       that is the hook Android actually sends on a long press, and a delegated handler
+       cannot be lost when a message node is rebuilt. */
     /* a plain tap while a selection is live adds or removes this message */
     node2.addEventListener('click', function (e) {
       if (!SEL) return;
