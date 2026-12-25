@@ -5610,7 +5610,8 @@
       var ME = 'guild.me.v1';
       try { if (localStorage.getItem(ME)) return; } catch (e) {}
       var F = ['wName', 'wMail', 'wWhat', 'wWhere', 'wHandle', 'wKind', 'wLang', 'wForm', 'wFreq'];
-      var n = document.getElementById('wName'), go = document.getElementById('wGo');
+      var n = document.getElementById('wName'), go = document.getElementById('wNext'),
+          back = document.getElementById('wBack'), pg = 1, pages = wl.querySelectorAll('.wl-page');
       /* the lock screen owns the first screen: the three questions wait until the
          vault is open, so a fresh install is never two gates stacked on each other */
       function show() {
@@ -5646,7 +5647,22 @@
         wl.hidden = true;
         document.body.classList.remove('welcome-open');
       }
-      if (go) go.addEventListener('click', save);
+      /* three pages, Next and a back arrow, nothing saved until Start on the last one */
+      function paintPage() {
+        Array.prototype.forEach.call(pages, function (el2) {
+          el2.hidden = parseInt(el2.getAttribute('data-page'), 10) !== pg;
+        });
+        if (back) back.hidden = pg === 1;
+        if (go) go.textContent = pg === 3 ? 'Start' : 'Next';
+        var first = wl.querySelector('.wl-page[data-page="' + pg + '"] .wl-in');
+        if (first) { try { first.focus(); } catch (e) {} }
+      }
+      if (go) go.addEventListener('click', function () {
+        if (pg < 3) { pg++; paintPage(); return; }
+        save();
+      });
+      if (back) back.addEventListener('click', function () { if (pg > 1) { pg--; paintPage(); } });
+      paintPage();
       if (open()) { show(); return; }
       var tries = 0;
       var tick = setInterval(function () {
