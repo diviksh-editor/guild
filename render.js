@@ -27,11 +27,13 @@
   }
 
   function isVideoSrc(url) { return /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(String(url || '')); }
-  function loadImage(url) {
+  function loadImage(url, asVid) {
     return new Promise(function (res) {
       if (!url) return res(null);
       if (imgs[url] !== undefined) return res(imgs[url]);
-      if (isVideoSrc(url)) {
+      /* a video file on the timeline has an object URL, which carries no file
+         extension, so the block itself says it is a video */
+      if (asVid || isVideoSrc(url)) {
         /* filmed footage: a video element is drawn frame by frame, so a caption
            can sit on real footage instead of only on pictures */
         var v = document.createElement('video');
@@ -956,8 +958,11 @@
 
         var vids = blocksOf('video').filter(function (b) { return b.src; });
         var pics = blocksOf('png').concat(blocksOf('image')).filter(function (b) { return b.src; });
-        var audioBlocks = blocksOf('voice').concat(blocksOf('music')).filter(function (b) { return b.src; });
-        var loads = vids.map(function (b) { return loadImage(b.src); })
+        /* a video file brings its own sound: it is decoded from the file and
+           mixed in at the block's own start (25 Dec) */
+        var vidAudio = blocksOf('video').filter(function (b) { return b.src && b.vid && b.aud !== false; });
+        var audioBlocks = blocksOf('voice').concat(blocksOf('music')).concat(vidAudio).filter(function (b) { return b.src; });
+        var loads = vids.map(function (b) { return loadImage(b.src, !!b.vid); })
           .concat(pics.map(function (b) { return loadImage(b.src); }));
 
         /* the canvas exists before the sheet does: he can tap Start before the
@@ -992,7 +997,7 @@
                   g.gain.value = 1;
                   s.connect(g);
                   s.__at = b.start;
-                  audioNodes.push({ connect: function (d) { g.connect(d); }, start: function () { s.start(0, 0); }, stop: function () { try { s.stop(); } catch (e) {} } });
+                  audioNodes.push({ connect: function (d) { g.connect(d); }, start: function () { if (b.vid && b.dur) { try { s.start(0, 0, b.dur); return; } catch (e) {} } s.start(0, 0); }, stop: function () { try { s.stop(); } catch (e) {} } });
                 }).catch(function () { /* this block stays silent */ });
               });
               return Promise.all(jobs);
