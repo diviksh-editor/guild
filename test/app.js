@@ -2974,6 +2974,12 @@
     var key = lbl + '|' + model, now = Date.now();
     if (key === lastShiftKey && now - lastShiftAt < 20000) return;
     lastShiftKey = key; lastShiftAt = now;
+    /* the two keyless routes are the same service under two shapes: saying "another
+       route" there is not true, and it printed three times over one wait (driven 26 Dec).
+       The pacing note already tells him the truth while the free route waits. */
+    var keylessFrom = (fromP === 'pollinations' || fromP === 'pollinations-oa');
+    var keylessTo = (toP === 'pollinations' || toP === 'pollinations-oa');
+    if (keylessFrom && keylessTo) return;
     /* what he needs to know is that the work continues, not which queue it moved to */
     shiftLine('Paused for a moment, then carried on through another route.');
   };
