@@ -847,6 +847,12 @@
       }
       return fail('The recorder returned an empty file. That happens when the phone cannot encode this size; try again, and if it repeats tell me and I will drop the working size.');
     }
+    /* release the previous stream's tracks: a canvas capture stream and its audio
+       destination outlive the recorder otherwise, and the next render inherits a
+       half-dead graph */
+    try {
+      if (rec && rec.stream) rec.stream.getTracks().forEach(function (tr2) { try { tr2.stop(); } catch (e) {} });
+    } catch (e) {}
     var blob = new Blob(chunks, { type: type });
     var url = URL.createObjectURL(blob);
     var ext = /mp4/.test(type) ? 'mp4' : 'webm';
@@ -910,6 +916,11 @@
            to a closed context and connecting them throws */
         audioNodes = [];
         fontsDone = false;
+        /* audioDone was the second-render bug: it stayed true from the previous
+           render, so start() skipped the audio graph, audioNodes was still empty,
+           and the file came out with no sound (25 Dec). Every render builds its own
+           graph, so every render has to wait for it. */
+        audioDone = false;
         audioResumed = false;
         audioWarmed = false;
         try { warmFonts(); } catch (e) {}
