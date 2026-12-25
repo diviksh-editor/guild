@@ -281,11 +281,15 @@
 ];;;;
   /* the default style id the editor asks for resolves here, not to the first
      entry in the list: that is what quietly made the shayari preset the default */
+  /* Projects saved before 25 Dec carry 'guild-box' or the older 'a1'. Neither
+     exists any more; both mean the first style, and they say so here instead of
+     quietly falling through to whatever happens to be first in the list. */
+  var ALIAS = { 'guild-box': 's1', 'a1': 's1' };
   window.GuildPresetById = function (id) {
     var list = window.GuildCaptionPresets || [];
-    var want = (id === 'guild-box' || !id) ? 'a1' : id;
+    var want = ALIAS[id] || id || 's1';
     for (var i2 = 0; i2 < list.length; i2++) if (list[i2].id === want) return list[i2];
-    for (var i3 = 0; i3 < list.length; i3++) if (list[i3].id === 'a1') return list[i3];
+    for (var i3 = 0; i3 < list.length; i3++) if (list[i3].id === 's1') return list[i3];
     return list[0] || null;
   };
 })();
