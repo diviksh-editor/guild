@@ -4966,7 +4966,7 @@
           if (stepFails.length && !(ans && ans.text)) {
             addMsg({
               who: 'guild', label: who, noVoice: true, err: true,
-              text: 'Run yahin ruk gaya: ' + stepFails.join(', ') + ' step did not run. The layers already made are on the timeline.'
+              text: 'Stopped here: the ' + stepFails.join(', ') + ' step did not run, so nothing after it ran either. Nothing below it was made.'
             });
           }
           sayAnswer(ans.text, ans);
