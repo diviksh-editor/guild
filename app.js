@@ -2705,12 +2705,12 @@
   function probeText(id) {
     var st = (state.settings.probe || {})[id];
     var msg = String(((state.settings.probeMsg || {})[id]) || '').slice(0, 120);
-    if (!state.keys[id]) return 'no key';
-    if (st === 'ok') return 'working';
-    if (st === 'limit') return 'limit reached - it will not work until the limit resets';
-    if (st === 'key') return 'key reject hui: ' + (sayWhy(msg) || 'the provider did not accept it');
-    if (st === 'net') return 'could not be reached: ' + (msg || 'the provider is not answering');
-    return 'saved, not checked yet';
+    if (!state.keys[id]) return 'No key';
+    if (st === 'ok') return 'Working';
+    if (st === 'limit') return 'Limit reached - it will not work until the limit resets';
+    if (st === 'key') return 'The provider rejected this key: ' + (sayWhy(msg) || 'it did not accept it');
+    if (st === 'net') return 'Could not be reached: ' + (msg || 'the provider is not answering');
+    return 'Saved, not checked yet';
   }
   window.GuildKeyStatus = function () {
     var out = {};
