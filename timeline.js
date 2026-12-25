@@ -279,7 +279,7 @@
         /* a caption-only cut is a real video (words on a card), so it can export */
         hasMedia = (vt.length + it.length + ct.length) > 0;
       } catch (e) { hasMedia = false; }
-      if (!hasMedia) { if (window.GuildToast) window.GuildToast('Timeline khaali hai — pehle video ya image daalo'); return; }
+      if (!hasMedia) { if (window.GuildToast) window.GuildToast('The timeline is empty — add a video or an image first'); return; }
       /* a button that does nothing is worse than one that says what broke */
       try {
         /* `job` in this scope is the Copy-job button; the project object comes from window.GuildTimelineJob */
