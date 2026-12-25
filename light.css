@@ -1060,3 +1060,6 @@ body.editing { overflow-x: hidden; }
   animation: handpop .9s ease-in-out infinite alternate; }
 .handup[hidden] { display: none !important; }
 @keyframes handpop { from { transform: translateY(0); } to { transform: translateY(-4px); } }
+
+/* the build number, on the screen he lands on: one glance settles which build this is */
+.buildchip { margin: 6px 0 22px; font-size: 10.5px; letter-spacing: .1em; color: #a9a29a; text-align: center; font-variant-numeric: tabular-nums; }
