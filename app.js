@@ -3682,9 +3682,25 @@
     if (!s.topic) missing.push('topic kya hai');
     if (!s.lang) missing.push('Hindi ya English');
     if (!s.secs) missing.push('kitne second ka');
+    /* One message, and every answer that can be a button IS a button: language and
+       length are lists, so he taps. The topic cannot be a list, so that one line is
+       typed. Nothing here needs a keyboard unless the topic does. */
+    var acts = [];
+    if (!s.lang) {
+      acts.push({ label: 'Hindi', act: 'answer', text: 'Hindi' });
+      acts.push({ label: 'English', act: 'answer', text: 'English' });
+      acts.push({ label: 'Hinglish', act: 'answer', text: 'Hinglish' });
+    }
+    if (!s.secs) {
+      acts.push({ label: '30 second', act: 'answer', text: '30 second' });
+      acts.push({ label: '45 second', act: 'answer', text: '45 second' });
+      acts.push({ label: '60 second', act: 'answer', text: '60 second' });
+    }
     addMsg({
       who: 'guild', label: deskWho(), noVoice: true,
       text: 'Script likhne se pehle teen cheezein chahiye - ' + missing.join(' | ') + '?'
+        + (s.topic ? '' : '  Topic likh do, baaki tap kar lo.'),
+      actions: acts
     });
   }
 
