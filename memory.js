@@ -103,9 +103,63 @@
     return s ? ('What this app already knows, from earlier chats on this phone. Use it; do not ask again for anything it answers.\n' + s) : '';
   }
 
+  /* He refers back in time - "I told you", "the day before yesterday", "pehle bola
+     tha" - and the thing he means may have aged out of the 1,500 character digest.
+     So when, and only when, a message looks like a reference back, the stored
+     threads are searched on this phone, by keyword, with no model call, and a few
+     matching lines are pulled into the turn. A normal message never pays for this. */
+  var BACK = /\b(i (told|said|mentioned|asked|gave)|told you|as i said|like i said|we (discussed|talked|decided|agreed)|earlier|yesterday|day before yesterday|last (week|month|time|night)|before i|already (told|said)|pehle bola|pehle bataya|kal bola|kal bataya|parso|pichhle|yaad hai|maine bola tha|bataya tha|abhi bola)\b/i;
+  var STOP = ('a an the and or but if then that this these those is are was were be been being do does did ' +
+    'to of in on for with at by from as it its i me my we our you your he she they them what which who ' +
+    'how why when where can could should would will shall just about like so not no yes please tell said ' +
+    'say says told ask asked want wants need needs give gave make made').split(' ');
+
+  function looksBack(text) { return BACK.test(String(text || '')); }
+
+  function keyWords(text) {
+    var seen = {}, out = [];
+    String(text || '').toLowerCase().replace(/[^a-z0-9\u0900-\u097F ]+/g, ' ').split(/\s+/).forEach(function (w) {
+      if (w.length < 3 || STOP.indexOf(w) >= 0 || seen[w]) return;
+      seen[w] = 1; out.push(w);
+    });
+    return out;
+  }
+
+  function storedThreads() {
+    try { return JSON.parse(localStorage.getItem('guild.threads.v1') || '{}') || {}; } catch (e) { return {}; }
+  }
+
+  function recall(text, max) {
+    if (!looksBack(text)) return '';
+    var q = keyWords(text);
+    if (!q.length) return '';
+    var threads = storedThreads(), hits = [];
+    Object.keys(threads).forEach(function (desk) {
+      var list = threads[desk] || [];
+      list.forEach(function (m) {
+        if (!m || !m.text || m.image) return;
+        if (m.who !== 'me' && m.who !== 'guild') return;
+        var body = one(m.text, 260), low = body.toLowerCase(), sc = 0;
+        q.forEach(function (w) { if (low.indexOf(w) >= 0) sc++; });
+        if (sc >= 2) hits.push({ sc: sc, ts: m.ts || 0, line: (m.who === 'me' ? 'He said' : (m.label || desk) + ' said') + ': ' + body });
+      });
+    });
+    hits.sort(function (a, b) { return b.sc - a.sc || b.ts - a.ts; });
+    var out = [], len = 0;
+    hits.slice(0, max || 4).forEach(function (h) {
+      if (len + h.line.length > 600) return;
+      out.push(h.line); len += h.line.length;
+    });
+    return out.length
+      ? ('He is referring back to something he said earlier. These are the lines from the stored threads that match what he means; use them and do not ask him to repeat it.\n' + out.join('\n'))
+      : '';
+  }
+
   window.GuildMemory = {
     note: note,
     digest: digest,
+    looksBack: looksBack,
+    recall: recall,
     facts: function () { return read().facts; },
     threads: function () { var m = read(); return Object.keys(m.threads); },
     size: function () { try { return (localStorage.getItem(KEY) || '').length; } catch (e) { return 0; } },
