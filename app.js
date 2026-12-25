@@ -3320,7 +3320,7 @@
      desktop test said it worked. Cancelled by a move of more than 8px (that is a
      scroll) and by touchend before the timer fires (that is a tap). */
   function wirePress(node2, rec2) {
-    var timer = 0, sx = 0, sy = 0, moved = false, opened = false;
+    var timer = 0, sx = 0, sy = 0, moved = false, opened = false, openedAt = 0;
     function cancel() { if (timer) { clearTimeout(timer); timer = 0; } }
     function begin(x, y) {
       sx = x; sy = y; moved = false; opened = false;
@@ -3329,6 +3329,7 @@
         timer = 0;
         if (moved) return;
         opened = true;
+        openedAt = Date.now();
         enterSel(rec2);
       }, 500);
     }
@@ -3375,6 +3376,11 @@
     /* a plain tap while a selection is live adds or removes this message */
     node2.addEventListener('click', function (e) {
       if (!SEL) return;
+      /* the release that ends a long press also fires a click, and that click
+         toggled the message straight back off, so the menu opened and closed in
+         one gesture and looked broken. A click this soon after the press opened
+         the selection belongs to that press, not to him. */
+      if (Date.now() - openedAt < 700) { e.preventDefault(); e.stopPropagation(); return; }
       if (onButton(e)) return;
       e.preventDefault();
       e.stopPropagation();
