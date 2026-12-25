@@ -661,6 +661,20 @@
   window.GuildAssignments = function () { return state.assignments || []; };
   window.GuildMsg = addMsg;
 
+  /* when every route has failed, say WHICH route and WHY, in one line he can act on.
+     "jawab nahi aa paya" on its own tells him nothing (25 Dec 10:42am). */
+  function failLine(tried) {
+    var bits = (tried || []).map(function (t) {
+      var word = t.kind === 'key' ? 'key reject hui'
+        : t.kind === 'limit' ? 'limit khatam'
+        : t.kind === 'net' ? 'pahunch nahi paya'
+        : 'jawab nahi diya';
+      return t.lbl + ': ' + word;
+    });
+    if (!bits.length) return 'Koi provider set nahi hai. Settings kholo, ek key daalo, phir dobara bolo.';
+    return bits.join(' · ') + '. Settings mein key rows dekho, ya ek minute baad dobara bolo.';
+  }
+
   function apiChat(cfg, messages, opts) {
     opts = opts || {};
     if (!opts.noLang) messages = withLang(messages, opts.langText);
@@ -688,11 +702,14 @@
       if (!has) order.push(free);
     });
     var i = 0;
+    var tried = [];
     function finish(secs) {
       if (window.GuildLimit) window.GuildLimit(secs || 60);
-      var err = new Error('limit: wait ' + (secs || 60) + 's');
+      /* the leading ~ marks a line that is already his words: plainWhy passes it through */
+      var err = new Error('~' + failLine(tried));
       err.status = 429;
       err.rateLimited = true;
+      err.tried = tried.slice();
       throw err;
     }
     function step() {
@@ -715,10 +732,14 @@
         if (st === 401 || st === 403 || /api key not valid|invalid.*key|unauthor|no auth|permission denied|forbidden/i.test(msg)) kind = 'key';
         else if (st === 429 || st === 402 || /free limit|retry after|rate limit|too many requests|quota|exceeded/i.test(msg)) kind = 'limit';
         else if (e instanceof TypeError || /failed to fetch|network|load failed|cors|timed out/i.test(msg)) kind = 'net';
-        if (!kind) throw e;
+        /* an error nobody classified is still a reason to try the next route, not to
+           end the reply: a 400 or an empty answer on one provider used to kill the
+           whole run with "jawab nahi aa paya" */
+        if (!kind) kind = 'other';
         var secs = kind === 'key' ? 900 : (retryAfterSeconds(msg) || 60);
         coolSet(c.id, secs);
         var lbl = (PROVIDERS[c.id] && PROVIDERS[c.id].label) || c.id;
+        tried.push({ lbl: lbl, kind: kind });
         if (kind === 'key') {
           state.settings.probe = state.settings.probe || {};
           state.settings.probeMsg = state.settings.probeMsg || {};
@@ -2296,6 +2317,7 @@
   /* one voice per agent desk, remembered, so episodes keep sounding the same */
   /* his line, not the machinery's: no provider names, no error codes */
   function plainWhy(m) {
+    if (String(m || '').charAt(0) === '~') return String(m).slice(1);
     var t = String(m || '').toLowerCase();
     if (/limit|402|429|wait \d+s|quota/.test(t)) return 'thodi der ke liye limit par hai, abhi jawab nahi aaya. Ek minute baad dobara.';
     if (/network|cors|failed to fetch|offline/.test(t)) return 'connection nahi mil raha. Net check karke dobara bolo.';
