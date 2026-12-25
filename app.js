@@ -5624,9 +5624,30 @@
         return !v || !v.isUnlocked || v.isUnlocked();
       }
       function val(id) { var e = document.getElementById(id); return (e && e.value || '').trim(); }
+      /* references are a list, not one blob: one field to start, "Add another" for the rest */
+      var addBtn = document.getElementById('wAdd'), refWrap = document.getElementById('wRefs'), refN = 1;
+      if (addBtn) addBtn.addEventListener('click', function () {
+        if (refN >= 20) return;
+        refN++;
+        var l = document.createElement('label');
+        l.className = 'wl-l'; l.textContent = 'Reference link ' + refN;
+        var i = document.createElement('input');
+        i.className = 'wl-in wl-ref'; i.type = 'url'; i.setAttribute('inputmode', 'url'); i.placeholder = 'https://';
+        refWrap.appendChild(l); refWrap.appendChild(i);
+        try { i.focus(); } catch (e) {}
+      });
+      function refs() {
+        var out = [];
+        Array.prototype.forEach.call(wl.querySelectorAll('.wl-ref'), function (e) {
+          var v = (e.value || '').trim();
+          if (v) out.push(v);
+        });
+        return out;
+      }
       function save() {
         var me = { name: val('wName'), email: val('wMail'), what: val('wWhat'), where: val('wWhere'),
-                   handle: val('wHandle'), kind: val('wKind'), lang: val('wLang'), form: val('wForm'), freq: val('wFreq') };
+                   handle: val('wHandle'), kind: val('wKind'), lang: val('wLang'), form: val('wForm'),
+                   freq: val('wFreq'), refs: refs() };
         try { localStorage.setItem(ME, JSON.stringify(me)); } catch (e) {}
         /* one profile line, built from everything he typed, so the agents get all of it
            and nothing else in the app asks for it again */
@@ -5640,6 +5661,7 @@
         if (me.lang) bits.push('Video language: ' + me.lang + '.');
         if (me.form) bits.push('Format: ' + me.form + '.');
         if (me.freq) bits.push('Videos a week: ' + me.freq + '.');
+        if (me.refs && me.refs.length) bits.push('Edits he likes: ' + me.refs.join(' , ') + '.');
         try {
           if (bits.length) localStorage.setItem(LS_PROFILE, bits.join(' '));
           else localStorage.removeItem(LS_PROFILE);
@@ -5653,12 +5675,12 @@
           el2.hidden = parseInt(el2.getAttribute('data-page'), 10) !== pg;
         });
         if (back) back.hidden = pg === 1;
-        if (go) go.textContent = pg === 3 ? 'Start' : 'Next';
+        if (go) go.textContent = pg === 4 ? 'Start' : 'Next';
         var first = wl.querySelector('.wl-page[data-page="' + pg + '"] .wl-in');
         if (first) { try { first.focus(); } catch (e) {} }
       }
       if (go) go.addEventListener('click', function () {
-        if (pg < 3) { pg++; paintPage(); return; }
+        if (pg < 4) { pg++; paintPage(); return; }
         save();
       });
       if (back) back.addEventListener('click', function () { if (pg > 1) { pg--; paintPage(); } });
