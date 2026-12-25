@@ -735,6 +735,15 @@
     var hasKey = false;
     try { hasKey = Object.keys(state.keys || {}).length > 0; } catch (e) {}
     var onlyLimit = (tried || []).every(function (t) { return t.kind === 'limit'; });
+    /* a spent daily allowance is not "busy": telling him to try again in a minute sends him
+       back into a wall that stays up for hours (the route says "100 replies a day per
+       network. It resets at 00:00 UTC") - measured 26 Dec */
+    var allDaily = (tried || []).length > 0 && (tried || []).every(function (t) { return t.daily; });
+    if (!hasKey && onlyLimit && allDaily) {
+      var hrs = 3;
+      try { hrs = Math.max(1, Math.round((coolUntil['pollinations'] - Date.now()) / 3600000)); } catch (e4) {}
+      return 'The free route has used up its free replies for today. It comes back in about ' + hrs + ' hours.';
+    }
     if (!hasKey && onlyLimit) return 'The free route is busy right now. Try again in a minute.';
     return bits.join(' · ') + (hasKey ? '. Check the key rows in Settings, or try again in a minute.' : '. Try again in a minute.');
   }
@@ -789,6 +798,7 @@
       if (freeTries >= 2) return null;
       var onlyLimit = tried.length > 0 && tried.every(function (t) { return t.kind === 'limit'; });
       if (!onlyLimit) return null;
+      if (tried.some(function (t) { return t.daily; })) return null;
       var hasKeyed = order.some(function (o) { return o && o.id !== 'pollinations' && o.id !== 'pollinations-oa' && o.key; });
       if (hasKeyed) return null;
       freeTries++;
@@ -839,10 +849,14 @@
            end the reply: a 400 or an empty answer on one provider used to kill the
            whole run with "jawab nahi aa paya" */
         if (!kind) kind = 'other';
-        var secs = kind === 'key' ? 900 : (retryAfterSeconds(msg) || 60);
+        var daily = /replies a day|per day|resets at/i.test(hay);
+        var dayHrs = 3;
+        var hm = hay.match(/in\s+(\d+)\s*hour/i);
+        if (hm) dayHrs = Math.max(1, parseInt(hm[1], 10) || 3);
+        var secs = kind === 'key' ? 900 : (daily ? dayHrs * 3600 : (retryAfterSeconds(msg) || 60));
         coolSet(c.id, secs);
         var lbl = (PROVIDERS[c.id] && PROVIDERS[c.id].label) || c.id;
-        tried.push({ lbl: lbl, kind: kind });
+        tried.push({ lbl: lbl, kind: kind, daily: daily });
         if (kind === 'key') {
           state.settings.probe = state.settings.probe || {};
           state.settings.probeMsg = state.settings.probeMsg || {};
