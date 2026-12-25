@@ -4815,7 +4815,15 @@
       { role: 'user', content: String(text || '').slice(0, 400) }
     ], { temperature: 0.9, maxTokens: 220 }).then(function (out) {
       drop(); setBusy(false); status('ready', 'done');
-      var lines = String(out || '').split(/\n/).map(function (x) { return x.replace(/^[\s\-*\d.]+/, '').trim(); }).filter(function (x) { return x.length > 2; }).slice(0, 6);
+      var lines = String(out || '').split(/\n/).map(function (x) { return x.replace(/^[\s\-*\d.]+/, '').trim(); })
+        .filter(function (x) {
+          if (x.length <= 2) return false;
+          /* never a label or an echo of the request as the first topic: driven 25 Dec,
+             one list began "1. Subject: 5 topic ideas". */
+          if (/^(subject|topic|topics|title|heading|list)\s*[:\-]/i.test(x)) return false;
+          if (/\btopics? ideas?\b/i.test(x) && x.length < 44) return false;
+          return true;
+        }).slice(0, 6);
       if (!lines.length) {
         addMsg({ who: 'guild', label: threadLabel(who), noVoice: true, text: 'No topics came back. Try again in a moment.' });
         return;
