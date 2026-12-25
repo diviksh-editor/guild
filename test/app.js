@@ -5292,7 +5292,9 @@
           sayAnswer(ans.text, ans);
           /* it does not chain on to the next thing: it asks, and waits for a yes */
           try {
-            if (!stepFails.length && window.GuildFlow) {
+            /* an offer after a run that errored out is a lie: nothing was made. Both the
+               step failures and a run-level error block the offer. */
+            if (!stepFails.length && !lastRunError && window.GuildFlow) {
               state.offer = 'video';
               addMsg({ who: 'guild', label: who, noVoice: true, text: window.GuildFlow.nextStepLine('video') });
             }
