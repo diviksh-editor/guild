@@ -4091,33 +4091,16 @@
 
   function askScript() {
     var s = state.scriptAsk || {};
-    /* state.scriptFree is set by the Other button: the next thing he types is taken
-       as the answer to the first question still open, whatever it says. Options are a
-       suggestion, not a cage. */
     var missing = [];
     if (!s.topic) missing.push('topic kya hai');
-    if (!s.lang) missing.push('Hindi ya English');
+    if (!s.lang) missing.push('kaunsi bhasha - Hindi ya English');
     if (!s.secs) missing.push('kitne second ka');
-    /* One message, and every answer that can be a button IS a button: language and
-       length are lists, so he taps. The topic cannot be a list, so that one line is
-       typed. Nothing here needs a keyboard unless the topic does. */
-    var acts = [];
-    if (!s.lang) {
-      acts.push({ label: 'Hindi', act: 'answer', text: 'Hindi' });
-      acts.push({ label: 'English', act: 'answer', text: 'English' });
-      acts.push({ label: 'Hinglish', act: 'answer', text: 'Hinglish' });
-    }
-    if (!s.secs) {
-      acts.push({ label: '30 second', act: 'answer', text: '30 second' });
-      acts.push({ label: '45 second', act: 'answer', text: '45 second' });
-      acts.push({ label: '60 second', act: 'answer', text: '60 second' });
-    }
-    acts.push({ label: 'Other', act: 'scriptFree', text: '' });
+    /* His rule, 25 Dec 9:21am: a question the app asks carries NO option buttons.
+       He answers by typing in the field, in his own words ("aisi-aisi edit kar").
+       Any structure belongs in the wording of the question, not in tappable chips. */
     addMsg({
       who: 'guild', label: deskWho(), noVoice: true,
-      text: 'Script likhne se pehle teen cheezein chahiye - ' + missing.join(' | ') + '?'
-        + (s.topic ? '' : '  Topic likh do, baaki tap kar lo.') + '  List mein nahi hai? Other dabao.',
-      actions: acts
+      text: 'Script likhne se pehle teen cheezein batao - ' + missing.join(', ') + '?'
     });
   }
 
@@ -4177,11 +4160,12 @@
   }
 
   function askBrief(q, i) {
-    var actions = q.opts.map(function (o) { return { label: o, act: 'answer', text: o }; });
+    /* no chips: the options, if any, are written into the question and he types */
+    var hint = (q.opts && q.opts.length) ? '  (jaise: ' + q.opts.join(' / ') + ')' : '';
     addMsg({
       who: 'guild', label: deskWho(),
-      text: q.ask + '  (' + (i + 1) + '/' + BRIEF_Q.length + ')',
-      actions: actions, noVoice: true
+      text: q.ask + hint + '  (' + (i + 1) + '/' + BRIEF_Q.length + ')',
+      noVoice: true
     });
   }
 
