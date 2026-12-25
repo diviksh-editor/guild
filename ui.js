@@ -24,7 +24,13 @@
   }
   function setFace(img, id) {
     if (!img) return;
-    img.onerror = function () { img.onerror = null; img.src = faceFallback(id); };
+    /* a missing -hi file used to drop straight to an initial tile, which is how Tally
+       and Finder ended up with a "T" and an "F" instead of their art. Try the 512 cut
+       before the letter. (25 Dec 10:39am) */
+    img.onerror = function () {
+      img.onerror = function () { img.onerror = null; img.src = faceFallback(id); };
+      img.src = id + '-512.webp?v=2';
+    };
     img.src = id + '-hi.webp?v=2';
   }
 
