@@ -88,15 +88,8 @@
       var card = cards[i];
       var id = card.getAttribute('data-agent');
       var d = DESK[id] || [id, '', ''];
-      if (!card.querySelector('.cav')) {
-        var img = document.createElement('img');
-        img.className = 'cav';
-        img.onerror = function () { img.onerror = null; img.src = faceFallback(id); };
-        img.src = id + '-512.webp?v=2';
-        img.alt = '';
-        img.loading = 'lazy';
-        card.insertBefore(img, card.firstChild);
-      }
+      /* the robot face is gone from the cards too (25 Dec 9:43am): the name and the
+         role carry the card now, and nothing is put in the picture's place */
       if (!card.querySelector('.st')) {
         var st = document.createElement('span');
         st.className = 'st';
