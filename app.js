@@ -2952,6 +2952,7 @@
     opts = opts || {};
     if (!opts.transient) {
       rec.ts = rec.ts || Date.now();
+      rec.id = rec.id || ('m' + rec.ts.toString(36) + Math.floor(Math.random() * 900 + 100).toString(36));
       state.messages.push(rec);
       if (state.messages.length > 60) state.messages = state.messages.slice(-60);
       saveThreads();
@@ -2984,6 +2985,20 @@
     /* His rule, 24 Dec 6:17pm: during chat it does not speak, it only writes.
        Speech belongs to the call. A reply is voiced only when he taps Voiceover
        on that reply, which is a button, not a side effect of arriving. */
+    if (!opts.transient) {
+      (function (node2, rec2) {
+        var timer = 0, moved = false;
+        node2.addEventListener('pointerdown', function (e) {
+          if (e.target && /^(BUTTON|A|INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+          moved = false;
+          timer = setTimeout(function () { if (!moved) msgMenu(rec2, node2); }, 520);
+        });
+        node2.addEventListener('pointermove', function () { moved = true; if (timer) { clearTimeout(timer); timer = 0; } });
+        ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (ev) {
+          node2.addEventListener(ev, function () { if (timer) { clearTimeout(timer); timer = 0; } });
+        });
+      })(node, rec);
+    }
     document.body.classList.add('has-msgs');
     var talk = $('talk');
     var empty = talk.querySelector('.empty');
@@ -2994,6 +3009,69 @@
     scrollDown();
     return node;
   }
+
+  /* Long press on any message: copy its text, or delete that one message. Delete
+     removes the record from the thread that is stored, so a reload does not bring it
+     back. Copy falls back to selecting the text when the browser refuses clipboard
+     access, rather than showing a button that does nothing. */
+  function msgMenu(rec, node) {
+    var old = document.getElementById('msgMenu');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var sheet = document.createElement('div');
+    sheet.id = 'msgMenu';
+    sheet.className = 'paste-row';
+    sheet.style.position = 'fixed';
+    sheet.style.left = '12px';
+    sheet.style.right = '12px';
+    sheet.style.bottom = '84px';
+    sheet.style.zIndex = '2147483200';
+    sheet.style.background = 'var(--bg-2)';
+    sheet.style.padding = '10px';
+    sheet.style.borderRadius = '14px';
+    sheet.style.boxShadow = '0 10px 30px rgba(0,0,0,0.18)';
+    var copyB = document.createElement('button');
+    copyB.type = 'button'; copyB.className = 'btn'; copyB.textContent = 'Copy';
+    copyB.addEventListener('click', function () {
+      var txt = String(rec.text || '');
+      function fallback() {
+        try {
+          var r = document.createRange();
+          r.selectNodeContents(node);
+          var sel = window.getSelection();
+          sel.removeAllRanges(); sel.addRange(r);
+          toast('Text select ho gaya - copy dabao.');
+        } catch (e) { toast('Copy nahi ho paya.'); }
+      }
+      try {
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(txt).then(function () { toast('Copy ho gaya'); })
+            .catch(fallback);
+        } else fallback();
+      } catch (e) { fallback(); }
+      sheet.parentNode && sheet.parentNode.removeChild(sheet);
+    });
+    var delB = document.createElement('button');
+    delB.type = 'button'; delB.className = 'btn ghost'; delB.textContent = 'Delete';
+    delB.addEventListener('click', function () {
+      var arr = state.messages || [];
+      var id = rec.id || '';
+      var at = -1;
+      for (var i = 0; i < arr.length; i++) {
+        if ((id && arr[i].id === id) || (!id && arr[i].ts === rec.ts && arr[i].text === rec.text)) { at = i; break; }
+      }
+      if (at >= 0) arr.splice(at, 1);
+      saveThreads();
+      if (node.parentNode) node.parentNode.removeChild(node);
+      if (sheet.parentNode) sheet.parentNode.removeChild(sheet);
+      toast('Message hat gaya');
+    });
+    var cancelB = document.createElement('button');
+    cancelB.type = 'button'; cancelB.className = 'btn ghost'; cancelB.textContent = 'Cancel';
+    cancelB.addEventListener('click', function () { if (sheet.parentNode) sheet.parentNode.removeChild(sheet); });
+    sheet.appendChild(copyB); sheet.appendChild(delB); sheet.appendChild(cancelB);
+    document.body.appendChild(sheet);
+  }
+  window.GuildMsgMenu = msgMenu;
 
   function buildMsg(rec) {
     var wrap = document.createElement('div');
@@ -3205,6 +3283,18 @@
           kb.type = 'button'; kb.className = 'btn'; kb.textContent = act.label;
           kb.addEventListener('click', openSheet);
           row.appendChild(kb);
+        } else if (act.act === 'scriptFree') {
+          var fb = document.createElement('button');
+          fb.type = 'button'; fb.className = 'btn ghost'; fb.textContent = act.label;
+          fb.addEventListener('click', function () {
+            if (fb.disabled) return;
+            fb.disabled = true;
+            state.scriptFree = true;
+            var jb = document.getElementById('job');
+            if (jb) { try { jb.focus(); } catch (e) {} }
+            toast('Apna jawab likh do - jo likhoge wahi answer maana jayega.');
+          });
+          row.appendChild(fb);
         } else if (act.act === 'answer') {
           var ab = document.createElement('button');
           ab.type = 'button'; ab.className = 'btn'; ab.textContent = act.label;
@@ -3678,6 +3768,9 @@
 
   function askScript() {
     var s = state.scriptAsk || {};
+    /* state.scriptFree is set by the Other button: the next thing he types is taken
+       as the answer to the first question still open, whatever it says. Options are a
+       suggestion, not a cage. */
     var missing = [];
     if (!s.topic) missing.push('topic kya hai');
     if (!s.lang) missing.push('Hindi ya English');
@@ -3696,10 +3789,11 @@
       acts.push({ label: '45 second', act: 'answer', text: '45 second' });
       acts.push({ label: '60 second', act: 'answer', text: '60 second' });
     }
+    acts.push({ label: 'Other', act: 'scriptFree', text: '' });
     addMsg({
       who: 'guild', label: deskWho(), noVoice: true,
       text: 'Script likhne se pehle teen cheezein chahiye - ' + missing.join(' | ') + '?'
-        + (s.topic ? '' : '  Topic likh do, baaki tap kar lo.'),
+        + (s.topic ? '' : '  Topic likh do, baaki tap kar lo.') + '  List mein nahi hai? Other dabao.',
       actions: acts
     });
   }
@@ -3707,11 +3801,24 @@
   /* true when the build must wait for an answer, otherwise the finished job text */
   function scriptGate(job) {
     state.scriptAsk = state.scriptAsk || {};
-    var p = scriptAskParts(job);
-    if (p.topic) state.scriptAsk.topic = p.topic;
-    if (p.lang) state.scriptAsk.lang = p.lang;
-    if (p.secs) state.scriptAsk.secs = p.secs;
     var s = state.scriptAsk;
+    var typed = String(job || '').trim();
+    if (state.scriptFree && typed) {
+      /* he pressed Other and typed something. It answers the first question still
+         open, exactly as typed, even if it matches nothing the app knows. */
+      state.scriptFree = false;
+      if (!s.topic) s.topic = typed;
+      else if (!s.lang) s.lang = typed;
+      else if (!s.secs) {
+        var num = typed.match(/\d{1,4}/);
+        s.secs = num ? parseInt(num[0], 10) : typed;
+      }
+    } else {
+      var p = scriptAskParts(job);
+      if (p.topic) s.topic = p.topic;
+      if (p.lang) s.lang = p.lang;
+      if (p.secs) s.secs = p.secs;
+    }
     if (!s.topic || !s.lang || !s.secs) { askScript(); return true; }
     var built = 'Script for: ' + s.topic + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds.';
     state.scriptAsk = null;          /* used up: the next job asks again */
