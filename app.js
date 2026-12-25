@@ -1391,6 +1391,7 @@
     return apiChat(cfg, [
       { role: 'system', content: identityFor('anvil') + '\n' + HEAD_SYS + '\n' + langLineFor(job)
         + (threadHistory(10) ? ('\nThe thread so far, oldest first. Everything he already said is here; do not ask for it again.\n' + threadHistory(10)) : '')
+        + (window.GuildMemory ? ('\n' + window.GuildMemory.digest('Anvil')) : '')
         + (stepHint ? ('\nHe named the step he wants: ' + stepHint + '. Plan that step and the ones it truly needs, and do not swap it for another kind of work.') : '') },
       { role: 'user', content: 'JOB: ' + job }
     ], { temperature: 0.3, maxTokens: 500, onRetry: retry })
@@ -3181,6 +3182,11 @@
 
   function addMsg(rec, opts) {
     opts = opts || {};
+    /* every exchange feeds the cross-chat memory, so the next chat starts knowing
+       what this one decided (25 Dec) */
+    if (!opts.transient && rec && rec.text && !rec.image && (rec.who === 'me' || rec.who === 'guild')) {
+      try { if (window.GuildMemory) window.GuildMemory.note(deskWho(), rec.who, rec.text); } catch (e) {}
+    }
     if (!opts.transient) {
       rec.ts = rec.ts || Date.now();
       rec.id = rec.id || ('m' + rec.ts.toString(36) + Math.floor(Math.random() * 900 + 100).toString(36));
@@ -4919,7 +4925,8 @@
       var hist = threadHistory(14);
       var sys = identityFor(whoId) + ' He is talking to you directly. Answer in one or two short sentences. No preamble, no lists, no mention of steps, plans, workers or checking. '
         + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '')
-        + (hist ? (' This is the thread so far, oldest first. Use it: never ask again for something he already said here, and when he told you to choose, choose.\n' + hist) : '');
+        + (hist ? (' This is the thread so far, oldest first. Use it: never ask again for something he already said here, and when he told you to choose, choose.\n' + hist) : '')
+        + (window.GuildMemory ? ('\n' + window.GuildMemory.digest(whoId ? deskWho() : '')) : '');
       var wantLib = STATUS_AGENTS[whoId] && videoAsk(job);
       var prep = wantLib ? loadVideos().then(function (j) { return ' ' + videosFacts(j, job); }) : Promise.resolve('');
       return prep.then(function (extra) {
