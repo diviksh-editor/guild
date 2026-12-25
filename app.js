@@ -4756,6 +4756,43 @@
     return '';
   }
 
+  /* A request for TOPICS is topics. It used to go to the planner, and the planner
+     only has a writer, so it wrote a script about a subject nobody asked for. This
+     is decided in code, from his own words. */
+  function topicAsk(text) {
+    var t = String(text || '');
+    if (/\b(script|scripts|likho|likh do|write the script)\b/i.test(t)) return false;
+    var wants = /\b(topics?|ideas?|subjects?|what should i (make|do|post))\b/i.test(t);
+    var verb = /\b(select|choose|pick|give|suggest|de|do|banao|chuno|list|need|want)\b/i.test(t);
+    return !!(wants && verb);
+  }
+
+  function makeTopics(text) {
+    var p = activeProvider();
+    var cfg = providerCfg(p);
+    var who = String(deskWho() || 'Reel');
+    setBusy(true);
+    status('Thinking of topics…', 'work');
+    var typing = addMsg({ who: 'guild', label: threadLabel(who), kind: 'typing' }, { transient: true });
+    function drop() { if (typing && typing.parentNode) typing.parentNode.removeChild(typing); typing = null; }
+    return apiChat(cfg, [
+      { role: 'system', content: identityFor(String(who).toLowerCase()) + ' ' + langLineFor(text)
+        + ' He wants topics to make videos about, not a script. Reply with five topic lines only, one per line, each a short title a person could make a 60 second video about. No numbers, no preamble, no explanation, no script.' },
+      { role: 'user', content: String(text || '').slice(0, 400) }
+    ], { temperature: 0.9, maxTokens: 220 }).then(function (out) {
+      drop(); setBusy(false); status('ready', 'done');
+      var lines = String(out || '').split(/\n/).map(function (x) { return x.replace(/^[\s\-*\d.]+/, '').trim(); }).filter(function (x) { return x.length > 2; }).slice(0, 6);
+      if (!lines.length) {
+        addMsg({ who: 'guild', label: threadLabel(who), noVoice: true, text: 'No topics came back. Try again in a moment.' });
+        return;
+      }
+      addMsg({ who: 'guild', label: threadLabel(who), noVoice: true, text: lines.map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n') });
+    }).catch(function (e) {
+      drop(); setBusy(false); status('failed', 'done');
+      addMsg({ who: 'guild', label: threadLabel(who), noVoice: true, err: true, text: 'Stopped: ' + plainWhy((e && e.message) || '') });
+    });
+  }
+
   function startRun(job) {
     /* "continue" runs the last job again, because that is exactly what the app
        tells him to say after a run was interrupted */
@@ -4772,6 +4809,7 @@
     /* A picture asked for in the thread is MADE, by the image desk, and the
        picture itself is what he gets. A prompt to paste into another site is not
        this app's work (his rule, 24 Dec 6:16pm). */
+    if (topicAsk(job)) { makeTopics(job); return; }
     var pic = pictureAsk(job);
     if (pic && String(deskWho()).toLowerCase() !== 'reel') { makePicture(pic); return; }
     /* His rule, 25 Dec 9:17am: when he asks for work, do the work or ask the one
