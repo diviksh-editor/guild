@@ -3668,6 +3668,9 @@
       .replace(/[^\w\s\u0900-\u097F]/g, ' ')
       .replace(/\s+/g, ' ')
       .trim();
+    /* "reel on cognitive biases in" leaves a topic with a stray "on" and "in" */
+    var filler = /^(on|in|about|for|of|ke|ka|ki|par|pe|se|to)\b|\b(on|in|about|for|of|ke|ka|ki|par|pe|se|to)$/i;
+    for (var g = 0; g < 4; g++) topic = topic.replace(filler, '').replace(/\s+/g, ' ').trim();
     var words = topic ? topic.split(' ').filter(function (w) { return w.length > 1; }) : [];
     if (!words.length) topic = '';
     return { topic: topic, lang: lang, secs: secs };
