@@ -4074,10 +4074,26 @@
        this app's work (his rule, 24 Dec 6:16pm). */
     var pic = pictureAsk(job);
     if (pic && String(deskWho()).toLowerCase() !== 'reel') { makePicture(pic); return; }
-    /* an agent does its own job only, and says whose job it is when it is not
-       theirs, instead of improvising something adjacent */
+    /* His rule, 25 Dec 9:17am: when he asks for work, do the work or ask the one
+       question that unblocks it. Never tell him to go and do it in another part of
+       the app. So a request that belongs to another desk is CARRIED to that desk and
+       run there, not refused. Only a request nobody can do gets a plain "not this". */
     var off = outOfScope(deskWho(), job);
-    if (off) { addMsg({ who: 'guild', label: deskWho(), text: off, noVoice: true }); return; }
+    if (off) {
+      var owner = /Reel ka kaam/i.test(off) ? 'reel' : (/Echo ka kaam/i.test(off) ? 'echo' : '');
+      if (owner && !window.__routingJob) {
+        window.__routingJob = true;
+        try {
+          addMsg({ who: 'me', text: job });
+          openThread(owner);
+          addMsg({ who: 'guild', label: wname(owner), noVoice: true, text: 'Yeh ' + wname(owner) + ' ka kaam hai, yahin kar raha hoon.' });
+        } catch (e) {}
+        window.__routingJob = false;
+        return startRun(job);          /* now standing in the desk that owns it */
+      }
+      addMsg({ who: 'guild', label: deskWho(), text: off, noVoice: true });
+      return;
+    }
     /* he is criticising the script that is already in front of him: revise that
        one, never ask him to paste what the app itself wrote */
     if (isScriptCritique(job)) {
