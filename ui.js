@@ -177,6 +177,14 @@
     assay: ['idle', 'thinking', 'done', 'angry', 'sad', 'listening']
   };
 
+  /* Each clip canvas carries headroom above the character (Assay's done pose
+     raises the card), and the canvases were cropped per agent, so a plain
+     contain fit draws the body smaller than the still art and the face popped
+     smaller the moment a clip started. These are the measured still/clip ratios
+     per agent, applied from the feet up so the feet stay planted and only the
+     headroom grows into the empty space above the stage. */
+  var CLIPSCALE = { anvil: 1.27, compass: 0.94, lens: 1.17, quill: 1.18, assay: 1.35 };
+
   function buildRig(id) {
     if (!fbigImg || !window.GuildRig) return null;
     if (fbigImg.__rw && fbigImg.__rw.__agent !== id && fbigImg.__rw.parentNode) {
@@ -225,6 +233,8 @@
       v.setAttribute('webkit-playsinline', '');
       v.preload = 'auto';
       v.onerror = function () { showRig(id, state); };
+      v.style.transform = 'scale(' + (CLIPSCALE[id] || 1) + ')';
+      v.style.transformOrigin = 'bottom center';
       v.src = 'chars/emo/' + id + '-' + state + '.webm';
       fbigStage.appendChild(v);
       var pr = v.play();
