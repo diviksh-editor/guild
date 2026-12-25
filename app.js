@@ -3048,6 +3048,7 @@
       })(node, rec);
     }
     document.body.classList.add('has-msgs');
+    try { mountMsgTools(); } catch (e) {}
     var talk = $('talk');
     var empty = talk.querySelector('.empty');
     if (empty) empty.remove();
@@ -3119,6 +3120,7 @@
     selB.type = 'button'; selB.className = 'btn ghost'; selB.textContent = 'Select text';
     selB.addEventListener('click', function () {
       try {
+        if (!node) { toast('Is message ka text select nahi ho sakta.'); return; }
         node.classList.add('pickable');
         var r = document.createRange();
         r.selectNodeContents(node);
@@ -3136,9 +3138,90 @@
   }
   window.GuildMsgMenu = msgMenu;
 
+  /* A long press is a race the browser wins on Android, so there is a control you can
+     tap instead. It sits in one place in the text view, never moves with the scroll, and
+     opens the list of this thread's messages; picking one opens the same menu the long
+     press opens. Same handler, same menu, a gesture that cannot be taken away. */
+  function openMsgList() {
+    var old = document.getElementById('msgList');
+    if (old && old.parentNode) old.parentNode.removeChild(old);
+    var panel = document.createElement('div');
+    panel.id = 'msgList';
+    panel.style.position = 'fixed';
+    panel.style.left = '10px'; panel.style.right = '10px';
+    panel.style.bottom = '92px'; panel.style.maxHeight = '58vh';
+    panel.style.overflowY = 'auto';
+    panel.style.zIndex = '2147483201';
+    panel.style.background = 'var(--bg-2)';
+    panel.style.borderRadius = '14px';
+    panel.style.padding = '10px';
+    panel.style.boxShadow = '0 12px 34px rgba(0,0,0,0.22)';
+    var head = document.createElement('div');
+    head.style.display = 'flex'; head.style.alignItems = 'center';
+    head.style.justifyContent = 'space-between'; head.style.marginBottom = '8px';
+    var t = document.createElement('b'); t.textContent = 'Message actions';
+    var x = document.createElement('button');
+    x.type = 'button'; x.className = 'btn ghost'; x.textContent = 'Close';
+    x.style.minWidth = '64px'; x.style.minHeight = '44px';
+    x.addEventListener('click', function () { if (panel.parentNode) panel.parentNode.removeChild(panel); });
+    head.appendChild(t); head.appendChild(x);
+    panel.appendChild(head);
+    var arr = (state.messages || []).slice().reverse();
+    var shown = 0;
+    arr.forEach(function (rec) {
+      if (!rec || rec.kind === 'typing' || rec.kind === 'audio') return;
+      var txt = String(rec.text || '').replace(/\s+/g, ' ').trim();
+      if (!txt) return;
+      shown++;
+      var b = document.createElement('button');
+      b.type = 'button'; b.className = 'btn ghost';
+      b.style.display = 'block'; b.style.width = '100%';
+      b.style.minHeight = '48px'; b.style.textAlign = 'left';
+      b.style.marginBottom = '6px';
+      b.textContent = (rec.who === 'me' ? 'You: ' : ((rec.label || 'Reply') + ': ')) + txt.slice(0, 64);
+      b.addEventListener('click', function () {
+        var node = rec.id ? document.querySelector('.msg[data-mid="' + rec.id + '"]') : null;
+        if (panel.parentNode) panel.parentNode.removeChild(panel);
+        msgMenu(rec, node);
+      });
+      panel.appendChild(b);
+    });
+    if (!shown) {
+      var p = document.createElement('p'); p.className = 'rdline';
+      p.textContent = 'Is thread mein koi message nahi hai.';
+      panel.appendChild(p);
+    }
+    document.body.appendChild(panel);
+  }
+  window.GuildMsgList = openMsgList;
+
+  function mountMsgTools() {
+    if (document.getElementById('msgTools')) return;
+    var b = document.createElement('button');
+    b.id = 'msgTools';
+    b.type = 'button';
+    b.setAttribute('aria-label', 'Message actions');
+    b.title = 'Message actions';
+    b.textContent = '\u22ef';
+    b.style.position = 'fixed';
+    b.style.right = '12px';
+    b.style.bottom = '86px';
+    b.style.width = '52px'; b.style.height = '52px';
+    b.style.borderRadius = '26px';
+    b.style.zIndex = '2147483100';
+    b.style.fontSize = '22px';
+    b.style.lineHeight = '1';
+    b.style.border = '1px solid rgba(22,19,15,0.14)';
+    b.style.background = '#fff';
+    b.style.boxShadow = '0 6px 18px rgba(0,0,0,0.16)';
+    b.addEventListener('click', function (e) { e.preventDefault(); openMsgList(); });
+    document.body.appendChild(b);
+  }
+
   function buildMsg(rec) {
     var wrap = document.createElement('div');
     wrap.className = 'msg in' + (rec.who === 'me' ? ' me' : '');
+    if (rec.id) wrap.setAttribute('data-mid', rec.id);
     if (rec.label) {
       var lbl = document.createElement('div');
       lbl.className = 'lbl';
@@ -3435,6 +3518,7 @@
 
   function openThread(id) {
     if (!id || id === state.desk) return;
+    try { mountMsgTools(); } catch (e) {}
     /* a line typed for one agent must never be sent to another */
     var box = document.getElementById('job');
     if (box && box.value) { box.value = ''; box.dispatchEvent(new Event('input', { bubbles: true })); }
