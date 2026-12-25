@@ -1104,7 +1104,7 @@ body.sheet-open { overflow: hidden; }
 .wl-opt { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .06em;
   text-transform: uppercase; color: #8d877f; border: 1px solid #e6e1da; border-radius: 999px;
   padding: 2px 8px; margin-right: 6px; vertical-align: 1px; }
-.wl-hidden { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.wl-hidden { display: none !important; }
 .wl-pick { display: block; width: 100%; margin-top: 2px; padding: 13px 14px; border-radius: 12px;
   border: 1px dashed #cfc8bf; background: #fff; color: #16130f; font: inherit; font-size: 14.5px;
   font-weight: 600; text-align: center; }
