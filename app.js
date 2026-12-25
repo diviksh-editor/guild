@@ -2042,6 +2042,23 @@
     }
     state.messages = state.threads[state.desk] || readJSON(LS_CHAT, []) || [];
     try { ensureMsgIds(); } catch (e) {}
+    /* a run that was going when the page closed or reloaded: say so in that thread,
+       by itself, instead of leaving a thread that looks busy for ever */
+    try {
+      var left = readJSON('guild.job.v1', null);
+      if (left && left.job && (Date.now() - (left.at || 0)) > 45000) {
+        var d = left.desk || 'anvil';
+        var arr = state.threads[d] || [];
+        arr.push({
+          who: 'guild', label: (left.who || 'Guild'), noVoice: true, err: true, ts: Date.now(),
+          text: 'That run stopped when the app was closed or reloaded, so nothing was finished: "' + String(left.job).slice(0, 90) + '". Say "continue" and I will run it again from the top.'
+        });
+        state.threads[d] = arr;
+        writeJSON(LS_THREADS, state.threads);
+        if (state.desk === d) state.messages = arr;
+        localStorage.removeItem('guild.job.v1');
+      }
+    } catch (e) {}
   }
 
   function mergeKeysPage() {
@@ -4854,6 +4871,13 @@
 
     function runTeam() {
       var stepFails = [], lastScript = '';
+      /* A run lives in this page, so a reload or a closed tab killed it silently and
+         the thread looked like it was still working. The job is written down while
+         it runs, and cleared when it ends, so the app can tell the truth on the next
+         open instead of pretending. */
+      var JOBKEY = 'guild.job.v1';
+      try { writeJSON(JOBKEY, { desk: state.desk, job: job, at: Date.now(), who: who }); } catch (e) {}
+      var clearJob = function () { try { localStorage.removeItem(JOBKEY); } catch (e) {} };
       return runGuild(job, cfg, function (ev) {
         if (ev.type === 'plan') {
           if (ev.steps && !planMsg) planMsg = addMsg({ who: 'guild', label: who, kind: 'steps', steps: ev.steps });
@@ -4896,6 +4920,7 @@
         }
       }, tools).then(function (res) {
         return settle(res).then(function (ans) {
+          clearJob();
           if (stepFails.length && !(ans && ans.text)) {
             addMsg({
               who: 'guild', label: who, noVoice: true, err: true,
@@ -4904,7 +4929,7 @@
           }
           sayAnswer(ans.text, ans);
         });
-      });
+      }, function (e) { clearJob(); throw e; });
     }
 
     /* the desk owner is also his assistant: what he says directly, that agent answers itself */
