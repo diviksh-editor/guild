@@ -900,7 +900,10 @@
       body: JSON.stringify({ model: model || 'openai', messages: msgs })
     }).then(function (r) {
       return r.text().then(function (t) {
-        if (!r.ok) { var e = new Error('Pollinations: HTTP ' + r.status); e.status = r.status; throw e; }
+        /* keep the body: it is where the route says why, e.g. "100 replies a day per
+           network. It resets at 00:00 UTC". Without it every 402 looked the same and the
+           app told him to try again in a minute when the wall was hours long (26 Dec). */
+        if (!r.ok) { var e = new Error('Pollinations: HTTP ' + r.status + ' ' + String(t || '').slice(0, 160)); e.status = r.status; throw e; }
         var j = null;
         try { j = JSON.parse(t); } catch (e2) {}
         var c = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
@@ -924,10 +927,13 @@
         return fetch('https://text.pollinations.ai/' + encodeURIComponent(mergedP.slice(0, 900)) + '?model=openai')
         .then(function (g) {
           if (!g.ok) {
-            /* 402 here is the free queue: one reply every 45s per network */
-            var e2 = new Error('Pollinations: HTTP ' + g.status);
-            e2.status = g.status;
-            throw e2;
+            /* 402 here is the free queue: one reply every 45s, or 100 a day, per network.
+               The body says which, so it goes into the message. */
+            return g.text().then(function (bt) {
+              var e2 = new Error('Pollinations: HTTP ' + g.status + ' ' + String(bt || '').slice(0, 160));
+              e2.status = g.status;
+              throw e2;
+            });
           }
           return g.text();
         })
