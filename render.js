@@ -593,6 +593,25 @@
     sheet = null;
   }
 
+  /* every face a caption can ask for, warmed before the first frame is drawn.
+     Without this, a face that has not been used yet in the page loads WHILE the
+     render is running: the first caption in that face is measured against the
+     fallback font, so its marker comes out narrower for the first third of a
+     second and then jumps wider. That is a visible glitch in the exported file. */
+  var FONT_FACES = ['Inter', 'GuildDisplay', 'GuildCondensed', 'GuildRound',
+                    'GuildSlab', 'GuildScript', 'GuildMono', 'GuildBebas'];
+  var fontsDone = false;
+  function warmFonts() {
+    if (!document.fonts || !document.fonts.load) return Promise.resolve();
+    var jobs = [];
+    for (var i = 0; i < FONT_FACES.length; i++) {
+      jobs.push(document.fonts.load('700 96px "' + FONT_FACES[i] + '"', 'AaBbCc0123'));
+      jobs.push(document.fonts.load('400 96px "' + FONT_FACES[i] + '"', 'AaBbCc0123'));
+    }
+    return Promise.all(jobs).then(function () { return document.fonts.ready; })
+      .catch(function () {});
+  }
+
   function start() {
     /* the audio graph is built after the sheet opens. Tapping Start first used to
        record a video with no sound at all, and the file said opus while carrying
@@ -601,6 +620,12 @@
       paintSheet('running', 'Awaaz taiyaar kar raha hoon…');
       audioPrep.then(function () { audioDone = true; start(); })
                .catch(function () { audioDone = true; start(); });
+      return;
+    }
+    if (!fontsDone) {
+      paintSheet('running', 'Fonts taiyaar kar raha hoon…');
+      warmFonts().then(function () { fontsDone = true; start(); })
+                 .catch(function () { fontsDone = true; start(); });
       return;
     }
     running = true;
@@ -760,6 +785,8 @@
         /* a fresh context per open: leftover nodes from the last render belong
            to a closed context and connecting them throws */
         audioNodes = [];
+        fontsDone = false;
+        try { warmFonts(); } catch (e) {}
         if (audioCtx && audioCtx.close) { try { audioCtx.close(); } catch (e) {} }
         audioCtx = null;
         var size = (src.job && src.job.size) || [1080, 1920];
