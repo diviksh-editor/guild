@@ -757,6 +757,28 @@
       row.appendChild(fxB);
     }
     if (tr.kind === 'cap') {
+      /* where this one line sits, and how big it is */
+      var posRow = el('div', 'tlseg');
+      [['top', 'Top'], ['center', 'Middle'], ['bottom', 'Bottom']].forEach(function (o) {
+        var btn = el('button', (b.pos || 'bottom') === o[0] ? 'on' : '', o[1]);
+        btn.type = 'button';
+        btn.addEventListener('click', function () { b.pos = o[0]; capSig = ''; persist(); pick(trackId, id); draw(); });
+        posRow.appendChild(btn);
+      });
+      box.appendChild(posRow);
+      var sizeRow = el('div', 'tlseg');
+      var sizeNow = Math.round((+b.scale || 1) * 100);
+      var szLbl = el('button', 'tlmini', 'Size ' + sizeNow + '%');
+      szLbl.type = 'button';
+      szLbl.addEventListener('click', function () {
+        b.scale = r2(((+(b.scale) || 1) + 0.1) > 1.45 ? 0.8 : ((+(b.scale) || 1) + 0.1));
+        capSig = ''; persist(); pick(trackId, id); draw();
+      });
+      var szReset = el('button', 'tlmini', 'Normal');
+      szReset.type = 'button';
+      szReset.addEventListener('click', function () { b.scale = 1; capSig = ''; persist(); pick(trackId, id); draw(); });
+      sizeRow.appendChild(szLbl); sizeRow.appendChild(szReset);
+      box.appendChild(sizeRow);
       var stB = el('button', 'tlmini', 'Style'); stB.type = 'button';
       stB.addEventListener('click', function () { openPicker(); });
       row.appendChild(stB);
