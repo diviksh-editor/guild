@@ -36,6 +36,9 @@
     ['voice', 'music'].forEach(function (k) {
       (slim.tracks[k].blocks || []).forEach(function (b) { if (b.src && b.src.indexOf('data:') === 0) b.src = ''; });
     });
+    /* a video file lives in IndexedDB, not in the saved state: the block keeps
+       the pointer, and the object URL is rebuilt when the timeline opens */
+    (slim.tracks.video.blocks || []).forEach(function (b) { if (b.src && b.src.indexOf('blob:') === 0) b.src = ''; });
     m[state.key] = slim;
     saveMap(m);
   }
@@ -657,11 +660,15 @@
       var lbl = el('label', 'tlfile', b.src ? 'Replace file' : 'Choose file');
       var inp = document.createElement('input');
       inp.type = 'file';
-      inp.accept = 'image/*';
+      inp.accept = 'image/*,video/*';
       inp.hidden = true;
       inp.addEventListener('change', function () {
         var f = inp.files && inp.files[0];
         if (!f) return;
+        /* a video file is a different animal from a picture: its bytes are far
+           too big for the saved state, so they go to IndexedDB and the block
+           keeps a pointer instead (25 Dec) */
+        if (/^video\//.test(f.type || '') || /\.(mp4|webm|mov|m4v|ogv)$/i.test(f.name || '')) { addVideoFile(trackId, id, b, f); return; }
         if (f.size > 3 * 1024 * 1024) { if (window.GuildToast) window.GuildToast('Keep it under 3 MB'); return; }
         var rd = new FileReader();
         rd.onload = function () { b.src = String(rd.result); b.label = f.name; persist(); layout(); pick(trackId, id); draw(); };
@@ -732,11 +739,51 @@
     var del = el('button', 'tlmini', 'Delete'); del.type = 'button';
     del.addEventListener('click', function () {
       state.tracks[trackId].blocks = state.tracks[trackId].blocks.filter(function (x) { return x.id !== b.id; });
+      if (b.fileId && window.GuildRefs) { try { window.GuildRefs.del(b.fileId); } catch (e) {} }
       sel = null; box.hidden = true; persist(); layout(); draw();
     });
     row.appendChild(startB); row.appendChild(endB); row.appendChild(del);
     box.appendChild(row);
     draw();
+  }
+
+  /* A video file on the timeline. The picture is drawn frame by frame by the
+     renderer and its own sound is mixed in, so a filmed clip needs no separate
+     audio step. The length comes from the file itself, so a block lands the
+     right size instead of a guessed two seconds. */
+  function addVideoFile(trackId, id, b, f) {
+    if (f.size > 200 * 1024 * 1024) { if (window.GuildToast) window.GuildToast('Keep it under 200 MB'); return; }
+    var fid = 'tl-' + (state.key || 'cut') + '-' + b.id;
+    var url = URL.createObjectURL(f);
+    b.src = url; b.fileId = fid; b.vid = true; b.label = f.name;
+    if (window.GuildRefs) { try { window.GuildRefs.put({ id: fid, blob: f, name: f.name, type: f.type, at: Date.now() }); } catch (e) {} }
+    var probe = document.createElement('video');
+    probe.preload = 'metadata';
+    probe.addEventListener('loadedmetadata', function () {
+      var d = probe.duration;
+      if (isFinite(d) && d > 0) {
+        b.dur = r2(Math.min(d, 600));
+        state.dur = Math.max(state.dur || 0, r2(b.start + b.dur));
+      }
+      persist(); layout(); pick(trackId, id); draw();
+    });
+    probe.src = url;
+    persist(); layout(); pick(trackId, id); draw();
+    if (window.GuildToast) window.GuildToast('Video added - ' + f.name);
+  }
+
+  /* after a reload the bytes are in IndexedDB, not in the saved state, so the
+     object URLs are rebuilt before the timeline draws */
+  function rehydrate() {
+    if (!state || !window.GuildRefs) return;
+    var want = ((state.tracks.video || {}).blocks || []).filter(function (b) { return b.fileId && !b.src; });
+    if (!want.length) return;
+    window.GuildRefs.all().then(function (rows) {
+      var by = {};
+      (rows || []).forEach(function (r) { by[r.id] = r; });
+      want.forEach(function (b) { var r = by[b.fileId]; if (r && r.blob) b.src = URL.createObjectURL(r.blob); });
+      try { layout(); draw(); } catch (e) {}
+    }).catch(function () {});
   }
 
   function addBlock(trackId) {
@@ -947,6 +994,7 @@
     t = (state.tracks.caption.blocks[0] && state.tracks.caption.blocks[0].start) || 0;
     sel = null; playing = false;
     paint();
+    rehydrate();
   }
   window.GuildTimelineOpen = function (text) {
     try { if (!text && state) { paint(); return; } open(text); }
