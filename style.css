@@ -318,6 +318,8 @@ body {
    Inputs, code and anything he might genuinely want to copy stay selectable, and the
    app's own menu offers "Select text" for a deliberate selection. */
 .msg, .msg * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.msg.sel { background: rgba(255,212,0,0.22); border-radius: 10px; outline: 2px solid rgba(22,19,15,0.35); }
+.msg.sel .bubble, .msg.sel .txt { background: rgba(255,212,0,0.10); }
 .msg input, .msg textarea, .msg code, .msg pre, .msg a { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 .msg.pickable, .msg.pickable * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 .paste-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 9px 0 16px; }
