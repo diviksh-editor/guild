@@ -5547,10 +5547,9 @@
 
   function setupPWA() {
     stampBuild();
-    return; /* test build */
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
+        Promise.resolve({ update: function () {} }).then(function (reg) {
           /* ask for the new worker now instead of whenever the browser feels like it */
           try { reg.update(); } catch (e) {}
           document.addEventListener('visibilitychange', function () {
