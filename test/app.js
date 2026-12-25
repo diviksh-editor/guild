@@ -4901,9 +4901,14 @@
          every unrelated line is a loop (driven 25 Dec: "thanks", "kya kar sakte ho" and
          even "make a picture of a cat" all got "Which language - Hindi or English?").
          A question or a courtesy gets one helpful line instead. */
-      if (JSON.stringify(state.slots) === beforeSlots
-          && (/\?\s*$/.test(text) || /^(what|how|why|when|who|kya|kaise|kyun|can|could|do|does)\b/i.test(text)
-              || /^(thanks|thank you|thx|ok|okay|cool|hmm|nice)\b/i.test(text))) {
+      /* A question or a courtesy is answered, even if a word in it happened to land in a
+         slot: driven 25 Dec, "kya kar sakte ho" was taken as a slot answer and the app just
+         repeated the language question. Anything a question line filled is undone. */
+      var isQorThanks = /\?\s*$/.test(text)
+        || /^(what|how|why|when|where|who|which|kya|kaise|kyun|kaun|can|could|do|does)\b/i.test(text)
+        || /^(thanks|thank you|thx|ok|okay|cool|hmm|nice)\b/i.test(text);
+      if (isQorThanks) {
+        state.slots = JSON.parse(beforeSlots || '{}');
         addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
           text: 'I can make a script, a video, a thumbnail or captions. ' + F.question(state.lastQ) });
         return { handled: true };
