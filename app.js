@@ -4355,16 +4355,20 @@
 
   function askScript() {
     var s = state.scriptAsk || {};
+    /* the question speaks the language he wrote in: an English message was
+       answered with "kaunsi bhasha - Hindi ya English" (25 Dec) */
+    var hi = detectLangOf(String(window.GuildLastJob || '')) !== 'english';
     var missing = [];
-    if (!s.topic) missing.push('what the topic is');
-    if (!s.lang) missing.push('kaunsi bhasha - Hindi ya English');
-    if (!s.secs) missing.push('kitne second ka');
+    if (!s.topic) missing.push(hi ? 'topic kya hai' : 'what the topic is');
+    if (!s.lang) missing.push(hi ? 'kaunsi bhasha - Hindi ya English' : 'which language - Hindi or English');
+    if (!s.secs) missing.push(hi ? 'kitne second ka' : 'how many seconds');
     /* His rule, 25 Dec 9:21am: a question the app asks carries NO option buttons.
        He answers by typing in the field, in his own words ("aisi-aisi edit kar").
        Any structure belongs in the wording of the question, not in tappable chips. */
     addMsg({
       who: 'guild', label: deskWho(), noVoice: true,
-      text: 'Before I write the script, tell me three things - ' + missing.join(', ') + '?'
+      text: (hi ? 'Script likhne se pehle teen cheezein bata do - ' : 'Before I write the script, tell me - ')
+        + missing.join(', ') + '?'
     });
   }
 
