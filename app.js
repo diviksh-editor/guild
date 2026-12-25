@@ -729,9 +729,14 @@
         /* three different problems, three different answers: a rejected key, a
            limit, and a network block. None of them is swallowed. */
         var kind = '';
-        if (st === 401 || st === 403 || /api key not valid|invalid.*key|unauthor|no auth|permission denied|forbidden/i.test(msg)) kind = 'key';
-        else if (st === 429 || st === 402 || /free limit|retry after|rate limit|too many requests|quota|exceeded/i.test(msg)) kind = 'limit';
-        else if (e instanceof TypeError || /failed to fetch|network|load failed|cors|timed out/i.test(msg)) kind = 'net';
+        /* the same rules the Settings probe uses: the thread and Settings must
+           never give two different reasons for the same key (25 Dec 10:45am) */
+        var hay = msg + ' ' + pm;
+        if (st === 401 || st === 403
+            || /pass a valid api key|api key not valid|api key is invalid|invalid api key|incorrect api key|invalid_api_key|api_key_invalid|api key.*(expired|revoked|disabled)|unauthor|no auth|permission denied|forbidden/i.test(hay)
+            || (st === 400 && /api key/i.test(hay))) kind = 'key';
+        else if (st === 429 || st === 402 || /free limit|retry after|rate limit|too many requests|quota|exceeded/i.test(hay)) kind = 'limit';
+        else if (e instanceof TypeError || st >= 500 || /failed to fetch|network|load failed|cors|timed out/i.test(hay)) kind = 'net';
         /* an error nobody classified is still a reason to try the next route, not to
            end the reply: a 400 or an empty answer on one provider used to kill the
            whole run with "jawab nahi aa paya" */
