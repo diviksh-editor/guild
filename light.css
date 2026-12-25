@@ -1099,8 +1099,12 @@ body.sheet-open { overflow: hidden; }
 /* first run: three answers, once, on a clean white page. Nothing else is shown
    until it is done, and the answers never leave this phone. */
 .welcome { position: fixed; inset: 0; z-index: 2147483001; background: #fff;
-  display: flex; align-items: flex-start; justify-content: center; padding: 22px 18px 30px;
-  overflow-y: auto; -webkit-overflow-scrolling: touch; }
+  display: flex; align-items: center; justify-content: center; padding: 22px 18px; }
+.wl-page[hidden] { display: none !important; }
+.wl-nav { display: flex; align-items: center; gap: 10px; margin-top: 22px; }
+.wl-back { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid #e6e1da;
+  background: #fff; color: #16130f; font-size: 18px; line-height: 1; padding: 0; }
+.wl-back[hidden] { display: none !important; }
 .welcome[hidden] { display: none !important; }
 body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-events: none; }
 .wl-body { width: 100%; max-width: 380px; }
@@ -1112,5 +1116,5 @@ body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-ev
 .wl-in { width: 100%; box-sizing: border-box; font: inherit; font-size: 15px; padding: 12px 14px;
   border: 1px solid #e6e1da; border-radius: 12px; background: #fff; color: #16130f; }
 .wl-in:focus { outline: none; border-color: #16130f; }
-.wl-go { width: 100%; margin-top: 20px; padding: 14px; border: 0; border-radius: 12px;
+.wl-go { flex: 1; width: 100%; margin-top: 0; padding: 14px; border: 0; border-radius: 12px;
   background: #16130f; color: #fff; font: inherit; font-size: 15px; font-weight: 600; }
