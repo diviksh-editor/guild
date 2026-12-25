@@ -5164,22 +5164,6 @@
     return ' You know nothing about him yet: his About-you box is empty, so do not claim to know anything about him, his channels, clients or projects. ' + PRIVACY_RULE;
   }
 
-  /* The app used to know a summary about him from a shipped file, while the box he can
-     edit was empty. That text now lives in the box, once, where he can read it, edit it
-     or clear it, and the file itself is emptied. */
-  var SEED_PROFILE = 'Runs faceless YouTube channels: long videos and Shorts. Edits videos for paying clients. Builds small web apps and sites. Likes short, direct answers with no flattery and no long explanations, and cares about how things look and move.';
-
-  function seedProfileOnce() {
-    try {
-      var own = localStorage.getItem(LS_PROFILE) || '';
-      if (own) return false;
-      if (localStorage.getItem('guild.profile.seeded') === '1') return false;
-      localStorage.setItem(LS_PROFILE, SEED_PROFILE);
-      localStorage.setItem('guild.profile.seeded', '1');
-      return true;
-    } catch (e) { return false; }
-  }
-
   var videoCache = { at: 0, data: null };
   function loadVideos() {
     var now = Date.now();
@@ -5595,34 +5579,6 @@
     loadProfile();
     setInterval(loadProfile, 600000);
 
-    /* the settings the app infers about him (language, voice) are visible here with a
-       reset, rather than hidden keys he cannot reach (25 Dec 10:30am) */
-    var prefsNow = document.getElementById('prefsNow');
-    var prefsReset = document.getElementById('prefsReset');
-    function readPref(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
-    function paintPrefs() {
-      if (!prefsNow) return;
-      var bits = [];
-      var lang = readPref(LS_LANG);
-      bits.push('bhasha: ' + (lang || 'default (jaisa tum likhte ho)'));
-      var preset = readPref('guild.voice.preset.v1');
-      bits.push('awaaz: ' + (preset || 'default'));
-      var slow = readPref('guild.stt.slow');
-      if (slow && slow !== '0') bits.push('sunne ki speed: dheemi');
-      prefsNow.textContent = bits.join(' · ');
-    }
-    if (prefsReset) {
-      prefsReset.addEventListener('click', function () {
-        ['guild.replylang.v1', 'guild.voice.preset.v1', 'guild.voice.pitch.v1', 'guild.voice.agents.v1',
-         'guild.tts.cfg.v1', 'guild.stt.slow', 'guild.recog.lang.v1'].forEach(function (k) {
-          try { localStorage.removeItem(k); } catch (e) {}
-        });
-        paintPrefs();
-        toast('Reset ho gaya - awaaz aur bhasha default');
-      });
-    }
-    paintPrefs();
-
     /* export size: a real setting in the page, not a constant in the renderer */
     var expWrap = document.getElementById('expSizes');
     if (expWrap) {
@@ -5645,40 +5601,39 @@
       })();
     }
 
-    var aboutClear = document.getElementById('aboutClear');
-    if (aboutClear) {
-      aboutClear.addEventListener('click', function () {
-        var a = document.getElementById('aboutMe');
-        if (a) { a.value = ''; a.dispatchEvent(new Event('input', { bubbles: true })); }
-        try { localStorage.removeItem(LS_PROFILE); } catch (e) {}
-        var sn = document.getElementById('aboutSeedNote');
-        if (sn) sn.hidden = true;
-        toast('Clear ho gaya - agents ab tumhare baare mein kuch nahi jaante');
-      });
-    }
-    var about = document.getElementById('aboutMe');
-    if (about) {
-      seedProfileOnce();
-      try { about.value = localStorage.getItem(LS_PROFILE) || ''; } catch (e) {}
-      /* the note stays while the box still holds the text the app wrote, and goes the
-         moment he edits or clears it: he always knows which words are his */
-      var _sn = document.getElementById('aboutSeedNote');
-      if (_sn) {
-        var _flag = '';
-        try { _flag = localStorage.getItem('guild.profile.seeded') || ''; } catch (e) {}
-        _sn.hidden = !(_flag === '1' && about.value === SEED_PROFILE);
-      }
-      var saveAbout = function () {
+    /* First run asks three things, once: name, email, what he does. This is the only
+       place the app asks, and the answers build the single profile line the agents
+       get, so there is no second copy of him anywhere in the app. */
+    (function () {
+      var wl = document.getElementById('welcome');
+      if (!wl) return;
+      var ME = 'guild.me.v1';
+      try { if (localStorage.getItem(ME)) return; } catch (e) {}
+      var n = document.getElementById('wName'), m = document.getElementById('wMail'),
+          w = document.getElementById('wWhat'), go = document.getElementById('wGo');
+      wl.hidden = false;
+      document.body.classList.add('welcome-open');
+      function save() {
+        var me = {
+          name: (n && n.value || '').trim(),
+          email: (m && m.value || '').trim(),
+          what: (w && w.value || '').trim()
+        };
+        try { localStorage.setItem(ME, JSON.stringify(me)); } catch (e) {}
+        var bits = [];
+        if (me.name) bits.push('Name: ' + me.name + '.');
+        if (me.email) bits.push('Email: ' + me.email + '.');
+        if (me.what) bits.push('What he does: ' + me.what + '.');
         try {
-          var v = about.value.trim();
-          if (v) localStorage.setItem(LS_PROFILE, v);
+          if (bits.length) localStorage.setItem(LS_PROFILE, bits.join(' '));
           else localStorage.removeItem(LS_PROFILE);
         } catch (e) {}
-        if (window.GuildToast) window.GuildToast('Saved on this phone');
-      };
-      about.addEventListener('blur', saveAbout);
-      about.addEventListener('change', saveAbout);
-    }
+        wl.hidden = true;
+        document.body.classList.remove('welcome-open');
+      }
+      if (go) go.addEventListener('click', save);
+      if (n) { try { n.focus(); } catch (e) {} }
+    })();
 
     document.addEventListener('keydown', function (e) {
       if (e.key === 'Escape' && !$('sheet').hidden) closeSheet();
