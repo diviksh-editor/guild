@@ -128,6 +128,9 @@
     for (var i = 0; i < list.length; i++) {
       var c = list[i];
       try {
+        /* every case starts from an empty thread: the thread is stored, so without this
+           each case inherited the one before it and the judgements drifted (26 Dec) */
+        if (window.GuildTestReset) { try { window.GuildTestReset(); } catch (eR) {} }
         if (c.after) { /* seed the thread first, then send the case */ }
         var before = threadLines().length;
         if (c.input === '__reload') { out.push({ id: c.id, pass: null, note: 'needs a reload; driven separately' }); continue; }
