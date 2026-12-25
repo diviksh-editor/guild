@@ -4836,6 +4836,17 @@
       if (F.isNo(text)) { state.offer = ''; addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true, text: 'Okay - nothing more for now. Say the word when you want it.' }); return { handled: true }; }
       state.offer = '';
     }
+    /* A plain no, or a stop, while a question is open gets one short answer instead of
+       silence. Driven 25 Dec: "no thanks", "stop", "band karo", "ruk jao" all got no reply
+       at all, which reads as the app ignoring him. */
+    var STOPW = /\b(stop|cancel|band karo|band|ruk|ruk jao|chhodo|chhod do|enough|bas)\b/i;
+    if (state.lastQ && (F.isNo(text) || (STOPW.test(text) && text.split(/\s+/).length <= 4))) {
+      state.lastQ = '';
+      state.pendingJob = '';
+      addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+        text: 'Okay - stopped. Say the word when you want to pick this up again.' });
+      return { handled: true };
+    }
     var intent = F.detectIntent(text);
     /* A new job typed while a question is open is a NEW request, never the answer to
        the question. Driven 25 Dec: "make the video now" became the script's topic.
