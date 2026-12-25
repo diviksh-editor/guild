@@ -342,6 +342,8 @@
     + 'A wrong confident answer is worse than saying you do not know. '
     + 'Never give a reason you cannot read from the app itself: no "the last update was two days ago", no counts, no dates, no version of events you were not shown. If you cannot see why something happened, say only that you will carry on with what you have, and then carry on. '
     + 'When he tells you to choose, choose: he said "you select 4-5 topics", so pick them yourself and move on instead of asking him again. '
+    + 'Never say you are sending the brief to another desk, that a step is running, or that something is being written, unless this app started that work in this turn. A stall must never look like progress: if you cannot do the thing, say what is missing in one line. '
+
 
     + 'Never promise a route this app does not have: it does not send or post anywhere, and it does not upload. The video desk does build and export a real video file in his browser; sound inside that file is only ever stated if it was measured in the file. If a step needs something that is not connected, say plainly that it is not connected. '
     + 'Never talk about your own insides: no file names, no status or update times, no talk of what you can or cannot see internally. If you do not know something, say it in one plain line and ask for what you need.';
@@ -4942,7 +4944,17 @@
       }).then(function (t) { sayAnswer(trim(String(t || '').trim(), 900)); });
     }
 
-    function classify() {
+    /* What counts as asking for the work itself: a deliverable named, or a verb that
+     produces one. Deliberately narrow - a question about a script is not a script. */
+  function wantsWork(text) {
+    var t = String(text || '');
+    if (/\b(how (do|to|can|should)|what (is|are|makes)|why|kya hota|kaise bana\w*)\b/i.test(t) && !/\b(banao|likho|write|make me|bana do|chahiye)\b/i.test(t)) return false;
+    var deliverable = /\b(script|scripts|reel|video|topics?|captions?|subtitles|voiceover|voice-over|thumbnail|research|facts|outline|beats)\b/i.test(t);
+    var verb = /\b(banao|bana do|banade|likho|likh do|chahiye|write|make|create|generate|give me|select|choose|research|find)\b/i.test(t);
+    return !!(deliverable && verb);
+  }
+
+  function classify() {
       return apiChat(cfg, [
         { role: 'system', content: 'You route messages for a studio assistant. Reply with exactly one word. TEAM: the message asks for work that needs a researcher, writer, image maker, voice or checker (writing, research, plans, scripts, images, audio, checking a deliverable). ASSISTANT: greetings, small talk, quick questions, anything answerable in a sentence or two.' },
         { role: 'user', content: job }
@@ -4954,8 +4966,13 @@
     /* in a call only one agent answers: no team run, no second voice */
     var single = !!(window.GuildVoiceTurn || window.GuildCallActive);
     /* Finder answers with real, licence-carrying pictures: no model, no account */
+    /* A request for real work is a team run, decided here. Leaving it to the
+       classifier is how "script banao" became a chat reply that SAID it was
+       handing the brief to the script desk and then never ran anything. */
+    var workAsk = wantsWork(job);
     var modeP = (whoId === 'finder') ? Promise.resolve('finder')
-      : (single ? Promise.resolve('assistant') : (state.building ? Promise.resolve('team') : classify()));
+      : (single ? Promise.resolve('assistant')
+        : (state.building || workAsk ? Promise.resolve('team') : classify()));
     modeP.then(function (mode) {
       if (mode === 'finder') {
         return finderSearch(job).then(function (out) {
