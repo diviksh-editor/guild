@@ -139,9 +139,11 @@
       list.forEach(function (m) {
         if (!m || !m.text || m.image) return;
         if (m.who !== 'me' && m.who !== 'guild') return;
-        var body = one(m.text, 260), low = body.toLowerCase(), sc = 0;
-        q.forEach(function (w) { if (low.indexOf(w) >= 0) sc++; });
-        if (sc >= 2) hits.push({ sc: sc, ts: m.ts || 0, line: (m.who === 'me' ? 'He said' : (m.label || desk) + ' said') + ': ' + body });
+        var body = one(m.text, 260), low = body.toLowerCase(), sc = 0, best = 0;
+        q.forEach(function (w) { if (low.indexOf(w) >= 0) { sc++; if (w.length > best) best = w.length; } });
+        /* one long distinctive word ("channel") is a better sign than two short
+           common ones, and "I told you what my channel is" carries only one */
+        if (sc >= 2 || (sc >= 1 && best >= 5)) hits.push({ sc: sc * 10 + best, ts: m.ts || 0, line: (m.who === 'me' ? 'He said' : (m.label || desk) + ' said') + ': ' + body });
       });
     });
     hits.sort(function (a, b) { return b.sc - a.sc || b.ts - a.ts; });
