@@ -340,6 +340,9 @@
     + 'If you are not sure, say plainly that you are not sure and what you do know. '
     + 'When a SOURCE is given, take the facts from it and do not add anything it does not say. '
     + 'A wrong confident answer is worse than saying you do not know. '
+    + 'Never give a reason you cannot read from the app itself: no "the last update was two days ago", no counts, no dates, no version of events you were not shown. If you cannot see why something happened, say only that you will carry on with what you have, and then carry on. '
+    + 'When he tells you to choose, choose: he said "you select 4-5 topics", so pick them yourself and move on instead of asking him again. '
+
     + 'Never promise a route this app does not have: it does not send or post anywhere, and it does not upload. The video desk does build and export a real video file in his browser; sound inside that file is only ever stated if it was measured in the file. If a step needs something that is not connected, say plainly that it is not connected. '
     + 'Never talk about your own insides: no file names, no status or update times, no talk of what you can or cannot see internally. If you do not know something, say it in one plain line and ask for what you need.';
 
@@ -4353,6 +4356,13 @@
     return { topic: topic, lang: lang, secs: secs };
   }
 
+  /* He hands the choice over in his own words, in either language. When he does,
+     the app picks - it never asks the same thing again. */
+  function delegates(text) {
+    var t = String(text || '');
+    return /\b(you (select|choose|decide|pick)|your choice|any (is )?fine|anything|whatever you (think|like|want)|upto you|up to you|as you (like|wish)|tum (chuno|chun lo|decide karo)|aap (chuno|chun lo)|jo (sahi|theek) lage|tumhare hisaab|koi bhi|kuch bhi)\b/i.test(t);
+  }
+
   function askScript() {
     var s = state.scriptAsk || {};
     s.asked = (s.asked || 0) + 1;
@@ -4400,7 +4410,16 @@
        the question has been asked, a message that is plainly a question of its own
        is answered, and the gate is dropped. */
     var asksItself = /\?\s*$/.test(typed) || /^(what|why|how|when|where|who|which|can|could|should|is|are|do|does|kya|kaise|kyun|kaun|kab|kahan)\b/i.test(typed);
-    if (typed && asksItself && s.asked) { state.scriptAsk = null; return job; }
+    if (typed && asksItself && !s.topic && !s.lang && !s.secs) { state.scriptAsk = null; return job; }
+    /* "you select", "you decide", "any is fine": he handed the choice over, so the
+       app makes it and moves on instead of handing the question back */
+    if (typed && delegates(typed)) {
+      if (!s.topic) s.topic = '';
+      if (!s.lang) s.lang = detectLangOf(typed) === 'english' ? 'English' : 'Hindi';
+      if (!s.secs) s.secs = 30;
+      state.scriptAsk = null;
+      return 'Script for: ' + (s.topic || 'the topics you pick yourself - choose four or five that fit his channel') + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds. He left the choice to you: pick it, do not ask him again.';
+    }
     if (!s.topic || !s.lang || !s.secs) { askScript(); return true; }
     var built = 'Script for: ' + s.topic + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds.';
     state.scriptAsk = null;          /* used up: the next job asks again */
