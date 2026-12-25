@@ -4197,7 +4197,7 @@
        language are taken out. "make a reel" leaves nothing, which is the point:
        that is not a topic, and the app must not invent one. */
     var topic = t
-      .replace(/\b(make|banao|bana\s*do|banade|create|likho|likh\s*do|write|please|plz|ek|one|the)\b/gi, ' ')
+      .replace(/\b(make|banao|bana\s*do|banade|create|likho|likh\s*do|write|please|plz|ek|one|the|a|an)\b/gi, ' ')
       .replace(/\b(script|reel|video|shayari|monologue|voiceover|voice-over)\b/gi, ' ')
       .replace(/\d{1,3}\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes)\b/gi, ' ')
       .replace(/\b(hindi|english|hinglish|roman)\b/gi, ' ')
