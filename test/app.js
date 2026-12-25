@@ -5007,8 +5007,13 @@
       if (fl && fl.job) job = fl.job;
     } catch (e) {}
     if (topicAsk(job)) { makeTopics(job); return; }
+    /* A picture asked for in the thread is made, whichever desk he is standing on:
+       driven 25 Dec, "make a picture of a cat" on the video desk started a full video
+       plan instead of making the picture. The picture path itself refuses anything
+       that names a video, reel, render or export, so this cannot answer a video ask
+       with a still. */
     var pic = pictureAsk(job);
-    if (pic && String(deskWho()).toLowerCase() !== 'reel') { makePicture(pic); return; }
+    if (pic) { makePicture(pic); return; }
     /* His rule, 25 Dec 9:17am: when he asks for work, do the work or ask the one
        question that unblocks it. Never tell him to go and do it in another part of
        the app. So a request that belongs to another desk is CARRIED to that desk and
