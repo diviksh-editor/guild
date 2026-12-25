@@ -5624,24 +5624,105 @@
         return !v || !v.isUnlocked || v.isUnlocked();
       }
       function val(id) { var e = document.getElementById(id); return (e && e.value || '').trim(); }
-      /* reference videos: a file picker, not a link box. The names are kept so the
-         record says what he picked; the bytes stay on the phone. */
-      var vidIn = document.getElementById('wVid'), vidNames = document.getElementById('wVidNames');
-      function vids() {
-        var out = [];
-        if (vidIn && vidIn.files) Array.prototype.forEach.call(vidIn.files, function (f) {
-          out.push({ name: f.name, size: f.size, type: f.type });
+      /* Reference videos: the file itself, kept on this phone in IndexedDB so the agents
+         can actually open it. Three at most, 200 MB in total, and the bytes are deleted
+         the moment he removes a row. The record only points at them. */
+      var vidIn = document.getElementById('wVid'), vidBtn = document.getElementById('wVidBtn'),
+          vidList = document.getElementById('wVidList'), vidHint = document.getElementById('wVidHint'),
+          refRows = [], RDB = 'guild.refs.v1', RSTORE = 'videos', MAXN = 3, MAXB = 200 * 1024 * 1024;
+      function rdb() {
+        return new Promise(function (res, rej) {
+          if (!window.indexedDB) { rej(new Error('no idb')); return; }
+          var r = indexedDB.open(RDB, 1);
+          r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains(RSTORE)) r.result.createObjectStore(RSTORE, { keyPath: 'id' }); };
+          r.onsuccess = function () { res(r.result); };
+          r.onerror = function () { rej(r.error); };
         });
-        return out;
       }
+      function rAll() {
+        return rdb().then(function (db) {
+          return new Promise(function (res) {
+            var q = db.transaction(RSTORE, 'readonly').objectStore(RSTORE).getAll();
+            q.onsuccess = function () { res(q.result || []); };
+            q.onerror = function () { res([]); };
+          });
+        }).catch(function () { return []; });
+      }
+      function rPut(rec) {
+        return rdb().then(function (db) {
+          return new Promise(function (res, rej) {
+            var t = db.transaction(RSTORE, 'readwrite');
+            t.objectStore(RSTORE).put(rec);
+            t.oncomplete = function () { res(rec); };
+            t.onerror = function () { rej(t.error); };
+          });
+        });
+      }
+      function rDel(id) {
+        return rdb().then(function (db) {
+          return new Promise(function (res) {
+            var t = db.transaction(RSTORE, 'readwrite');
+            t.objectStore(RSTORE).delete(id);
+            t.oncomplete = function () { res(true); };
+            t.onerror = function () { res(false); };
+          });
+        }).catch(function () { return false; });
+      }
+      function mb(n) { return (n / (1024 * 1024)).toFixed(n < 10 * 1024 * 1024 ? 1 : 0) + ' MB'; }
+      function hint(t) { if (vidHint) vidHint.textContent = t || ''; }
+      function paintRefs() {
+        if (!vidList) return;
+        vidList.innerHTML = '';
+        refRows.forEach(function (r) {
+          var row = document.createElement('div');
+          row.className = 'wl-vrow';
+          var nm = document.createElement('span');
+          nm.className = 'wl-vname'; nm.textContent = r.name;
+          var sz = document.createElement('span');
+          sz.className = 'wl-vsize'; sz.textContent = mb(r.size);
+          var x = document.createElement('button');
+          x.className = 'wl-vx'; x.type = 'button'; x.setAttribute('aria-label', 'Remove ' + r.name);
+          x.textContent = '\u00d7';
+          x.addEventListener('click', function () {
+            rDel(r.id).then(function () {
+              refRows = refRows.filter(function (o) { return o.id !== r.id; });
+              paintRefs(); hint('');
+            });
+          });
+          row.appendChild(nm); row.appendChild(sz); row.appendChild(x);
+          vidList.appendChild(row);
+        });
+        if (vidBtn) vidBtn.textContent = refRows.length ? 'Add another video' : 'Choose a video';
+      }
+      if (vidBtn && vidIn) vidBtn.addEventListener('click', function () { vidIn.click(); });
       if (vidIn) vidIn.addEventListener('change', function () {
-        var v = vids();
-        if (vidNames) vidNames.textContent = v.length ? v.map(function (f) { return f.name; }).join(', ') : '';
+        var picked = Array.prototype.slice.call(vidIn.files || []);
+        vidIn.value = '';
+        if (!picked.length) return;
+        var total = refRows.reduce(function (a, r) { return a + (r.size || 0); }, 0);
+        var room = MAXN - refRows.length;
+        if (room <= 0) { hint('Three videos is the limit. Remove one first.'); return; }
+        var take = picked.slice(0, room);
+        if (picked.length > room) hint('Only three videos are kept, so the first ' + room + ' went in.');
+        var chain = Promise.resolve();
+        take.forEach(function (f) {
+          chain = chain.then(function () {
+            if (total + f.size > MAXB) { hint('That is past the 200 MB limit for references. Pick a smaller one.'); return; }
+            total += f.size;
+            var rec = { id: 'r' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), name: f.name, size: f.size, type: f.type, blob: f };
+            return rPut(rec).then(function () { refRows.push({ id: rec.id, name: rec.name, size: rec.size, type: rec.type }); });
+          });
+        });
+        chain.then(function () { paintRefs(); });
+      });
+      rAll().then(function (list) {
+        refRows = list.map(function (r) { return { id: r.id, name: r.name, size: r.size, type: r.type }; });
+        paintRefs();
       });
       function save() {
         var me = { name: val('wName'), email: val('wMail'), what: val('wWhat'), where: val('wWhere'),
                    handle: val('wHandle'), kind: val('wKind'), lang: val('wLang'), form: val('wForm'),
-                   freq: val('wFreq'), refVideos: vids() };
+                   freq: val('wFreq'), refVideos: refRows.map(function (r) { return { id: r.id, name: r.name, size: r.size, type: r.type }; }) };
         try { localStorage.setItem(ME, JSON.stringify(me)); } catch (e) {}
         /* one profile line, built from everything he typed, so the agents get all of it
            and nothing else in the app asks for it again */
