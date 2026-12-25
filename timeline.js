@@ -690,7 +690,12 @@
       /* The renderer has honoured rotation, a border and a hidden block since
          25 Dec; these are the controls for them, so a layer can be edited on
          its own instead of only replaced (CapCut: edited individually). */
+      /* these two rows belong to the overlay tracks: the renderer draws a
+         video-track block as the scene and honours rotation, border and hidden
+         only on the png/image layers, so the controls appear where they work */
+      var isOverlay = (trackId === 'image' || trackId === 'png');
       var rotRow = el('div', 'tlseg');
+      rotRow.hidden = !isOverlay;
       var rotNow = Math.round(+b.rot || 0);
       var rotLbl = el('button', 'tlmini', 'Rotate ' + rotNow + '°');
       rotLbl.type = 'button';
@@ -705,6 +710,7 @@
       box.appendChild(rotRow);
 
       var lookRow = el('div', 'tlseg');
+      lookRow.hidden = !isOverlay;
       var brd = el('button', b.border ? 'on' : '', 'Border');
       brd.type = 'button';
       brd.addEventListener('click', function () {
