@@ -3632,6 +3632,75 @@
     }
   }
 
+  /* ---- the script gate (25 Dec, his rule) ----------------------------------
+     Not one line of a script is written until three things are known: the topic,
+     the language, and the length in seconds. All of them are asked in ONE message,
+     and while any of them is missing the reply is the question and nothing else.
+     A wrong draft costs him more than a question does: he has to read the draft to
+     find out it is wrong. This is a gate in the code, not a hint in a prompt. */
+  function isScriptJob(job) {
+    var t = String(job || '');
+    if (!t) return false;
+    if (isScriptCritique(t)) return false;      /* a revision is not a new script */
+    return /(script|reel|video|shayari|monologue|voiceover|voice-over)/i.test(t);
+  }
+
+  function scriptAskParts(job) {
+    var t = String(job || '');
+    var lang = '';
+    if (/\bhindi\b|hinglish|roman/i.test(t)) lang = 'Hindi (Roman Hinglish)';
+    else if (/\benglish\b/i.test(t)) lang = 'English';
+    var secs = 0;
+    var m = t.match(/(\d{1,3})\s*(s\b|sec|secs|second|seconds)/i);
+    if (m) secs = parseInt(m[1], 10);
+    if (!secs) {
+      var mm = t.match(/(\d{1,2})\s*(m\b|min|mins|minute|minutes)/i);
+      if (mm) secs = parseInt(mm[1], 10) * 60;
+    }
+    /* the topic is what is left once the instruction words, the numbers and the
+       language are taken out. "make a reel" leaves nothing, which is the point:
+       that is not a topic, and the app must not invent one. */
+    var topic = t
+      .replace(/\b(make|banao|bana\s*do|banade|create|likho|likh\s*do|write|please|plz|ek|one|the)\b/gi, ' ')
+      .replace(/\b(script|reel|video|shayari|monologue|voiceover|voice-over)\b/gi, ' ')
+      .replace(/\d{1,3}\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes)\b/gi, ' ')
+      .replace(/\b(hindi|english|hinglish|roman)\b/gi, ' ')
+      .replace(/[^\w\s\u0900-\u097F]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+    var words = topic ? topic.split(' ').filter(function (w) { return w.length > 1; }) : [];
+    if (!words.length) topic = '';
+    return { topic: topic, lang: lang, secs: secs };
+  }
+
+  function askScript() {
+    var s = state.scriptAsk || {};
+    var missing = [];
+    if (!s.topic) missing.push('topic kya hai');
+    if (!s.lang) missing.push('Hindi ya English');
+    if (!s.secs) missing.push('kitne second ka');
+    addMsg({
+      who: 'guild', label: deskWho(), noVoice: true,
+      text: 'Script likhne se pehle teen cheezein chahiye - ' + missing.join(' | ') + '?'
+    });
+  }
+
+  /* true when the build must wait for an answer, otherwise the finished job text */
+  function scriptGate(job) {
+    state.scriptAsk = state.scriptAsk || {};
+    var p = scriptAskParts(job);
+    if (p.topic) state.scriptAsk.topic = p.topic;
+    if (p.lang) state.scriptAsk.lang = p.lang;
+    if (p.secs) state.scriptAsk.secs = p.secs;
+    var s = state.scriptAsk;
+    if (!s.topic || !s.lang || !s.secs) { askScript(); return true; }
+    var built = 'Script for: ' + s.topic + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds.';
+    state.scriptAsk = null;          /* used up: the next job asks again */
+    return built;
+  }
+  window.GuildScriptAsk = function (job) { return scriptAskParts(job); };
+  window.GuildIsScriptJob = isScriptJob;
+
   /* Reel never starts building on a topic alone. It asks a few short questions
      first, one screen at a time, each with real options, and it treats "main
      khud dunga" as a real answer: if he supplies the voice or the pictures, the
@@ -3751,7 +3820,13 @@
     /* a finished brief belonged to the last video: a new job asks again, every
        time, instead of quietly reusing the old answers */
     if (!state.building && state.brief && state.brief.i >= BRIEF_Q.length && !isBriefAnswer(job)) state.brief = null;
-    if (String(deskWho()).toLowerCase() === 'reel' && !state.building) {
+    if (isScriptJob(job) && !window.GuildRevising) {
+      var sg = scriptGate(job);
+      if (sg === true) return;         /* the reply is the question, nothing else */
+      job = sg;
+      window.GuildLastJob = job;
+    }
+    if (String(deskWho()).toLowerCase() === 'reel' && !state.building && !isScriptJob(job)) {
       if (briefGate(job)) return;
       if (state.brief && state.brief.i >= BRIEF_Q.length) {
         job = briefJobText();
