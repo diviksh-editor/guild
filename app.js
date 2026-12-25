@@ -1395,7 +1395,8 @@
         + (threadHistory(10) ? ('\nThe thread so far, oldest first. Everything he already said is here; do not ask for it again.\n' + threadHistory(10)) : '')
         + (window.GuildMemory ? ('\n' + window.GuildMemory.digest('Anvil')) : '')
         + (window.GuildMemory ? ('\n' + window.GuildMemory.recall(job)) : '')
-        + (stepHint ? ('\nHe named the step he wants: ' + stepHint + '. Plan that step and the ones it truly needs, and do not swap it for another kind of work.') : '') },
+        + (stepHint ? ('\nHe named the step he wants: ' + stepHint + '. Plan that step and the ones it truly needs, and do not swap it for another kind of work.') : '')
+        + '\nA job that asks for a script MUST include quill in the plan: the script is the deliverable and no other worker writes it. A plan without quill cannot produce one.' },
       { role: 'user', content: 'JOB: ' + job }
     ], { temperature: 0.3, maxTokens: 500, onRetry: retry })
       .then(function (text) {
