@@ -739,12 +739,55 @@
     var del = el('button', 'tlmini', 'Delete'); del.type = 'button';
     del.addEventListener('click', function () {
       state.tracks[trackId].blocks = state.tracks[trackId].blocks.filter(function (x) { return x.id !== b.id; });
-      if (b.fileId && window.GuildRefs) { try { window.GuildRefs.del(b.fileId); } catch (e) {} }
+      if (b.fileId) { try { fDel(b.fileId); } catch (e) {} }
       sel = null; box.hidden = true; persist(); layout(); draw();
     });
     row.appendChild(startB); row.appendChild(endB); row.appendChild(del);
     box.appendChild(row);
     draw();
+  }
+
+  /* The timeline keeps video files in IndexedDB: a phone video is far past the
+     browser's key-value quota. It has its own store so it works whether or not
+     the onboarding picker has ever been built in this session. */
+  var FDB = 'guild.tl.files.v1', FSTORE = 'files';
+  function fdb() {
+    return new Promise(function (res, rej) {
+      if (!window.indexedDB) { rej(new Error('no idb')); return; }
+      var r = indexedDB.open(FDB, 1);
+      r.onupgradeneeded = function () { if (!r.result.objectStoreNames.contains(FSTORE)) r.result.createObjectStore(FSTORE, { keyPath: 'id' }); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+  function fPut(rec) {
+    return fdb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var t = db.transaction(FSTORE, 'readwrite');
+        t.objectStore(FSTORE).put(rec);
+        t.oncomplete = function () { res(rec); };
+        t.onerror = function () { rej(t.error); };
+      });
+    });
+  }
+  function fAll() {
+    return fdb().then(function (db) {
+      return new Promise(function (res) {
+        var q = db.transaction(FSTORE, 'readonly').objectStore(FSTORE).getAll();
+        q.onsuccess = function () { res(q.result || []); };
+        q.onerror = function () { res([]); };
+      });
+    }).catch(function () { return []; });
+  }
+  function fDel(id) {
+    return fdb().then(function (db) {
+      return new Promise(function (res) {
+        var t = db.transaction(FSTORE, 'readwrite');
+        t.objectStore(FSTORE).delete(id);
+        t.oncomplete = function () { res(true); };
+        t.onerror = function () { res(false); };
+      });
+    }).catch(function () { return false; });
   }
 
   /* A video file on the timeline. The picture is drawn frame by frame by the
@@ -756,7 +799,7 @@
     var fid = 'tl-' + (state.key || 'cut') + '-' + b.id;
     var url = URL.createObjectURL(f);
     b.src = url; b.fileId = fid; b.vid = true; b.label = f.name;
-    if (window.GuildRefs) { try { window.GuildRefs.put({ id: fid, blob: f, name: f.name, type: f.type, at: Date.now() }); } catch (e) {} }
+    try { fPut({ id: fid, blob: f, name: f.name, type: f.type, at: Date.now() }); } catch (e) {}
     var probe = document.createElement('video');
     probe.preload = 'metadata';
     probe.addEventListener('loadedmetadata', function () {
@@ -775,10 +818,10 @@
   /* after a reload the bytes are in IndexedDB, not in the saved state, so the
      object URLs are rebuilt before the timeline draws */
   function rehydrate() {
-    if (!state || !window.GuildRefs) return;
+    if (!state) return;
     var want = ((state.tracks.video || {}).blocks || []).filter(function (b) { return b.fileId && !b.src; });
     if (!want.length) return;
-    window.GuildRefs.all().then(function (rows) {
+    fAll().then(function (rows) {
       var by = {};
       (rows || []).forEach(function (r) { by[r.id] = r; });
       want.forEach(function (b) { var r = by[b.fileId]; if (r && r.blob) b.src = URL.createObjectURL(r.blob); });
