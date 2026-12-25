@@ -4366,9 +4366,10 @@
      sensible default for the rest, out loud, so he can change it. */
   var REEL_Q = [
     { key: 'topic', ask: 'What is the video about?' },
-    { key: 'lang', ask: 'Kaunsi bhasha - Hindi ya English?' },
-    { key: 'length', ask: 'Kitna lamba - 30 second, 1 minute ya 2 minute?' },
-    { key: 'type', ask: 'Kaisa video - faceless explainer, talking-head, ya story?' }
+    { key: 'lang', ask: 'Which language - Hindi or English?' },
+    { key: 'length', ask: 'How long - 30 seconds, 1 minute, or 2 minutes?' },
+    { key: 'type', ask: 'What kind of video - faceless explainer, talking-head, or story?' },
+    { key: 'ref', ask: 'Optional: attach a reference video if you have one that shows the edit you want.' }
   ];
   var REEL_DEFAULT = { style: 'Clean and simple', media: 'I will make them', thumb: 'Not needed' };
 
@@ -4405,9 +4406,50 @@
     return null;
   }
 
+  /* the reference question is the one that takes a file, not a sentence: a video
+     picker stored as a real file in IndexedDB, and a way to say no. No URL box. */
+  function reelRefPicker() {
+    var all = document.querySelectorAll('.msg');
+    var last = all[all.length - 1];
+    if (!last) return;
+    var wrap = document.createElement('div');
+    wrap.className = 'refpick';
+    var b = document.createElement('button');
+    b.type = 'button'; b.className = 'btn wide'; b.textContent = 'Choose a video';
+    var skip = document.createElement('button');
+    skip.type = 'button'; skip.className = 'btn ghost wide'; skip.textContent = 'No reference';
+    var inp = document.createElement('input');
+    inp.type = 'file'; inp.accept = 'video/*'; inp.style.display = 'none';
+    function answer(text) {
+      var j = $('job'), f = $('form');
+      if (!j || !f) return;
+      j.value = text;
+      try { f.requestSubmit(); } catch (e) {}
+    }
+    b.addEventListener('click', function () { inp.click(); });
+    inp.addEventListener('change', function () {
+      var f2 = inp.files && inp.files[0];
+      if (!f2) return;
+      var rec = { id: 'r' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), name: f2.name, size: f2.size, type: f2.type, blob: f2 };
+      var done = function () {
+        wrap.innerHTML = '';
+        var ok = document.createElement('p');
+        ok.className = 'sheet-lede';
+        ok.textContent = f2.name + ' attached.';
+        wrap.appendChild(ok);
+        answer('Reference video: ' + f2.name);
+      };
+      if (window.GuildRefs) window.GuildRefs.put(rec).then(done).catch(done); else done();
+    });
+    skip.addEventListener('click', function () { wrap.innerHTML = ''; answer('No reference video'); });
+    wrap.appendChild(b); wrap.appendChild(skip); wrap.appendChild(inp);
+    last.appendChild(wrap);
+  }
+
   function reelAsk(q) {
     /* no chips, no options to tap: he answers in the field, in his own words */
     addMsg({ who: 'guild', label: deskWho(), noVoice: true, text: q.ask });
+    if (q.key === 'ref') reelRefPicker();
   }
 
   /* true = the message was the answer to a question and the build must wait */
@@ -4442,7 +4484,8 @@
     var a = reelState().answers;
     return 'Video: ' + (a.topic || '') + '. Language: ' + (a.lang || '') + '. Length: ' + (a.length || '') +
       '. Type: ' + (a.type || '') + '. Style: ' + (a.style || REEL_DEFAULT.style) +
-      '. Voiceover aur images: ' + (a.media || REEL_DEFAULT.media) + '. Thumbnail: ' + (a.thumb || REEL_DEFAULT.thumb) + '.';
+      '. Voiceover aur images: ' + (a.media || REEL_DEFAULT.media) + '. Thumbnail: ' + (a.thumb || REEL_DEFAULT.thumb) + '.' +
+      (a.ref && !/^no reference/i.test(a.ref) ? ' Reference video: ' + a.ref.replace(/^Reference video:\s*/i, '') + '.' : '');
   }
 
   /* what he did not say, said back to him once, so he can change it */
@@ -5726,6 +5769,9 @@
         refRows = list.map(function (r) { return { id: r.id, name: r.name, size: r.size, type: r.type }; });
         paintRefs();
       });
+      /* one store for reference videos everywhere: the onboarding page and the job
+         question flow both use it, so the two cannot drift apart (25 Dec) */
+      window.GuildRefs = { put: rPut, all: rAll, del: rDel };
       function save() {
         var me = { name: val('wName'), email: val('wMail'), what: val('wWhat'), where: val('wWhere'),
                    handle: val('wHandle'), kind: val('wKind'), lang: val('wLang'), form: val('wForm'),
