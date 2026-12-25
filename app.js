@@ -711,7 +711,7 @@
     s = s.replace(/[{}[\]"]/g, ' ').replace(/\s+/g, ' ').trim();
     if (!s) return '';
     if (/pass a valid api key|api key not valid|api key is invalid|invalid api key|incorrect api key|invalid_api_key|api_key_invalid|unauthori|forbidden|permission denied/i.test(s)) return 'the key is wrong or has been turned off';
-    if (/quota|exceeded|rate limit|too many requests/i.test(s)) return 'limit khatam';
+    if (/quota|exceeded|rate limit|too many requests/i.test(s)) return 'the limit is reached';
     if (/not found|no such model|unsupported|does not exist/i.test(s)) return 'no model with that name';
     if (/failed to fetch|network|cors|timed out/i.test(s)) return 'could not be reached';
     return s.length > 90 ? s.slice(0, 90).trim() + '...' : s;
@@ -720,7 +720,7 @@
   function failLine(tried) {
     var bits = (tried || []).map(function (t) {
       var word = t.kind === 'key' ? 'key reject hui'
-        : t.kind === 'limit' ? 'limit khatam'
+        : t.kind === 'limit' ? 'the limit is reached'
         : t.kind === 'net' ? 'could not be reached'
         : 'jawab nahi diya';
       return t.lbl + ': ' + word;
@@ -4881,9 +4881,9 @@
         } else if (ev.type === 'error') {
           dropTyping();
           answerShown = true;
-          addMsg({ who: 'guild', label: who, text: 'Ruk gaya: ' + plainWhy(ev.message), err: true }); deskState('failed');
+          addMsg({ who: 'guild', label: who, text: 'Stopped: ' + plainWhy(ev.message), err: true }); deskState('failed');
           if (window.GuildReact) window.GuildReact('anvil', 'sad');
-          toast('Ruk gaya: ' + plainWhy(ev.message));
+          toast('Stopped: ' + plainWhy(ev.message));
         }
       }, tools).then(function (res) {
         return settle(res).then(function (ans) {
@@ -4970,7 +4970,7 @@
       status('stuck', 'done');
       if (!answerShown) {
         answerShown = true;
-        addMsg({ who: 'guild', label: who, text: 'Ruk gaya: ' + plainWhy((e && e.message) || String(e)), err: true }); deskState('failed');
+        addMsg({ who: 'guild', label: who, text: 'Stopped: ' + plainWhy((e && e.message) || String(e)), err: true }); deskState('failed');
         saveThreads();
       }
     });
@@ -5006,7 +5006,7 @@
         status(ev.clean ? 'fixed now' : 'something is still off', 'done');
         addMsg({ who: 'guild', label: who, text: ev.text });
       } else if (ev.type === 'error') {
-        addMsg({ who: 'guild', label: 'Guild', text: 'Ruk gaya: ' + plainWhy(ev.message), err: true }); deskState('failed');
+        addMsg({ who: 'guild', label: 'Guild', text: 'Stopped: ' + plainWhy(ev.message), err: true }); deskState('failed');
       }
     }).then(function () {
       setBusy(false);
