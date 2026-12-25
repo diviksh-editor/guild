@@ -171,8 +171,10 @@
     var li1 = showAll ? lines.length - 1 : li0;
     /* which word is lit: a fixed index if the preset pins one, otherwise it
        walks the line with the clock */
-    var pinLit = (typeof block.hiWord === 'number') ? block.hiWord
-      : ((typeof cap.litIndex === 'number') ? cap.litIndex : -1);
+    var pinLit = (typeof cap.litIndex === 'number') ? cap.litIndex : -1;
+    /* a block can name exactly which word the marker sits on, counted across the
+       whole caption; without it the last word of each line takes the marker */
+    var pinG = (typeof block.hiWord === 'number') ? block.hiWord : -1;
     var stroke = cap.stroke || 0;
     c2.save();
     for (var li = li0; li <= li1; li++) {
@@ -263,7 +265,7 @@
         /* when only one word is on screen, that word IS the caption: it takes
            the text colour, not the highlight, or a one-word preset would show
            nothing but the highlight colour */
-        var isOn = (cap.perLine === 1) ? false : (wi === on);
+        var isOn = (pinG >= 0) ? (gidx + wi === pinG) : ((cap.perLine === 1) ? false : (wi === on));
         var px = size;
         if (isOn && cap.scaleWord) px = size * cap.scaleWord;
         if (px !== size) setFont(px);
