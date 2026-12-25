@@ -2873,7 +2873,7 @@
         var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#f2efeb"/><text x="32" y="43" font-family="Inter,Arial,sans-serif" font-size="30" font-weight="600" fill="#16130f" text-anchor="middle">' + letter + '</text></svg>';
         img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
       };
-      img.src = w.id + '-512.webp?v=2';
+      img.src = w.id + '-512.webp?v=3';
       face.appendChild(img);
       if (on && w.wired) { var dot = document.createElement('i'); dot.className = 'rdot'; face.appendChild(dot); }
 
@@ -3574,7 +3574,7 @@
       sfig.className = 'stkmsg';
       var sim = document.createElement('img');
       sim.className = 'sticker';
-      sim.src = rec.sticker + '-512.webp?v=2';
+      sim.src = rec.sticker + '-512.webp?v=3';
       sim.alt = (rec.emotion || 'idle') + ' sticker';
       sim.setAttribute('data-react', 'c-' + (rec.emotion || 'idle'));
       sfig.appendChild(sim);
