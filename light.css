@@ -1069,10 +1069,10 @@ body.editing { overflow-x: hidden; }
    His words, 25 Dec 10:23am: "yeh ek alag page hona chahiye". Full screen, opaque,
    nothing of the screen behind it showing, its own scroll, and it never sits under
    the call bar. */
-.sheet { z-index: 2147483000; align-items: stretch; }
+.sheet { z-index: 2147483000; display: block; }
 .sheet-scrim { display: none; }
 .sheet-body {
-  max-width: none; max-height: none; width: 100%; height: 100dvh;
+  position: absolute; inset: 0; width: auto; max-width: none; max-height: none; height: auto;
   border: 0; border-radius: 0; background: #fff;
   padding: calc(14px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
   overflow-y: auto; -webkit-overflow-scrolling: touch;
