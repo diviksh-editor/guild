@@ -5624,30 +5624,24 @@
         return !v || !v.isUnlocked || v.isUnlocked();
       }
       function val(id) { var e = document.getElementById(id); return (e && e.value || '').trim(); }
-      /* references are a list, not one blob: one field to start, "Add another" for the rest */
-      var addBtn = document.getElementById('wAdd'), refWrap = document.getElementById('wRefs'), refN = 1;
-      if (addBtn) addBtn.addEventListener('click', function () {
-        if (refN >= 20) return;
-        refN++;
-        var l = document.createElement('label');
-        l.className = 'wl-l'; l.textContent = 'Reference link ' + refN;
-        var i = document.createElement('input');
-        i.className = 'wl-in wl-ref'; i.type = 'url'; i.setAttribute('inputmode', 'url'); i.placeholder = 'https://';
-        refWrap.appendChild(l); refWrap.appendChild(i);
-        try { i.focus(); } catch (e) {}
-      });
-      function refs() {
+      /* reference videos: a file picker, not a link box. The names are kept so the
+         record says what he picked; the bytes stay on the phone. */
+      var vidIn = document.getElementById('wVid'), vidNames = document.getElementById('wVidNames');
+      function vids() {
         var out = [];
-        Array.prototype.forEach.call(wl.querySelectorAll('.wl-ref'), function (e) {
-          var v = (e.value || '').trim();
-          if (v) out.push(v);
+        if (vidIn && vidIn.files) Array.prototype.forEach.call(vidIn.files, function (f) {
+          out.push({ name: f.name, size: f.size, type: f.type });
         });
         return out;
       }
+      if (vidIn) vidIn.addEventListener('change', function () {
+        var v = vids();
+        if (vidNames) vidNames.textContent = v.length ? v.map(function (f) { return f.name; }).join(', ') : '';
+      });
       function save() {
         var me = { name: val('wName'), email: val('wMail'), what: val('wWhat'), where: val('wWhere'),
                    handle: val('wHandle'), kind: val('wKind'), lang: val('wLang'), form: val('wForm'),
-                   freq: val('wFreq'), refs: refs() };
+                   freq: val('wFreq'), refVideos: vids() };
         try { localStorage.setItem(ME, JSON.stringify(me)); } catch (e) {}
         /* one profile line, built from everything he typed, so the agents get all of it
            and nothing else in the app asks for it again */
@@ -5661,7 +5655,7 @@
         if (me.lang) bits.push('Video language: ' + me.lang + '.');
         if (me.form) bits.push('Format: ' + me.form + '.');
         if (me.freq) bits.push('Videos a week: ' + me.freq + '.');
-        if (me.refs && me.refs.length) bits.push('Edits he likes: ' + me.refs.join(' , ') + '.');
+        if (me.refVideos && me.refVideos.length) bits.push('Reference videos: ' + me.refVideos.map(function (f) { return f.name; }).join(', ') + '.');
         try {
           if (bits.length) localStorage.setItem(LS_PROFILE, bits.join(' '));
           else localStorage.removeItem(LS_PROFILE);
