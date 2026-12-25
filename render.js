@@ -398,16 +398,51 @@
     }
   }
 
+  /* The scene layer with its own crop, rotation and border: the same maths the
+     overlays use, applied to the block that fills the frame. */
+  function drawSceneEdited(o, im, zoom) {
+    var iw = im.videoWidth || im.width, ih = im.videoHeight || im.height;
+    if (!iw || !ih) return;
+    var sx = 0, sy = 0, sw = iw, sh = ih;
+    if (o.crop) {
+      var cx = Math.max(0, Math.min(0.98, +o.crop.x || 0));
+      var cy = Math.max(0, Math.min(0.98, +o.crop.y || 0));
+      var cw = Math.max(0.02, Math.min(1 - cx, +o.crop.w || 1));
+      var ch = Math.max(0.02, Math.min(1 - cy, +o.crop.h || 1));
+      sx = cx * iw; sy = cy * ih; sw = cw * iw; sh = ch * ih;
+    }
+    var scale = Math.max(W / sw, H / sh) * zoom;
+    var dw = sw * scale, dh = sh * scale;
+    var px = (W - dw) / 2, py = (H - dh) / 2;
+    var rot = (+o.rot || 0) * Math.PI / 180;
+    var lw = Math.max(1, (+((o.border || {}).w) || 3) * (W / 1080));
+    ctx.save();
+    if (rot) {
+      ctx.translate(px + dw / 2, py + dh / 2);
+      ctx.rotate(rot);
+      ctx.drawImage(im, sx, sy, sw, sh, -dw / 2, -dh / 2, dw, dh);
+      if (o.border) { ctx.strokeStyle = o.border.color || '#ffffff'; ctx.lineWidth = lw; ctx.strokeRect(-dw / 2, -dh / 2, dw, dh); }
+    } else {
+      ctx.drawImage(im, sx, sy, sw, sh, px, py, dw, dh);
+      if (o.border) { ctx.strokeStyle = o.border.color || '#ffffff'; ctx.lineWidth = lw; ctx.strokeRect(px, py, dw, dh); }
+    }
+    ctx.restore();
+  }
+
   function drawFrame(t) {
     ctx.fillStyle = '#0f1114';
     ctx.fillRect(0, 0, W, H);
     var v = active('video', t);
     var base = v && imgs[v.src];
-    if (base) {
+    if (base && !v.hidden && (base.videoWidth || base.width)) {
       var z = 1.0;
       if (v.zoom === 'in') z = 1 + 0.08 * Math.min(1, (t - v.start) / Math.max(0.001, v.dur));
       else if (v.zoom === 'out') z = 1.08 - 0.08 * Math.min(1, (t - v.start) / Math.max(0.001, v.dur));
-      drawCover(base, z);
+      /* The scene layer used to ignore everything an overlay honours. A block that
+         carries none of these draws exactly as before; one that carries them is
+         edited on its own, which is what "every layer edited individually" needs. */
+      if (v.crop || v.rot || v.border) drawSceneEdited(v, base, z);
+      else drawCover(base, z);
     }
     /* One image drawn at a time made every change a hard cut. Two blocks that
        meet on the timeline now cross-fade: the outgoing picture holds while the
