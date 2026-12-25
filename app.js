@@ -1917,6 +1917,7 @@
       writeJSON(LS_THREADS, state.threads);
     }
     state.messages = state.threads[state.desk] || readJSON(LS_CHAT, []) || [];
+    try { ensureMsgIds(); } catch (e) {}
   }
 
   function mergeKeysPage() {
@@ -3120,75 +3121,99 @@
     for (var i = 0; i < nodes.length; i++) {
       var on = selHas(nodes[i].getAttribute('data-mid'));
       nodes[i].classList[on ? 'add' : 'remove']('sel');
+      /* a round checkbox on every message, the way Telegram does it: he can see what
+         can be added to the selection without guessing */
+      var box = nodes[i].querySelector('.selbox');
+      if (!box) {
+        box = document.createElement('span');
+        box.className = 'selbox';
+        box.setAttribute('aria-hidden', 'true');
+        nodes[i].appendChild(box);
+      }
+      box.classList[on ? 'add' : 'remove']('on');
     }
   }
   function selBar() {
     var bar = document.getElementById('selBar');
-    if (!SEL) { if (bar && bar.parentNode) bar.parentNode.removeChild(bar); return; }
+    if (!SEL) {
+      if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
+      document.body.classList.remove('selmode');
+      return;
+    }
+    document.body.classList.add('selmode');
     if (!bar) {
       bar = document.createElement('div');
       bar.id = 'selBar';
-      bar.style.position = 'fixed';
-      bar.style.left = '8px'; bar.style.right = '8px'; bar.style.top = '8px';
-      bar.style.zIndex = '2147483300';
-      bar.style.display = 'flex';
-      bar.style.alignItems = 'center';
-      bar.style.gap = '8px';
-      bar.style.padding = '8px';
-      bar.style.borderRadius = '14px';
-      bar.style.background = '#16130f';
-      bar.style.color = '#fff';
-      bar.style.boxShadow = '0 10px 26px rgba(0,0,0,0.28)';
       document.body.appendChild(bar);
     }
     bar.innerHTML = '';
-    var n = document.createElement('b');
-    n.textContent = selIds().length + ' selected';
-    n.style.flex = '1';
-    n.style.fontSize = '14px';
-    bar.appendChild(n);
-    function mk(label, cls, fn) {
+    var ICON = {
+      x: '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+      copy: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 6.5V5.6A1.6 1.6 0 0 0 13.9 4H5.6A1.6 1.6 0 0 0 4 5.6v8.3A1.6 1.6 0 0 0 5.6 15.5h.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+      fwd: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 12h13M12 6.5 18 12l-6 5.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      del: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 7h14M10 7V5.4A1.4 1.4 0 0 1 11.4 4h1.2A1.4 1.4 0 0 1 14 5.4V7M7.5 7l.8 11.2A1.7 1.7 0 0 0 10 19.8h4a1.7 1.7 0 0 0 1.7-1.6L16.5 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
+    };
+    function act(icon, label, fn, cls) {
       var b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn ' + (cls || '');
-      b.textContent = label;
-      b.style.minHeight = '44px'; b.style.minWidth = '64px';
+      b.type = 'button';
+      b.className = 'selact' + (cls ? ' ' + cls : '');
+      b.setAttribute('aria-label', label);
+      b.innerHTML = ICON[icon];
       b.addEventListener('click', fn);
       bar.appendChild(b);
       return b;
     }
-    mk('Copy', 'ghost', function () { copySel(); });
-    mk(selIds().length > 1 ? 'Delete ' + selIds().length : 'Delete', '', function (e) {
-      var b = e.currentTarget;
-      if (selIds().length > 1 && !b.__armed) {
-        b.__armed = true;
-        b.textContent = 'Sure? Delete ' + selIds().length;
-        setTimeout(function () { b.__armed = false; b.textContent = 'Delete ' + selIds().length; }, 4000);
-        return;
-      }
-      deleteSel();
-    });
-    mk('Cancel', 'ghost', function () { exitSel(); });
-  }
-  /* Which hook opened the menu. He cannot tell us what his phone does, so the app
-     says it out loud for now: "menu (press)" means contextmenu arrived, "menu
-     (long-press)" means our own timer won. Remove once we know. */
-  function sayHow(how) {
-    try { if (window.GuildToast) window.GuildToast('menu (' + how + ')'); } catch (e) {}
+    act('x', 'Cancel', function () { exitSel(); }, 'selx');
+    var n = document.createElement('b');
+    n.className = 'selcount';
+    n.textContent = selIds().length + ' selected';
+    bar.appendChild(n);
+    act('copy', 'Copy', function () { copySel(); });
+    act('fwd', 'Forward', function () { forwardSel(); });
+    var del = act('del', 'Delete', function () { delTap(del, n); }, 'seldel');
   }
 
-  /* Android Chrome dispatches contextmenu on a long press. Trust it first: it does not
-     depend on a timer outliving the browser's own gesture handling. Delegated at the
-     document so it survives a thread re-render. */
-  document.addEventListener('contextmenu', function (e) {
-    var t = e.target;
-    var node = (t && t.closest) ? t.closest('.msg[data-mid]') : null;
-    if (!node) return;
-    e.preventDefault();
-    var rec = msgById(node.getAttribute('data-mid'));
-    if (!rec) return;
-    enterSel(rec);
-    sayHow('press');
-  }, true);
+  /* Telegram asks twice before it deletes more than one message. So does this: the bin
+     fills in and the count says what is about to go, and a second tap inside four
+     seconds does it. */
+  function delTap(btn, countEl) {
+    var n = selIds().length;
+    if (n > 1 && !btn.__armed) {
+      btn.__armed = true;
+      btn.classList.add('sure');
+      countEl.textContent = 'Tap again: delete ' + n;
+      setTimeout(function () {
+        if (!btn.parentNode) return;
+        btn.__armed = false;
+        btn.classList.remove('sure');
+        countEl.textContent = selIds().length + ' selected';
+      }, 4000);
+      return;
+    }
+    deleteSel();
+  }
+
+  /* Forward: the share sheet when the browser has one, otherwise the text goes to the
+     clipboard and he pastes it where he wants it. */
+  function forwardSel() {
+    var txt = selText();
+    if (navigator.share) {
+      navigator.share({ text: txt }).then(function () { exitSel(); }).catch(function () {});
+      return;
+    }
+    var done = false;
+    try {
+      var probe = document.createElement('textarea');
+      probe.value = txt;
+      probe.style.position = 'fixed'; probe.style.left = '-9999px';
+      document.body.appendChild(probe);
+      probe.select();
+      try { done = document.execCommand('copy'); } catch (e) { done = false; }
+      document.body.removeChild(probe);
+    } catch (e) { done = false; }
+    toast(done ? 'Copy ho gaya - ab paste karo' : 'Forward nahi ho paya');
+    if (done) exitSel();
+  }
 
   function enterSel(rec) {
     if (!rec || !rec.id) return;
@@ -3205,6 +3230,7 @@
   }
   function exitSel() {
     SEL = null;
+    document.body.classList.remove('selmode');
     paintSel();
     var bar = document.getElementById('selBar');
     if (bar && bar.parentNode) bar.parentNode.removeChild(bar);
@@ -3385,7 +3411,6 @@
         opened = true;
         openedAt = Date.now();
         enterSel(rec2);
-        sayHow('long-press');
       }, 500);
     }
     function movedTo(x, y) {
@@ -3422,9 +3447,12 @@
         cancel();
       });
     });
-    /* contextmenu is handled once, delegated at the document (see openFromContextMenu):
-       that is the hook Android actually sends on a long press, and a delegated handler
-       cannot be lost when a message node is rebuilt. */
+    /* the browser's own menu never gets this node: right click opens ours, and on
+       Android this is also what stops the callout coming back */
+    node2.addEventListener('contextmenu', function (e) {
+      e.preventDefault();
+      enterSel(rec2);
+    });
     /* a plain tap while a selection is live adds or removes this message */
     node2.addEventListener('click', function (e) {
       if (!SEL) return;
@@ -3729,26 +3757,37 @@
       fb.addEventListener('click', function () { startFix(rec); });
       wrap.appendChild(fb);
     }
-    if (rec.kind !== 'typing') {
-      /* A control inside the message itself. A long press is not guaranteed to reach
-         the page on every phone, and with the floating button gone there was no other
-         way to reach Copy and Delete on an old message. Quiet, in the message's own
-         corner, thumb-sized, and the text is padded away from it so it never covers a
-         word. Same menu as the gesture. */
-      var mm = document.createElement('button');
-      mm.type = 'button';
-      mm.className = 'msgmenu';
-      mm.setAttribute('aria-label', 'Message actions');
-      mm.textContent = '\u22EF';
-      mm.addEventListener('click', function (e) {
-        e.preventDefault();
-        e.stopPropagation();
-        enterSel(rec);
-        sayHow('button');
-      });
-      bub.appendChild(mm);
-    }
     return wrap;
+  }
+
+  /* Messages written before the selection model existed carry no id. A press on one of
+     them reaches the handler, the timer fires, and enterSel returns immediately because
+     there is no id to select - which is exactly the report: the gesture works on a new
+     message and does nothing on an old one. Give every stored message a stable id once,
+     and settle duplicate ids at the same time. */
+  function ensureMsgIds() {
+    var changed = false;
+    function fix(arr) {
+      if (!arr || !arr.length) return;
+      var seen = {};
+      for (var i = 0; i < arr.length; i++) {
+        var rec = arr[i];
+        if (!rec) continue;
+        var id = rec.id ? String(rec.id) : '';
+        if (id && !seen[id]) { seen[id] = 1; continue; }
+        var base = 'm' + String(rec.ts || Date.now()).replace(/\D/g, '').slice(-9);
+        var next = base + i.toString(36);
+        var guard = 0;
+        while (seen[next] && guard < 50) { next = base + i.toString(36) + 'x'; guard++; }
+        rec.id = next;
+        seen[next] = 1;
+        changed = true;
+      }
+    }
+    var th = state.threads || {};
+    Object.keys(th).forEach(function (k) { fix(th[k]); });
+    fix(state.messages);
+    if (changed) saveThreads();
   }
 
   function renderChat() {
@@ -3780,6 +3819,7 @@
     if (state.desk) state.threads[state.desk] = state.messages;
     state.desk = id;
     state.messages = state.threads[id] || [];
+    try { ensureMsgIds(); } catch (e) {}
     writeJSON(LS_THREADS, state.threads);
     renderChat();
     renderCrew({});
