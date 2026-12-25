@@ -5272,7 +5272,7 @@
             addMsg({
               who: 'guild', label: who, noVoice: true, err: true,
               text: 'Stopped' + ((ans && ans.text) ? '' : ' here') + ': the ' + stepFails.join(' and ') + ' step'
-                + (many ? 's' : '') + ' did not run - ' + (lastStepWhy || lastRunError || 'no answer came back') + '.'
+                + (many ? 's' : '') + ' did not run - ' + String(lastStepWhy || lastRunError || 'no answer came back').replace(/\.+$/, '') + '.'
                 + ((ans && ans.text) ? '' : ' Nothing below ' + (many ? 'them' : 'it') + ' was made.')
             });
           } else if (lastRunError) {
