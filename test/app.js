@@ -67,7 +67,7 @@
   };
 
   /* the chain he asked for: top model first, drop down on a limit, climb back when the window passes */
-  var CHAIN = ['gemini', 'zai', 'cohere', 'openrouter', 'groq'];
+  var CHAIN = ['zai', 'cohere', 'openrouter', 'groq'];
   var LS_COOL = 'guild.cool.v1';
   var coolUntil = {};
   try { coolUntil = JSON.parse(localStorage.getItem(LS_COOL) || '{}') || {}; } catch (e) { coolUntil = {}; }
@@ -5429,11 +5429,13 @@
        is saved and never checked, check it now (guarded, so this cannot loop) */
     setTimeout(function () { try { probeSaved(); } catch (e) {} }, 60);
     /* Gemini first, then Groq, then the rest */
-    var order = ['gemini', 'groq'].concat(Object.keys(PROVIDERS).filter(function (id) {
+    /* His rule, 24 Dec 1:16pm: stop using Gemini for anything in the app, and do not ask
+       him for another key. So Gemini is not offered in Settings and nothing routes to it. */
+    var order = ['groq'].concat(Object.keys(PROVIDERS).filter(function (id) {
       return id !== 'gemini' && id !== 'groq';
     }));
     order.forEach(function (id) {
-      if (!PROVIDERS[id]) return;
+      if (!PROVIDERS[id] || id === 'gemini') return;
       var p = PROVIDERS[id];
       var row = document.createElement('div');
       row.className = 'prow' + (p.keyless ? ' free' : '');
