@@ -5969,7 +5969,21 @@
             return;
           }
           job0.value = text;
-          toast('One second — the previous answer is still running. The line is still there; press send again.');
+          /* Say the true reason and keep it visible: the toast alone can be replaced by a
+             run status line within a second, and the old copy blamed a running answer even
+             when the gate had refused for another reason (25 Dec). */
+          var stuck = (state.busy || window.GuildRendering)
+            ? 'The previous answer is still running. Your line is still here; press send again.'
+            : 'That line did not go. Your line is still here; press send again.';
+          toast(stuck);
+          try {
+            var stx = $('stext'), rowx = $('status');
+            if (stx && rowx) {
+              stx.textContent = stuck;
+              rowx.hidden = false;
+              setTimeout(function () { try { if (stx.textContent === stuck) rowx.hidden = true; } catch (e) {} }, 8000);
+            }
+          } catch (e) {}
           setTimeout(function () {
             try { if (!state.busy && job0.value.trim() === text) form0.requestSubmit(); } catch (e) {}
           }, 6000);
