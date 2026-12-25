@@ -5577,6 +5577,28 @@
     }
     paintPrefs();
 
+    /* export size: a real setting in the page, not a constant in the renderer */
+    var expWrap = document.getElementById('expSizes');
+    if (expWrap) {
+      (function () {
+        function paintExp() {
+          var cur = '1920';
+          try { cur = localStorage.getItem('guild.export.cap') || '1920'; } catch (e) {}
+          Array.prototype.forEach.call(expWrap.querySelectorAll('[data-exp]'), function (b) {
+            b.classList.toggle('on', b.getAttribute('data-exp') === cur);
+          });
+        }
+        Array.prototype.forEach.call(expWrap.querySelectorAll('[data-exp]'), function (b) {
+          b.addEventListener('click', function () {
+            try { localStorage.setItem('guild.export.cap', b.getAttribute('data-exp')); } catch (e) {}
+            paintExp();
+            toast('Export size: ' + b.textContent);
+          });
+        });
+        paintExp();
+      })();
+    }
+
     var aboutClear = document.getElementById('aboutClear');
     if (aboutClear) {
       aboutClear.addEventListener('click', function () {
