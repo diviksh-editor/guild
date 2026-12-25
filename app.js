@@ -5609,8 +5609,8 @@
       if (!wl) return;
       var ME = 'guild.me.v1';
       try { if (localStorage.getItem(ME)) return; } catch (e) {}
-      var n = document.getElementById('wName'), m = document.getElementById('wMail'),
-          w = document.getElementById('wWhat'), go = document.getElementById('wGo');
+      var F = ['wName', 'wMail', 'wWhat', 'wWhere', 'wHandle', 'wKind', 'wLang', 'wForm', 'wFreq'];
+      var n = document.getElementById('wName'), go = document.getElementById('wGo');
       /* the lock screen owns the first screen: the three questions wait until the
          vault is open, so a fresh install is never two gates stacked on each other */
       function show() {
@@ -5622,17 +5622,23 @@
         var v = window.GuildVault;
         return !v || !v.isUnlocked || v.isUnlocked();
       }
+      function val(id) { var e = document.getElementById(id); return (e && e.value || '').trim(); }
       function save() {
-        var me = {
-          name: (n && n.value || '').trim(),
-          email: (m && m.value || '').trim(),
-          what: (w && w.value || '').trim()
-        };
+        var me = { name: val('wName'), email: val('wMail'), what: val('wWhat'), where: val('wWhere'),
+                   handle: val('wHandle'), kind: val('wKind'), lang: val('wLang'), form: val('wForm'), freq: val('wFreq') };
         try { localStorage.setItem(ME, JSON.stringify(me)); } catch (e) {}
+        /* one profile line, built from everything he typed, so the agents get all of it
+           and nothing else in the app asks for it again */
         var bits = [];
         if (me.name) bits.push('Name: ' + me.name + '.');
         if (me.email) bits.push('Email: ' + me.email + '.');
         if (me.what) bits.push('What he does: ' + me.what + '.');
+        if (me.where) bits.push('Posts videos: ' + me.where + '.');
+        if (me.handle) bits.push('Channel or handle: ' + me.handle + '.');
+        if (me.kind) bits.push('Video type: ' + me.kind + '.');
+        if (me.lang) bits.push('Video language: ' + me.lang + '.');
+        if (me.form) bits.push('Format: ' + me.form + '.');
+        if (me.freq) bits.push('Videos a week: ' + me.freq + '.');
         try {
           if (bits.length) localStorage.setItem(LS_PROFILE, bits.join(' '));
           else localStorage.removeItem(LS_PROFILE);
