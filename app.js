@@ -1935,16 +1935,31 @@
   (function buildStamp() {
     try {
       if (!window.fetch) return;
-      fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
-        return r.ok ? r.json() : null;
-      }).then(function (j) {
-        if (!j || !j.build) return;
-        var running = String(window.GUILD_BUILD || '');
-        if (running && j.build !== running && !sessionStorage.getItem('guild.reloaded.for')) {
+      /* A plain reload is not enough: index.html is served with max-age=600, so the
+         browser hands back the cached page and the old build stays on his phone for
+         ten minutes after every deploy. The stamp check navigates to a URL that has
+         never been cached, so the new build cannot be missed. */
+      function check() {
+        fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+          return r.ok ? r.json() : null;
+        }).then(function (j) {
+          if (!j || !j.build) return;
+          var running = String(window.GUILD_BUILD || '');
+          if (!running || j.build === running) return;
+          if (sessionStorage.getItem('guild.reloaded.for') === j.build) return;
           sessionStorage.setItem('guild.reloaded.for', j.build);
-          location.reload();
-        }
-      }).catch(function () {});
+          try {
+            location.replace(location.pathname + '?b=' + encodeURIComponent(j.build));
+          } catch (e) {
+            location.reload();
+          }
+        }).catch(function () {});
+      }
+      check();
+      /* he keeps the app open for hours: check again when he comes back to the tab */
+      document.addEventListener('visibilitychange', function () {
+        if (document.visibilityState === 'visible') check();
+      });
     } catch (e) {}
   })();
 
@@ -4851,7 +4866,10 @@
   function setupPWA() {
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        navigator.serviceWorker.register('./sw.js', { scope: './' }).catch(function () {});
+        navigator.serviceWorker.register('./sw.js', { scope: './' }).then(function (reg) {
+          /* ask for the new worker now instead of whenever the browser feels like it */
+          try { reg.update(); } catch (e) {}
+        }).catch(function () {});
       });
     }
     var btn = $('installBtn');
