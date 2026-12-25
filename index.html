@@ -9,13 +9,13 @@
 <title>Guild</title>
 <meta name="description" content="Guild — a small team that does the work. Everything runs in your browser.">
 <link rel="icon" href="anvil-v2.png">
-<link rel="manifest" href="manifest.webmanifest?v=369">
-<link rel="apple-touch-icon" href="apple-touch-icon-v2.png?v=369">
+<link rel="manifest" href="manifest.webmanifest?v=370">
+<link rel="apple-touch-icon" href="apple-touch-icon-v2.png?v=370">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Guild">
-<link rel="stylesheet" href="style.css?v=369">
-<link rel="stylesheet" href="light.css?v=369">
+<link rel="stylesheet" href="style.css?v=370">
+<link rel="stylesheet" href="light.css?v=370">
 </head>
 <body class="light locked" data-view="agents">
 <script>try{if(localStorage.getItem('guild.gate.v1')==='ok')document.body.classList.remove('locked');}catch(e){}</script>
@@ -23,7 +23,7 @@
 
 <div class="gate" id="gate">
   <div class="gatebox">
-    <img class="gateart" src="anvil-hi.webp?v=369" alt="">
+    <img class="gateart" src="anvil-hi.webp?v=370" alt="">
     <h1 class="gatetitle wordmark">Guild</h1>
     <input class="gateinput" id="gateCode" type="password" autocomplete="off" autocapitalize="none"
            spellcheck="false" placeholder="Code" aria-label="Access code">
@@ -185,7 +185,7 @@
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
   <div class="fbstage" id="fbStage">
-    <img id="fbImg" src="anvil-hi.webp?v=369" alt="">
+    <img id="fbImg" src="anvil-hi.webp?v=370" alt="">
   </div>
   <div class="emnow" id="emNow" aria-live="polite"></div>
   <div class="emrow" id="emRow" aria-label="Emotions"></div>
@@ -194,27 +194,40 @@
 <div class="welcome" id="welcome" hidden>
   <div class="wl-body">
     <p class="wl-mark">Guild</p>
-    <h1 class="wl-h">Tell me about you.</h1>
-    <p class="wl-lede">Once. Saved on this phone, never uploaded. Nothing asks for these again.</p>
-    <label class="wl-l" for="wName">Your name</label>
-    <input class="wl-in" id="wName" type="text" autocomplete="name" placeholder="Diviksh">
-    <label class="wl-l" for="wMail">Email</label>
-    <input class="wl-in" id="wMail" type="email" autocomplete="email" inputmode="email" placeholder="you@gmail.com">
-    <label class="wl-l" for="wWhat">What you do</label>
-    <input class="wl-in" id="wWhat" type="text" placeholder="student, creator, business, something else">
-    <label class="wl-l" for="wWhere">Do you post videos, and where</label>
-    <input class="wl-in" id="wWhere" type="text" placeholder="YouTube, Instagram, both, or no">
-    <label class="wl-l" for="wHandle">Channel or handle name</label>
-    <input class="wl-in" id="wHandle" type="text" placeholder="@yourhandle">
-    <label class="wl-l" for="wKind">What kind of videos you make</label>
-    <input class="wl-in" id="wKind" type="text" placeholder="faceless explainers, vlogs, edits">
-    <label class="wl-l" for="wLang">Video language</label>
-    <input class="wl-in" id="wLang" type="text" placeholder="Hindi, English, or both">
-    <label class="wl-l" for="wForm">Shorts, long form, or both</label>
-    <input class="wl-in" id="wForm" type="text" placeholder="both">
-    <label class="wl-l" for="wFreq">How many videos a week</label>
-    <input class="wl-in" id="wFreq" type="text" inputmode="numeric" placeholder="3">
-    <button class="wl-go" id="wGo" type="button">Start</button>
+    <div class="wl-page" data-page="1">
+      <h1 class="wl-h">Tell me about you.</h1>
+      <p class="wl-lede">Once. Saved on this phone, never uploaded.</p>
+      <label class="wl-l" for="wName">Your name</label>
+      <input class="wl-in" id="wName" type="text" autocomplete="name" placeholder="Diviksh">
+      <label class="wl-l" for="wMail">Email</label>
+      <input class="wl-in" id="wMail" type="email" autocomplete="email" inputmode="email" placeholder="you@gmail.com">
+      <label class="wl-l" for="wWhat">What you do</label>
+      <input class="wl-in" id="wWhat" type="text" placeholder="student, creator, business, something else">
+    </div>
+    <div class="wl-page" data-page="2" hidden>
+      <h1 class="wl-h">Your videos.</h1>
+      <p class="wl-lede">Where they go, and what they are.</p>
+      <label class="wl-l" for="wWhere">Do you post videos, and where</label>
+      <input class="wl-in" id="wWhere" type="text" placeholder="YouTube, Instagram, both, or no">
+      <label class="wl-l" for="wHandle">Channel or handle name</label>
+      <input class="wl-in" id="wHandle" type="text" placeholder="@yourhandle">
+      <label class="wl-l" for="wKind">What kind of videos you make</label>
+      <input class="wl-in" id="wKind" type="text" placeholder="faceless explainers, vlogs, edits">
+    </div>
+    <div class="wl-page" data-page="3" hidden>
+      <h1 class="wl-h">How you make them.</h1>
+      <p class="wl-lede">Last page.</p>
+      <label class="wl-l" for="wLang">Video language</label>
+      <input class="wl-in" id="wLang" type="text" placeholder="Hindi, English, or both">
+      <label class="wl-l" for="wForm">Shorts, long form, or both</label>
+      <input class="wl-in" id="wForm" type="text" placeholder="both">
+      <label class="wl-l" for="wFreq">How many videos a week</label>
+      <input class="wl-in" id="wFreq" type="text" inputmode="numeric" placeholder="3">
+    </div>
+    <div class="wl-nav">
+      <button class="wl-back" id="wBack" type="button" aria-label="Back" hidden>&#8592;</button>
+      <button class="wl-go" id="wNext" type="button">Next</button>
+    </div>
   </div>
 </div>
 
@@ -246,21 +259,21 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script>window.GUILD_BUILD = "v369";</script>
-<script src="vault.js?v=369"></script>
-<script src="voice.js?v=369"></script>
-<script src="app.js?v=369"></script>
-<script src="call.js?v=369"></script>
-<script src="ui.js?v=369"></script>
-<script src="edit.js?v=369"></script>
-<script src="presets.js?v=369"></script>
-<script src="effects.js?v=369"></script>
-<script src="render.js?v=369"></script>
-<script src="timeline.js?v=369"></script>
-<script src="react.js?v=369"></script>
+<script>window.GUILD_BUILD = "v370";</script>
+<script src="vault.js?v=370"></script>
+<script src="voice.js?v=370"></script>
+<script src="app.js?v=370"></script>
+<script src="call.js?v=370"></script>
+<script src="ui.js?v=370"></script>
+<script src="edit.js?v=370"></script>
+<script src="presets.js?v=370"></script>
+<script src="effects.js?v=370"></script>
+<script src="render.js?v=370"></script>
+<script src="timeline.js?v=370"></script>
+<script src="react.js?v=370"></script>
   <!-- a call that is still running has to be visible from anywhere in the app -->
   <div class="callbar" id="callBar" hidden>
-    <img id="callBarImg" src="anvil-hi.webp?v=369" alt="">
+    <img id="callBarImg" src="anvil-hi.webp?v=370" alt="">
     <span class="cbTxt"><b id="callBarWho">Anvil</b><i id="callBarTime">Call live</i></span>
     <button type="button" id="callBarBack">Wapas</button>
     <button type="button" class="cbEnd" id="callBarEnd" aria-label="End call">End</button>
