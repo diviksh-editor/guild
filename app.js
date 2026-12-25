@@ -2831,7 +2831,9 @@
 
       var tm = document.createElement('span'); tm.className = 'rtime'; tm.textContent = last ? clockOf(last.ts) : '';
 
-      row.appendChild(main); row.appendChild(tm);
+      /* the status pill moves to the right end of the row: with the face gone it was
+         stranded at the left, in front of the name, and it read like a stray label */
+      row.appendChild(main); row.appendChild(tm); row.appendChild(tag);
       row.addEventListener('click', function (ev) {
         var rf = ev.target && ev.target.closest ? ev.target.closest('.rface') : null;
         if (rf && window.GuildFaceOpen) { window.GuildFaceOpen(w.id, img); return; }
