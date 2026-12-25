@@ -3150,7 +3150,8 @@
     var ICON = {
       x: '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
       copy: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2.4" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M15.5 6.5V5.6A1.6 1.6 0 0 0 13.9 4H5.6A1.6 1.6 0 0 0 4 5.6v8.3A1.6 1.6 0 0 0 5.6 15.5h.9" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
-      fwd: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M4 12h13M12 6.5 18 12l-6 5.5" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+      /* the share glyph, not an arrow: three dots joined by two lines */
+      fwd: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M8.1 10.6 15.9 6.4M8.1 13.4l7.8 4.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/><circle cx="5.6" cy="12" r="2.2" fill="currentColor"/><circle cx="18.4" cy="5.6" r="2.2" fill="currentColor"/><circle cx="18.4" cy="18.4" r="2.2" fill="currentColor"/></svg>',
       del: '<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M5 7h14M10 7V5.4A1.4 1.4 0 0 1 11.4 4h1.2A1.4 1.4 0 0 1 14 5.4V7M7.5 7l.8 11.2A1.7 1.7 0 0 0 10 19.8h4a1.7 1.7 0 0 0 1.7-1.6L16.5 7" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>'
     };
     function act(icon, label, fn, cls) {
@@ -3477,17 +3478,8 @@
       var lbl = document.createElement('div');
       lbl.className = 'lbl';
       lbl.textContent = rec.kind === 'steps' ? deskWho() : threadLabel(rec.label);
-      /* the mascot goes in first, then the label: inserting before a node that
-         is not in the tree yet threw and took the whole message with it */
-      var aid = agentIdOf(rec.label);
-      if (aid) {
-        var av = document.createElement('img');
-        av.className = 'mav';
-        av.src = aid + '-512.webp?v=1';
-        av.alt = '';
-        av.addEventListener('error', function () { if (av.parentNode) av.parentNode.removeChild(av); });
-        wrap.appendChild(av);
-      }
+      /* His instruction, 25 Dec 9:43am: the robot face beside the agent name goes.
+         The name above the message is enough, and nothing replaces it. */
       wrap.appendChild(lbl);
     }
     if (rec.kind === 'steps' && rec.steps) {
