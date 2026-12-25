@@ -4233,6 +4233,21 @@
      run came back empty (26 Dec). This marks the tap the harness is standing in for;
      it changes nothing for a real finger. */
   window.GuildTestGesture = function () { lastGestureAt = Date.now(); };
+  /* the audit harness needs each case to start from an empty thread. The thread is stored
+     (in the vault), so a reload does not clear it and cases kept inheriting the one before
+     (found 26 Dec). This empties the current thread and leaves everything else alone. */
+  window.GuildTestReset = function () {
+    try {
+      state.threads = {};
+      state.messages = [];
+      state.offer = '';
+      state.lastQ = '';
+      if (state.desk) { state.threads[state.desk] = []; }
+      saveThreads();
+      renderChat();
+      return true;
+    } catch (e) { return false; }
+  };
 
   function lastReplyText() {
     var nodes = document.querySelectorAll('.msg');
