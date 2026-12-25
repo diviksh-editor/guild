@@ -4816,6 +4816,16 @@
       state.offer = '';
     }
     var intent = F.detectIntent(text);
+    /* A new job typed while a question is open is a NEW request, never the answer to
+       the question. Driven 25 Dec: "make the video now" became the script's topic.
+       The job is held, the question is asked again, and the held job runs once the
+       answer lands. */
+    if (state.lastQ && intent !== 'script' && intent !== 'topics' && F.isNewRequest && F.isNewRequest(text)) {
+      state.pendingJob = text;
+      addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+        text: 'Got it - one thing first. ' + F.question(state.lastQ) });
+      return { handled: true };
+    }
     if (intent === 'topics') { makeTopics(text); return { handled: true }; }
     if (intent !== 'script') return { handled: false };
     state.slots = F.fill(state.slots, text);
@@ -4826,6 +4836,15 @@
       return { handled: true };
     }
     state.lastQ = '';
+    /* the held job runs now that the answer has landed: a video request goes to the
+       video, not back to the script it was typed over */
+    if (state.pendingJob) {
+      var held = state.pendingJob;
+      state.pendingJob = '';
+      if (/\b(video|reel)\b/i.test(held) && !/\bscript\b/i.test(held)) {
+        return { handled: false, job: 'make the video for: ' + F.jobText(state.slots) };
+      }
+    }
     return { handled: false, job: F.jobText(state.slots) };
   }
 
