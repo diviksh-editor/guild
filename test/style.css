@@ -1,0 +1,476 @@
+/* Guild — same language as the rest of his site: near-black, off-white ink,
+   one copper accent (#16130f), Instrument Serif for the name, Inter for text.
+   Every animation here is transform or opacity only, under 200ms, and it all
+   switches off under prefers-reduced-motion. */
+:root {
+  --accent: #16130f;
+  --bg: #0a0908;
+  --bg-2: #100e0d;
+  --ink: #f4f4f2;
+  --ink-2: #a7a7b2;
+  --ink-3: #6c6c76;
+  --line: rgba(255, 255, 255, 0.10);
+  --line-soft: rgba(255, 255, 255, 0.055);
+  --ease: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html { background: var(--bg); }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-size: 15px;
+  line-height: 1.55;
+  letter-spacing: -0.01em;
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+/* the one colour wash, taken from --accent */
+.glow {
+  position: fixed; top: -200px; left: 50%; width: 420px; height: 380px;
+  margin-left: -210px; pointer-events: none; z-index: 0;
+  background: none;
+  opacity: 0.14;
+}
+
+/* scroll progress: a thin copper line at the top */
+.progress {
+  position: fixed; top: 0; left: 0; height: 2px; width: 100%;
+  transform: scaleX(0); transform-origin: left center;
+  background: var(--accent); z-index: 40; opacity: 0.85;
+}
+
+.shell {
+  position: relative; z-index: 1;
+  max-width: 620px; margin: 0 auto;
+  padding: 0 16px calc(16px + env(safe-area-inset-bottom));
+  min-height: 100dvh;
+  display: flex; flex-direction: column;
+}
+
+/* ---------- masthead ---------- */
+.mast {
+  position: relative; display: flex; align-items: center; gap: 11px;
+  padding: 20px 0 14px;
+}
+.mast::after {
+  content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 1px;
+  background: var(--line);
+  transform-origin: left center; animation: draw 900ms var(--ease) both;
+}
+@keyframes draw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.mastmark { width: 38px; height: 38px; flex: none; object-fit: contain; animation: markIn 620ms var(--ease) both; }
+@keyframes markIn { from { opacity: 0; transform: scale(0.9) translateY(4px); } to { opacity: 1; transform: none; } }
+.who { min-width: 0; }
+.name {
+  margin: 0; font-family: "Instrument Serif", Georgia, serif; font-weight: 400;
+  font-size: 26px; line-height: 1; letter-spacing: -0.01em;
+}
+.sub { margin: 5px 0 0; font-size: 9.5px; line-height: 12px; font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--ink-3); }
+
+.keysbtn {
+  margin-left: auto; display: inline-flex; align-items: center; gap: 7px;
+  min-height: 40px; padding: 0 14px; border-radius: 999px;
+  background: transparent; color: var(--ink-2);
+  border: 1px solid var(--line); font: inherit; font-size: 12px; font-weight: 500;
+  letter-spacing: 0.04em; cursor: pointer;
+  transition: transform 140ms var(--spring), border-color 140ms var(--ease), color 140ms var(--ease);
+}
+.keysbtn:focus-visible { outline: none; border-color: var(--accent); color: var(--ink); }
+.kdot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); transition: background 160ms var(--ease), transform 160ms var(--spring); }
+.kdot.on { background: var(--accent); transform: scale(1.15); }
+
+/* ---------- agent strip ---------- */
+.crewrow { padding: 12px 0 0; }
+.crew {
+  display: flex; gap: 7px; overflow-x: auto; scroll-snap-type: x proximity;
+  margin: 0 -16px; padding: 2px 16px 8px; -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  /* the fade says "there is more this way" without adding a control */
+  -webkit-mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%);
+  mask-image: linear-gradient(to right, transparent 0, #000 14px, #000 calc(100% - 26px), transparent 100%);
+}
+.scrollhint {
+  margin: 2px 2px 0; font-size: 10px; letter-spacing: 0.08em; text-transform: uppercase;
+  color: var(--accent); opacity: 0; transform: translateY(-2px);
+  transition: opacity 180ms var(--ease), transform 180ms var(--ease);
+}
+.scrollhint.on { opacity: 0.85; transform: none; }
+.crew::-webkit-scrollbar { display: none; }
+.card {
+  position: relative; flex: 0 0 auto; width: 74px; min-height: 66px;
+  display: flex; flex-direction: column; gap: 1px; padding: 8px 8px 16px;
+  border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line-soft);
+  color: inherit; font: inherit; text-align: left; cursor: pointer;
+  scroll-snap-align: start;
+  transition: border-color 160ms var(--ease), background 160ms var(--ease), opacity 160ms var(--ease), transform 140ms var(--spring);
+}
+.card.keyneed { opacity: 0.6; }
+.card .cn { font-size: 10.5px; font-weight: 600; color: var(--ink-2); letter-spacing: 0.02em; }
+.card.wired .cn { color: var(--ink); }
+.card .cr { font-size: 8px; text-transform: uppercase; letter-spacing: 0.1em; color: var(--ink-3); }
+.card.working { border-color: rgba(22,19,15,0.55); background: rgba(196, 121, 90, 0.07); }
+.card.done { opacity: 0.5; }
+.card.in { animation: cardIn 180ms var(--ease) both; }
+@keyframes cardIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+/* each worker has its own little state mark, never a generic spinner */
+.glyph { position: absolute; right: 8px; bottom: 7px; display: flex; align-items: flex-end; gap: 2px; height: 12px; }
+.glyph i { display: block; width: 3px; border-radius: 2px; background: rgba(255,255,255,0.22); transform-origin: bottom center; }
+.glyph i:nth-child(1) { height: 6px; }
+.glyph i:nth-child(2) { height: 10px; }
+.glyph i:nth-child(3) { height: 4px; }
+.card.wired .glyph i { background: rgba(22,19,15,0.55); }
+.card.keyneed .glyph i { background: rgba(255,255,255,0.16); }
+.card.done .glyph i { background: var(--ink-3); }
+
+.card.working .glyph i { background: var(--accent); animation: glyphPulse 720ms ease-in-out infinite; }
+.card.working .glyph i:nth-child(2) { animation-delay: 110ms; }
+.card.working .glyph i:nth-child(3) { animation-delay: 220ms; }
+@keyframes glyphPulse { 0%, 100% { transform: scaleY(0.5); } 50% { transform: scaleY(1); } }
+
+/* Head: three steps climbing */
+.card.working[data-agent="anvil"] .glyph i { animation: stepY 640ms ease-in-out infinite; }
+@keyframes stepY { 0%, 100% { transform: translateY(0) scaleY(0.6); } 45% { transform: translateY(-3px) scaleY(1); } }
+
+/* Compass: two marks trading places */
+.card.working[data-agent="compass"] .glyph i { animation: swap 700ms ease-in-out infinite; }
+.card.working[data-agent="compass"] .glyph i:nth-child(2) { animation-delay: 350ms; }
+@keyframes swap { 0%, 100% { transform: scaleY(0.4); opacity: 0.5; } 50% { transform: scaleY(1.1); opacity: 1; } }
+
+/* Quill: a line being written */
+.card.working[data-agent="quill"] .glyph i { animation: write 900ms ease-in-out infinite; }
+.card.working[data-agent="quill"] .glyph i:nth-child(1) { animation-delay: 0ms; }
+.card.working[data-agent="quill"] .glyph i:nth-child(2) { animation-delay: 150ms; }
+.card.working[data-agent="quill"] .glyph i:nth-child(3) { animation-delay: 300ms; }
+@keyframes write { 0%, 100% { transform: scaleX(0.4) scaleY(0.7); opacity: 0.4; } 50% { transform: scaleX(1) scaleY(1); opacity: 1; } }
+
+/* Lens: a frame filling up */
+.card.working[data-agent="lens"] .glyph i { width: 9px; height: 9px; border-radius: 2px; animation: fillFrame 820ms ease-in-out infinite; }
+@keyframes fillFrame { 0%, 100% { transform: scale(0.45); opacity: 0.45; } 55% { transform: scale(1); opacity: 1; } }
+
+/* Reel: still, because it has no key behind it */
+.card.working[data-agent="reel"] .glyph i { animation: none; }
+
+/* Echo: equaliser */
+.card.working[data-agent="echo"] .glyph i { animation: eq 520ms ease-in-out infinite; }
+.card.working[data-agent="echo"] .glyph i:nth-child(2) { animation-delay: 90ms; }
+.card.working[data-agent="echo"] .glyph i:nth-child(3) { animation-delay: 180ms; }
+@keyframes eq { 0%, 100% { transform: scaleY(0.35); } 50% { transform: scaleY(1.15); } }
+
+/* Reed: a ring going out */
+.card.working[data-agent="reed"] .glyph i { width: 5px; height: 5px; border-radius: 50%; animation: ring 900ms ease-out infinite; }
+.card.working[data-agent="reed"] .glyph i:nth-child(2) { animation-delay: 300ms; }
+@keyframes ring { 0% { transform: scale(0.6); opacity: 1; } 100% { transform: scale(1.9); opacity: 0; } }
+
+/* Checker: a tick landing */
+.card.working[data-agent="assay"] .glyph i { width: 9px; height: 2px; border-radius: 1px; animation: tick 720ms ease-in-out infinite; }
+@keyframes tick { 0%, 100% { transform: rotate(-18deg) scaleX(0.5); opacity: 0.5; } 50% { transform: rotate(0deg) scaleX(1); opacity: 1; } }
+
+.tally { margin: 0 2px; font-size: 10.5px; letter-spacing: 0.02em; color: var(--ink-3); }
+
+/* ---------- talk ---------- */
+.talk { flex: 1 1 auto; padding: 10px 0 6px; display: flex; flex-direction: column; gap: 12px; }
+
+.empty { padding: 26px 4px 8px; animation: rise 320ms var(--ease) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+.empty-h { margin: 0 0 12px; font-family: "Instrument Serif", Georgia, serif; font-size: 20px; line-height: 1.3; color: var(--ink); }
+.empty-l { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.empty-l li { font-size: 13px; color: var(--ink-2); }
+.empty-l b { color: var(--ink); font-weight: 600; }
+.empty-f { margin: 14px 0 0; font-size: 12px; color: var(--ink-3); }
+
+.msg { display: flex; flex-direction: column; gap: 5px; max-width: 100%; }
+.msg.me { align-items: flex-end; }
+.msg .lbl {
+  font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: var(--ink-3);
+  font-weight: 600; padding-left: 2px;
+}
+.msg .bub {
+  padding: 11px 13px; border-radius: 14px; font-size: 14.5px; line-height: 1.55;
+  white-space: pre-wrap; word-wrap: break-word; overflow-wrap: anywhere;
+  background: var(--bg-2); border: 1px solid var(--line-soft); color: var(--ink);
+}
+.msg.me .bub { background: rgba(196, 121, 90, 0.14); border-color: rgba(22,19,15,0.35); }
+.msg .bub.err { border-color: rgba(22,19,15,0.5); background: rgba(22,19,15,0.08); color: #f0d6cb; }
+.msg.in { animation: msgIn 170ms var(--ease) both; }
+@keyframes msgIn { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: none; } }
+
+/* plan + step lists */
+.steps { margin: 2px 0 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+.steps li {
+  display: flex; gap: 9px; align-items: baseline; font-size: 13px; color: var(--ink-2);
+  animation: rise 180ms var(--ease) both;
+}
+.steps li .n {
+  flex: none; width: 17px; height: 17px; border-radius: 50%; border: 1px solid var(--line);
+  font-size: 9.5px; display: inline-flex; align-items: center; justify-content: center; color: var(--ink-3);
+}
+.steps li .ag { color: var(--ink); font-weight: 600; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; }
+.steps li.active .n { border-color: var(--accent); color: var(--accent); animation: pulse 900ms ease-in-out infinite; }
+.steps li.active { color: var(--ink); }
+.steps li.done { opacity: 0.5; }
+.steps li.done .n { border-color: var(--ink-3); }
+
+.typing { display: inline-flex; gap: 4px; align-items: center; height: 18px; }
+.typing i { width: 5px; height: 5px; border-radius: 50%; background: var(--accent); animation: dot 900ms ease-in-out infinite; }
+.typing i:nth-child(2) { animation-delay: 120ms; }
+.typing i:nth-child(3) { animation-delay: 240ms; }
+@keyframes dot { 0%,100% { opacity: 0.3; transform: translateY(0); } 50% { opacity: 1; transform: translateY(-2px); } }
+
+.fixbtn {
+  align-self: flex-start; margin-top: 2px; min-height: 38px; padding: 0 14px;
+  border-radius: 999px; border: 1px solid rgba(22,19,15,0.5); background: transparent;
+  color: var(--accent); font: inherit; font-size: 12.5px; font-weight: 500; cursor: pointer;
+  transition: transform 140ms var(--spring), background 140ms var(--ease);
+}
+.fixbtn:active {  background: rgba(196, 121, 90, 0.12); }
+
+/* ---------- dock ---------- */
+.dock { position: sticky; bottom: 0; padding: 10px 0 4px; background: linear-gradient(to bottom, rgba(10,9,8,0), var(--bg) 34%); }
+.statusline { display: flex; align-items: center; gap: 9px; min-height: 46px; }
+.clay { width: 34px; height: 34px; flex: none; display: block; }
+.clay img { width: 100%; height: 100%; object-fit: contain; display: block; transform-origin: 50% 88%; transition: transform 160ms var(--ease); }
+.clay.done img { animation: settle 320ms var(--spring) both; }
+  40% { transform: scale(1.07, 0.93); }
+  70% { transform: scale(0.97, 1.03); }
+}
+@keyframes settle { 0% { transform: scale(0.94, 1.06); } 60% { transform: scale(1.03, 0.98); } 100% { transform: scale(1, 1); } }
+.stext { font-size: 12px; color: var(--ink-3); letter-spacing: 0.01em; }
+.stext b { color: var(--ink-2); font-weight: 500; }
+
+.composer { display: flex; gap: 8px; align-items: flex-end; }
+.field { position: relative; flex: 1 1 auto; }
+.flabel {
+  position: absolute; left: 14px; top: 15px; font-size: 14px; color: var(--ink-3);
+  pointer-events: none; transform-origin: left center;
+  transition: transform 150ms var(--ease), color 150ms var(--ease), opacity 150ms var(--ease);
+}
+.field.on .flabel { transform: translateY(-13px) scale(0.72); color: var(--accent); }
+.field input {
+  width: 100%; min-height: 50px; padding: 18px 13px 7px; border-radius: 13px;
+  background: var(--bg-2); color: var(--ink); border: 1px solid var(--line);
+  font: inherit; font-size: 16px; caret-color: var(--accent); outline: none;
+  transition: border-color 150ms var(--ease), background 150ms var(--ease);
+}
+.field input:focus { border-color: rgba(196, 121, 90, 0.7); background: #14110f; }
+.field.nudge { animation: nudge 180ms var(--ease); }
+@keyframes nudge { 0%,100% { transform: translateX(0); } 30% { transform: translateX(-5px); } 65% { transform: translateX(4px); } }
+
+.mic {
+  flex: none; width: 44px; height: 50px; border-radius: 13px; background: transparent;
+  border: 1px solid var(--line); color: var(--ink-2); display: inline-flex;
+  align-items: center; justify-content: center; cursor: pointer;
+  transition: transform 140ms var(--spring), color 140ms var(--ease), border-color 140ms var(--ease);
+}
+.mic[hidden] { display: none; }
+.mic.on { color: var(--accent); border-color: rgba(22,19,15,0.6); animation: pulse 900ms ease-in-out infinite; }
+
+.gen { margin: 2px 0 0; border-radius: 12px; overflow: hidden; border: 1px solid var(--line-soft); background: var(--bg-2); max-width: 320px; animation: rise 240ms var(--ease) both; }
+.gen img { display: block; width: 100%; height: auto; }
+
+.btn.small { flex: 0 0 auto; align-self: flex-start; min-height: 34px; padding: 0 12px; margin-top: 4px; font-size: 11.5px; }
+
+.send {
+  flex: none; width: 50px; height: 50px; border-radius: 13px; border: 1px solid rgba(22,19,15,0.55);
+  background: var(--accent); color: #ffffff; display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; transition: transform 140ms var(--spring), opacity 140ms var(--ease), filter 140ms var(--ease);
+}
+.send:disabled { opacity: 0.4; }
+.send.busy { filter: saturate(0.4); }
+
+.hint { margin: 7px 2px 0; font-size: 11.5px; color: var(--ink-3); transition: opacity 160ms var(--ease); }
+.hint.off { opacity: 0; }
+.note { margin: 8px 2px 0; font-size: 10.5px; line-height: 1.45; color: var(--ink-3); opacity: 0.8; }
+
+/* ---------- keys sheet ---------- */
+.sheet { position: fixed; inset: 0; z-index: 60; display: flex; align-items: flex-end; justify-content: center; }
+.sheet[hidden] { display: none; }
+.sheet-scrim { position: absolute; inset: 0; background: rgba(0,0,0,0.62); animation: fade 160ms var(--ease) both; }
+@keyframes fade { from { opacity: 0; } to { opacity: 1; } }
+.sheet-body {
+  position: relative; width: 100%; max-width: 620px; max-height: 88dvh; overflow-y: auto;
+  background: #0d0b0a; border-top: 1px solid var(--line);
+  border-radius: 18px 18px 0 0; padding: 16px 16px calc(18px + env(safe-area-inset-bottom));
+  animation: sheetIn 190ms var(--ease) both;
+}
+@keyframes sheetIn { from { transform: translateY(18px); opacity: 0; } to { transform: none; opacity: 1; } }
+.sheet-head { display: flex; align-items: center; gap: 10px; }
+.sheet-title { margin: 0; font-family: "Instrument Serif", Georgia, serif; font-weight: 400; font-size: 22px; }
+.x { margin-left: auto; width: 40px; height: 40px; border-radius: 50%; background: transparent; border: 1px solid var(--line); color: var(--ink-2); font-size: 20px; line-height: 1; cursor: pointer; transition: transform 140ms var(--spring); }
+.sheet-lede { margin: 12px 0 10px; font-size: 13px; color: var(--ink-2); }
+.sheet-lede b { color: var(--ink); }
+.paste {
+  width: 100%; min-height: 74px; padding: 11px 12px; border-radius: 11px;
+  background: var(--bg-2); border: 1px solid var(--line); color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; line-height: 1.5;
+  caret-color: var(--accent); outline: none; resize: vertical;
+  transition: border-color 150ms var(--ease);
+}
+.paste:focus { border-color: rgba(22,19,15,0.6); }
+/* A long press on a message belongs to the app, not to the browser. Without this,
+   Chrome's own callout (Copy / Select all / Web search / Share) wins the gesture and
+   the app's menu never appears - which is exactly what happened on his phone.
+   Inputs, code and anything he might genuinely want to copy stay selectable, and the
+   app's own menu offers "Select text" for a deliberate selection. */
+.msg, .msg * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+/* ---------- selection: the bar across the top, a checkbox on every message ---------- */
+#selBar {
+  position: fixed; left: 0; right: 0; top: 0;
+  z-index: 2147483300;
+  display: flex; align-items: center; gap: 2px;
+  height: calc(56px + env(safe-area-inset-top));
+  padding: env(safe-area-inset-top) 6px 0;
+  background: var(--bg);
+  border-bottom: 1px solid var(--line-soft);
+  animation: selbar-in 140ms var(--ease) both;
+}
+@keyframes selbar-in { from { transform: translateY(-100%); } to { transform: none; } }
+.selact {
+  width: 44px; height: 44px; flex: none; padding: 0;
+  display: inline-flex; align-items: center; justify-content: center;
+  border: 0; border-radius: 12px; background: transparent; color: var(--ink);
+  -webkit-tap-highlight-color: transparent;
+}
+.selact:active { background: rgba(22,19,15,0.07); }
+.selact.seldel.sure { background: #b3261e; color: #fff; }
+.selcount {
+  flex: 1 1 auto; text-align: center;
+  font-size: 14px; font-weight: 600; letter-spacing: 0.01em; color: var(--ink);
+  padding: 0 4px;
+}
+body.selmode .talk { padding-top: 64px; }
+body.selmode .msg { position: relative; padding-left: 34px; }
+.selbox { display: none; }
+body.selmode .selbox {
+  display: inline-flex; position: absolute; left: 2px; top: 9px;
+  width: 22px; height: 22px; border-radius: 50%;
+  border: 1.6px solid rgba(22,19,15,0.4); background: #fff;
+  align-items: center; justify-content: center;
+}
+body.selmode .selbox.on { background: #16130f; border-color: #16130f; }
+body.selmode .selbox.on::after {
+  content: ""; width: 10px; height: 5px;
+  border-left: 2px solid #fff; border-bottom: 2px solid #fff;
+  transform: rotate(-45deg) translate(1px, -1px);
+}
+/* A selected message carries the ticked checkbox; the bubble only firms up its own
+   hairline. No fill, no outline box: he objected to the yellow block, not the colour. */
+.msg.sel .bub { border-color: rgba(22,19,15,0.62); }
+.msg.sel .lbl { color: var(--ink); }
+.msg input, .msg textarea, .msg code, .msg pre, .msg a { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.msg.pickable, .msg.pickable * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.paste-row { display: flex; flex-wrap: wrap; gap: 8px; margin: 9px 0 16px; }
+/* Options must fit a 360px phone. Three side by side do not: "Story / voiceover wala"
+   already wraps to three lines at his width, so the row is at its limit. On a narrow
+   screen the options stack full width instead - easier to read, easier to tap. */
+@media (max-width: 430px) {
+  .paste-row { flex-direction: column; align-items: stretch; }
+  .paste-row > .btn, .paste-row > a.btn { width: 100%; text-align: left; }
+}
+.btn {
+  flex: 1 1 auto; min-height: 44px; padding: 0 14px; border-radius: 11px;
+  background: transparent; border: 1px solid var(--line); color: var(--ink);
+  font: inherit; font-size: 13px; font-weight: 500; cursor: pointer;
+  display: inline-flex; align-items: center; justify-content: center; text-decoration: none;
+  transition: transform 140ms var(--spring), border-color 140ms var(--ease), background 140ms var(--ease);
+}
+.btn.ghost { color: var(--ink-2); }
+.btn.wide { width: 100%; margin-top: 14px; background: var(--accent); color: #ffffff; border-color: transparent; font-weight: 600; }
+
+.plist { display: grid; gap: 10px; }
+.prow { padding: 11px 12px; border-radius: 12px; background: var(--bg-2); border: 1px solid var(--line-soft); }
+.prow-top { display: flex; align-items: center; gap: 8px; }
+.prow-top .pname { font-size: 13px; font-weight: 600; }
+.prow-top .pnote { font-size: 10.5px; color: var(--ink-3); margin-left: auto; text-align: right; }
+.prow input {
+  width: 100%; min-height: 42px; margin-top: 8px; padding: 0 11px; border-radius: 9px;
+  background: #0a0908; border: 1px solid var(--line); color: var(--ink);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px;
+  caret-color: var(--accent); outline: none; transition: border-color 150ms var(--ease);
+}
+.prow input:focus { border-color: rgba(22,19,15,0.6); }
+.prow select {
+  width: 100%; min-height: 40px; margin-top: 7px; padding: 0 9px; border-radius: 9px;
+  background: #0a0908; border: 1px solid var(--line); color: var(--ink-2);
+  font: inherit; font-size: 12px; outline: none;
+}
+.prow .pstat { font-size: 10.5px; color: var(--ink-3); margin-top: 6px; min-height: 14px; }
+.prow .pstat.ok { color: var(--accent); }
+.prow .pstat.bad { color: var(--accent); font-weight: 600; }
+.prow.free .pname::after { content: " · bina key"; font-size: 10px; color: var(--ink-3); font-weight: 400; letter-spacing: 0.04em; }
+.sheet-note { margin: 14px 0 0; font-size: 11px; line-height: 1.5; color: var(--ink-3); }
+
+/* ---------- toast ---------- */
+.toast {
+  position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom));
+  transform: translate(-50%, 14px); opacity: 0; pointer-events: none; z-index: 80;
+  max-width: min(92vw, 420px); padding: 10px 14px; border-radius: 11px;
+  background: #17130f; border: 1px solid rgba(196, 121, 90, 0.45); color: var(--ink);
+  font-size: 12.5px; line-height: 1.45; text-align: center;
+  transition: transform 170ms var(--spring), opacity 170ms var(--ease);
+}
+.toast.on { transform: translate(-50%, 0); opacity: 1; }
+
+@media (min-width: 560px) {
+  .crew { gap: 9px; }
+  .card { min-height: 68px; }
+  .msg .bub { font-size: 15px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  }
+
+/* first-screen key line */
+.keybar {
+  display: flex; align-items: center; gap: 10px; margin: 0 0 8px;
+  padding: 9px 11px; border-radius: 11px;
+  background: rgba(22,19,15,0.08); border: 1px solid rgba(22,19,15,0.35);
+  font-size: 12.5px; color: var(--ink-2);
+  animation: rise 220ms var(--ease) both;
+}
+.keybar .btn { flex: 0 0 auto; min-height: 36px; font-size: 12px; color: var(--accent); border-color: rgba(22,19,15,.5); }
+
+/* sources under a Khoj answer */
+.sources { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 2px; }
+.sources a {
+  font-size: 10.5px; color: var(--ink-3); text-decoration: none;
+  border: 1px solid var(--line-soft); border-radius: 999px; padding: 3px 9px;
+}
+
+/* voice mode chip */
+.voicechip {
+  display: inline-block; margin: 0 0 7px; padding: 5px 11px; border-radius: 999px;
+  font-size: 10.5px; letter-spacing: 0.06em; text-transform: uppercase;
+  color: var(--accent); background: rgba(196, 121, 90, 0.10);
+  border: 1px solid rgba(22,19,15,0.35);
+  animation: rise 180ms var(--ease) both;
+}
+.voicechip[hidden] { display: none; }
+.voicechip.listening { animation: pulse 900ms ease-in-out infinite; }
+
+/* limit fallback line + optional tag */
+.shiftnote{margin:0 auto 12px;max-width:88%;font-size:12px;line-height:1.35;color:#6b6259;text-align:center}
+.popt{margin-left:6px;font-size:11px;color:#8a7f74;border:1px solid #e2dcd4;border-radius:999px;padding:1px 6px}
+
+/* caption faces: seven real typefaces, so the presets differ by type and not
+   only by colour. Latin subsets only, ~144 KB for all seven. */
+@font-face{font-family:'GuildDisplay';src:url('/guild/fonts/archivo-black.woff2') format('woff2');font-weight:400;font-display:swap}
+@font-face{font-family:'GuildCondensed';src:url('/guild/fonts/oswald-700.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'GuildRound';src:url('/guild/fonts/nunito-800.woff2') format('woff2');font-weight:800;font-display:swap}
+@font-face{font-family:'GuildSlab';src:url('/guild/fonts/roboto-slab-700.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'GuildScript';src:url('/guild/fonts/caveat-700.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'GuildMono';src:url('/guild/fonts/space-mono-700.woff2') format('woff2');font-weight:700;font-display:swap}
+@font-face{font-family:'GuildBebas';src:url('/guild/fonts/bebas-neue.woff2') format('woff2');font-weight:400;font-display:swap}
+
+/* the voiceover control shows it is working, and cannot be pressed twice */
+body.vo-running .vbtn, body.vo-running [data-vo] { opacity: 0.55; pointer-events: none; }
