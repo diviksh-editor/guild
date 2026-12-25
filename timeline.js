@@ -695,7 +695,7 @@
          only on the png/image layers, so the controls appear where they work */
       var isOverlay = (trackId === 'image' || trackId === 'png');
       var rotRow = el('div', 'tlseg');
-      rotRow.hidden = !isOverlay;
+      if (!isOverlay) rotRow.style.display = 'none';
       var rotNow = Math.round(+b.rot || 0);
       var rotLbl = el('button', 'tlmini', 'Rotate ' + rotNow + '°');
       rotLbl.type = 'button';
@@ -710,7 +710,7 @@
       box.appendChild(rotRow);
 
       var lookRow = el('div', 'tlseg');
-      lookRow.hidden = !isOverlay;
+      if (!isOverlay) lookRow.style.display = 'none';
       var brd = el('button', b.border ? 'on' : '', 'Border');
       brd.type = 'button';
       brd.addEventListener('click', function () {
