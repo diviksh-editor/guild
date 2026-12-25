@@ -4464,6 +4464,7 @@
       for (var hi = hist.length - 1; hi >= 0; hi--) {
         var hm = hist[hi];
         if (!hm || !hm.text) continue;
+        if (hm.who !== 'me') continue;   /* never read the app's own question as his answer */
         var hp = scriptAskParts(hm.text);
         if (!s.topic && hp.topic) s.topic = hp.topic;
         if (!s.lang && hp.lang) s.lang = hp.lang;
@@ -4587,6 +4588,7 @@
     for (var i = hist.length - 1; i >= 0; i--) {
       var m = hist[i];
       if (!m || !m.text || m.image) continue;
+      if (m.who !== 'me') continue;   /* the app's own question is not his answer */
       var p = reelParse(m.text);
       Object.keys(p).forEach(function (k) { if (!a[k]) a[k] = p[k]; });
     }
