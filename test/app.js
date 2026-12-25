@@ -4895,7 +4895,19 @@
        25 Dec: a bare "English" started a run while the topic was still missing, because
        the answer fell through to the older path. */
     if (state.lastQ && intent !== 'script') {
+      var beforeSlots = JSON.stringify(state.slots || {});
       state.slots = F.fill(state.slots, text);
+      /* If the line filled nothing it was not an answer. Repeating the same question at
+         every unrelated line is a loop (driven 25 Dec: "thanks", "kya kar sakte ho" and
+         even "make a picture of a cat" all got "Which language - Hindi or English?").
+         A question or a courtesy gets one helpful line instead. */
+      if (JSON.stringify(state.slots) === beforeSlots
+          && (/\?\s*$/.test(text) || /^(what|how|why|when|who|kya|kaise|kyun|can|could|do|does)\b/i.test(text)
+              || /^(thanks|thank you|thx|ok|okay|cool|hmm|nice)\b/i.test(text))) {
+        addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+          text: 'I can make a script, a video, a thumbnail or captions. ' + F.question(state.lastQ) });
+        return { handled: true };
+      }
       var missA = F.missing(state.slots);
       if (missA) {
         state.lastQ = missA;
@@ -4967,7 +4979,13 @@
         var lj = readJSON('guild.lastjob.v1', null);
         if (lj && lj.job && (Date.now() - (lj.at || 0)) < 3600000) {
           job = lj.job;
-          addMsg({ who: 'guild', label: wname(state.desk || 'anvil'), noVoice: true, text: 'Running it again from the top: ' + String(job).slice(0, 120) });
+          /* never quote a job whose slots were blank (same fault as the interrupted line) */
+          if (!/:\s*\./.test(String(job)) && String(job).replace(/[^a-z0-9]/gi, '').length >= 8) {
+            addMsg({ who: 'guild', label: wname(state.desk || 'anvil'), noVoice: true, text: 'Running it again from the top: ' + String(job).slice(0, 120) });
+          } else {
+            addMsg({ who: 'guild', label: wname(state.desk || 'anvil'), noVoice: true, text: 'There is nothing saved to run again. Tell me what to make and I will start.' });
+            return;
+          }
         }
       }
     } catch (e) {}
