@@ -4667,6 +4667,17 @@
   }
 
   function startRun(job) {
+    /* "continue" runs the last job again, because that is exactly what the app
+       tells him to say after a run was interrupted */
+    try {
+      if (/^\s*(continue|carry on|aage karo|aage badho|phir se (karo|chalao)|run it again|try again)\s*[.!]?\s*$/i.test(String(job || ''))) {
+        var lj = readJSON('guild.lastjob.v1', null);
+        if (lj && lj.job && (Date.now() - (lj.at || 0)) < 3600000) {
+          job = lj.job;
+          addMsg({ who: 'guild', label: wname(state.desk || 'anvil'), noVoice: true, text: 'Running it again from the top: ' + String(job).slice(0, 120) });
+        }
+      }
+    } catch (e) {}
     window.GuildLastJob = String(job || '');
     /* A picture asked for in the thread is MADE, by the image desk, and the
        picture itself is what he gets. A prompt to paste into another site is not
@@ -4877,7 +4888,12 @@
          open instead of pretending. */
       var JOBKEY = 'guild.job.v1';
       try { writeJSON(JOBKEY, { desk: state.desk, job: job, at: Date.now(), who: who }); } catch (e) {}
-      var clearJob = function () { try { localStorage.removeItem(JOBKEY); } catch (e) {} };
+      /* the last job is kept so "continue" has something to continue: the line the
+         app posts after an interrupted run tells him to say it, so it has to work */
+      var clearJob = function () {
+        try { localStorage.removeItem(JOBKEY); } catch (e) {}
+        try { writeJSON('guild.lastjob.v1', { job: job, desk: state.desk, at: Date.now() }); } catch (e) {}
+      };
       return runGuild(job, cfg, function (ev) {
         if (ev.type === 'plan') {
           if (ev.steps && !planMsg) planMsg = addMsg({ who: 'guild', label: who, kind: 'steps', steps: ev.steps });
