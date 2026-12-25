@@ -4832,6 +4832,21 @@
       return { handled: true };
     }
     if (intent === 'topics') { makeTopics(text); return { handled: true }; }
+    /* An answer to the open question is filled here, in the decision layer, and the next
+       missing slot is asked - the run only starts when every slot is filled. Driven
+       25 Dec: a bare "English" started a run while the topic was still missing, because
+       the answer fell through to the older path. */
+    if (state.lastQ && intent !== 'script') {
+      state.slots = F.fill(state.slots, text);
+      var missA = F.missing(state.slots);
+      if (missA) {
+        state.lastQ = missA;
+        addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true, text: F.question(missA) });
+        return { handled: true };
+      }
+      state.lastQ = '';
+      return { handled: false, job: F.jobText(state.slots) };
+    }
     if (intent !== 'script') return { handled: false };
     state.slots = F.fill(state.slots, text);
     var miss = F.missing(state.slots);
