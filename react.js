@@ -17,7 +17,7 @@
     reed:    { w: 291, h: 304, eyes: [{ x: 27.55, y: 29.32, w: 13.40, h: 11.51 }, { x: 49.77, y: 20.63, w: 15.81, h: 12.17 }], c: '#fdad36' },
     assay:   { w: 280, h: 305, eyes: [{ x: 39.60, y: 24.53, w: 17.50, h: 15.74 }, { x: 65.16, y: 27.04, w: 17.14, h: 16.07 }], c: '#58baee' }
   };
-  var CLIP = { anvil: 1, compass: 1, lens: 1, quill: 1 };
+  var CLIP = { anvil: 1, compass: 1, lens: 1, quill: 1, assay: 1 };
   var STATE = {};
 
   var CSS = [
