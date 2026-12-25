@@ -4577,8 +4577,31 @@
     return out;
   }
 
-  function reelNext() {
+  /* Before asking, read what he already said - in this thread, in the memory, and
+     in the job itself. He told the app the topic five messages ago and it asked
+     again; that is the loop, and the thread is where the answer is. */
+  function reelSeed() {
     var a = reelState().answers;
+    if (a.topic && a.lang && a.length && a.type) return a;
+    var hist = (state.messages || []).slice(-16);
+    for (var i = hist.length - 1; i >= 0; i--) {
+      var m = hist[i];
+      if (!m || !m.text || m.image) continue;
+      var p = reelParse(m.text);
+      Object.keys(p).forEach(function (k) { if (!a[k]) a[k] = p[k]; });
+    }
+    try {
+      var f = window.GuildMemory ? window.GuildMemory.facts() : null;
+      if (f) {
+        if (!a.lang && f.language) a.lang = f.language === 'Hindi' ? 'Hindi' : (f.language === 'Hinglish' ? 'Hinglish' : 'English');
+        if (!a.length && f.length) { var n = parseInt(f.length, 10); if (n) a.length = /m$/.test(f.length) ? (n * 60) + ' second' : n + ' second'; }
+      }
+    } catch (e) {}
+    return a;
+  }
+
+  function reelNext() {
+    var a = reelSeed();
     for (var i = 0; i < REEL_Q.length; i++) if (!a[REEL_Q[i].key]) return REEL_Q[i];
     return null;
   }
