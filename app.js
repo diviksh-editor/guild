@@ -4379,6 +4379,14 @@
       var mm = t.match(/(\d{1,2})\s*(m\b|min|mins|minute|minutes)/i);
       if (mm) secs = parseInt(mm[1], 10) * 60;
     }
+    /* "approx a minute", "ek minute", "half a minute" - his own words, and a
+       length the app could not read before */
+    if (!secs) {
+      if (/\b(half a minute|aadha minute|30 ?s(econds?)?)\b/i.test(t)) secs = 30;
+      else if (/\b(one and a half|dedh|1\.5) ?(minute|min)\b/i.test(t)) secs = 90;
+      else if (/\b(a minute|one minute|ek minute|1 minute|60 ?s(econds?)?)\b/i.test(t)) secs = 60;
+      else if (/\b(two minutes|do minute|2 minutes)\b/i.test(t)) secs = 120;
+    }
     /* the topic is what is left once the instruction words, the numbers and the
        language are taken out. "make a reel" leaves nothing, which is the point:
        that is not a topic, and the app must not invent one. */
@@ -4408,6 +4416,7 @@
   function askScript() {
     var s = state.scriptAsk || {};
     s.asked = (s.asked || 0) + 1;
+    s.need = !s.topic ? 'topic' : (!s.lang ? 'lang' : 'secs');
     state.scriptAsk = s;
     /* the question speaks the language he wrote in: an English message was
        answered with "kaunsi bhasha - Hindi ya English" (25 Dec) */
@@ -4443,9 +4452,23 @@
       }
     } else {
       var p = scriptAskParts(job);
-      if (p.topic) s.topic = p.topic;
-      if (p.lang) s.lang = p.lang;
-      if (p.secs) s.secs = p.secs;
+      /* The open question is what this line answers. Matching by shape alone is how
+         "script banao" re-asked everything: the answer was read against every slot
+         at once and landed in none of them. */
+      if (s.need === 'lang') {
+        if (p.lang) s.lang = p.lang;
+        else if (typed && typed.length < 40) s.lang = typed;
+        if (p.secs && !s.secs) s.secs = p.secs;
+        if (p.topic && !s.topic) s.topic = p.topic;
+      } else if (s.need === 'secs') {
+        if (p.secs) s.secs = p.secs;
+        if (p.lang && !s.lang) s.lang = p.lang;
+        if (p.topic && !s.topic) s.topic = p.topic;
+      } else {
+        if (p.topic) s.topic = p.topic;
+        if (p.lang && !s.lang) s.lang = p.lang;
+        if (p.secs && !s.secs) s.secs = p.secs;
+      }
     }
     /* A gate that swallows everything is a trap: he asked "what makes a good first
        three seconds" and got the script question again instead of an answer. Once
@@ -4463,6 +4486,8 @@
       return 'Script for: ' + (s.topic || 'the topics you pick yourself - choose four or five that fit his channel') + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds. He left the choice to you: pick it, do not ask him again.';
     }
     if (!s.topic || !s.lang || !s.secs) { askScript(); return true; }
+    /* (the guard above keeps the question open; the slot rules below stop a later
+       answer from overwriting a slot that is already settled) */
     var built = 'Script for: ' + s.topic + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds.';
     state.scriptAsk = null;          /* used up: the next job asks again */
     return built;
