@@ -4456,6 +4456,27 @@
     state.scriptAsk = state.scriptAsk || {};
     var s = state.scriptAsk;
     var typed = String(job || '').trim();
+    /* Before asking anything, read the thread. He told the app the topic and the
+       length a few messages ago; asking again is the loop he sat in for fifteen
+       minutes. What he already said in this thread is the answer. */
+    if (!s.topic || !s.lang || !s.secs) {
+      var hist = (state.messages || []).slice(-14);
+      for (var hi = hist.length - 1; hi >= 0; hi--) {
+        var hm = hist[hi];
+        if (!hm || !hm.text) continue;
+        var hp = scriptAskParts(hm.text);
+        if (!s.topic && hp.topic) s.topic = hp.topic;
+        if (!s.lang && hp.lang) s.lang = hp.lang;
+        if (!s.secs && hp.secs) s.secs = hp.secs;
+      }
+      try {
+        var f = window.GuildMemory ? window.GuildMemory.facts() : null;
+        if (f) {
+          if (!s.lang && f.language) s.lang = f.language;
+          if (!s.secs && f.length) { var n2 = parseInt(f.length, 10); if (n2) s.secs = /m$/.test(f.length) ? n2 * 60 : n2; }
+        }
+      } catch (e) {}
+    }
     if (state.scriptFree && typed) {
       /* he pressed Other and typed something. It answers the first question still
          open, exactly as typed, even if it matches nothing the app knows. */
