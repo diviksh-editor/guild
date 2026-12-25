@@ -4659,6 +4659,9 @@
 
   /* true = the message was the answer to a question and the build must wait */
   function reelGate(job) {
+    /* flow.js owns the questions when it is loaded: two gates asking at once is how
+       he got asked the same thing twice (26 Dec) */
+    if (window.GuildFlow) return false;
     var st = reelState();
     var typed = String(job || '').trim();
     if (!typed) return false;
@@ -5544,7 +5547,7 @@
 
   function setupPWA() {
     stampBuild();
-    return; /* test build: no worker, no build-check reload */
+    return; /* test build */
     if ('serviceWorker' in navigator) {
       window.addEventListener('load', function () {
         navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
