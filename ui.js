@@ -29,9 +29,9 @@
        before the letter. (25 Dec 10:39am) */
     img.onerror = function () {
       img.onerror = function () { img.onerror = null; img.src = faceFallback(id); };
-      img.src = id + '-512.webp?v=2';
+      img.src = id + '-512.webp?v=3';
     };
-    img.src = id + '-hi.webp?v=2';
+    img.src = id + '-hi.webp?v=3';
   }
 
 
@@ -72,7 +72,7 @@
     var hi = $('hdrImg');
     if (hi) setFace(hi, id);
     var fb = $('faceBig');
-    if (fb) { var fbi = fb.querySelector('img'); if (fbi) fbi.src = id + '-hi.webp?v=2'; fb.hidden = true; }
+    if (fb) { var fbi = fb.querySelector('img'); if (fbi) fbi.src = id + '-hi.webp?v=3'; fb.hidden = true; }
     if (window.GuildOpenThread) window.GuildOpenThread(id);
     if (window.GuildReactDesk) window.GuildReactDesk(id);
     /* one history entry per chat, so the phone's back button returns to the roster */
@@ -98,7 +98,7 @@
         var img = document.createElement('img');
         img.className = 'cav';
         img.onerror = function () { img.onerror = null; img.src = faceFallback(id); };
-        img.src = id + '-512.webp?v=2';
+        img.src = id + '-512.webp?v=3';
         img.alt = '';
         img.loading = 'lazy';
         card.insertBefore(img, card.firstChild);
