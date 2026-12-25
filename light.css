@@ -1101,6 +1101,11 @@ body.sheet-open { overflow: hidden; }
 .welcome { position: fixed; inset: 0; z-index: 2147483001; background: #fff;
   display: flex; align-items: center; justify-content: center; padding: 22px 18px; }
 .wl-page[hidden] { display: none !important; }
+.wl-opt { display: inline-block; font-size: 11px; font-weight: 600; letter-spacing: .06em;
+  text-transform: uppercase; color: #8d877f; border: 1px solid #e6e1da; border-radius: 999px;
+  padding: 2px 8px; margin-right: 6px; vertical-align: 1px; }
+.wl-add { margin-top: 12px; background: none; border: 0; padding: 6px 0; font: inherit; font-size: 13.5px;
+  font-weight: 600; color: #16130f; }
 .wl-nav { display: flex; align-items: center; gap: 10px; margin-top: 22px; }
 .wl-back { flex: none; width: 48px; height: 48px; border-radius: 50%; border: 1px solid #e6e1da;
   background: #fff; color: #16130f; font-size: 18px; line-height: 1; padding: 0; }
