@@ -505,7 +505,16 @@
     if (forcedSilent) {
       list = ['video/mp4;codecs=avc1.42E01E', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm'];
     } else if (hasAudio) {
+      /* measured on this Chrome 25 Dec: mp4+aac is NOT supported (isTypeSupported
+         false, the constructor throws), but mp4 with avc1 + OPUS is supported and
+         writes a real file with both streams: ffprobe shows h264 video and an opus
+         audio track, mean volume -15 dB. So the order is aac first for phones that
+         have it, then opus inside mp4 on browsers that do not, then webm. The old
+         note that "webm+opus returns an empty file" was wrong: an oscillator into a
+         MediaStreamAudioDestination recorded fine (61 KB, OpusHead present). The
+         empty files came from our own stream, not from the browser. */
       list = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2',
+              'video/mp4;codecs=avc1.42E01E,opus',
               'video/webm;codecs=vp8,opus',
               'video/webm;codecs=vp9,opus'];
     } else {
@@ -524,7 +533,7 @@
   }
 
   var phase = 'setup';
-  var audioPrep = null, audioDone = false;
+  var audioPrep = null, audioDone = false, audioStateAtStart = '';
   var forcedSilent = false;
   function paintSheet(state, note) {
     phase = state;
@@ -613,6 +622,14 @@
   }
 
   function start() {
+    /* The tap on Start render is the only user gesture this app gets, and an
+       AudioContext will not run without one. Resume it here, synchronously, before
+       any promise continuation can take the gesture away: the audio graph is built
+       after the sheet opens, so the context may have been created outside a gesture
+       and left suspended. */
+    if (audioCtx && audioCtx.state === 'suspended' && audioCtx.resume) {
+      try { audioCtx.resume(); } catch (e) {}
+    }
     /* the audio graph is built after the sheet opens. Tapping Start first used to
        record a video with no sound at all, and the file said opus while carrying
        no audio stream. Wait for the graph. */
@@ -637,16 +654,20 @@
     var t0ms = 0;
     chunks = [];
     try {
-      if (audioCtx && audioCtx.state === 'suspended' && audioCtx.resume) { try { audioCtx.resume(); } catch (e) {} }
-      var mime = pickMime(false);
-      var stream = canvas.captureStream(fps);
+      var vTracks = canvas.captureStream(fps).getVideoTracks();
+      var aTracks = [];
       if (audioCtx && audioNodes.length) {
         var dest = audioCtx.createMediaStreamDestination();
         audioNodes.forEach(function (n) { try { n.connect(dest); } catch (e) {} });
-        dest.stream.getAudioTracks().forEach(function (tr) { stream.addTrack(tr); });
+        aTracks = dest.stream.getAudioTracks();
       }
-      mime = pickMime(stream.getAudioTracks().length > 0);
-      rec = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.min(6000000, W * H * 4) })
+      /* both tracks into ONE stream. Adding an audio track onto a canvas capture
+         stream is allowed by the spec and quietly dropped by some builds, which is
+         how a file ends up with no sound and no error. */
+      var stream = new MediaStream(vTracks.concat(aTracks));
+      audioStateAtStart = audioCtx ? audioCtx.state : 'none';
+      var mime = pickMime(aTracks.length > 0);
+      rec = mime ? new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: Math.min(6000000, W * H * 4), audioBitsPerSecond: 128000 })
                  : new MediaRecorder(stream);
 
       rec.ondataavailable = function (e) { if (e.data && e.data.size) chunks.push(e.data); };
@@ -710,7 +731,9 @@
         var headBytes = new Uint8Array(await new Blob(chunks, { type: type }).slice(0, 262144).arrayBuffer());
         var hs = '';
         for (var hi = 0; hi < headBytes.length; hi++) hs += String.fromCharCode(headBytes[hi]);
-        audioMissing = hs.indexOf('soun') < 0;
+        /* mp4 marks an audio track with a 'soun' handler box; webm carries the
+           codec id in its header instead, so accept either */
+        audioMissing = hs.indexOf('soun') < 0 && hs.indexOf('OpusHead') < 0 && hs.indexOf('A_OPUS') < 0;
       } catch (e) { audioMissing = false; }
     }
     if (!chunks.length) {
@@ -729,7 +752,8 @@
     var ext = /mp4/.test(type) ? 'mp4' : 'webm';
     window.GuildRenderStats = {
       frames: drawn, avgMs: drawn ? +(drawMs / drawn).toFixed(1) : 0, worstMs: Math.round(worstMs),
-      expected: Math.round(dur * fps), seconds: +dur.toFixed(2), size: [W, H], mime: type
+      expected: Math.round(dur * fps), seconds: +dur.toFixed(2), size: [W, H], mime: type,
+      audioCtx: audioStateAtStart, audioMissing: audioMissing
     };
     paintSheet('done', null);
     var box = sheet && sheet.querySelector('.rdsheet');
