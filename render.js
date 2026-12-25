@@ -533,7 +533,7 @@
   }
 
   var phase = 'setup';
-  var audioPrep = null, audioDone = false, audioStateAtStart = '';
+  var audioPrep = null, audioDone = false, audioStateAtStart = '', audioResumed = false;
   var forcedSilent = false;
   function paintSheet(state, note) {
     phase = state;
@@ -644,6 +644,18 @@
       warmFonts().then(function () { fontsDone = true; start(); })
                  .catch(function () { fontsDone = true; start(); });
       return;
+    }
+    /* An AudioContext resumes asynchronously. Starting the recorder first cost the
+       first ~0.9s of sound: the file came out 15.0s of video with 14.1s of audio,
+       silent at the head. Resume, wait for it to actually be running, then start. */
+    if (audioCtx && audioCtx.state !== 'running' && audioCtx.resume && !audioResumed) {
+      audioResumed = true;
+      paintSheet('running', 'Awaaz taiyaar kar raha hoon…');
+      var pr2 = audioCtx.resume();
+      if (pr2 && pr2.then) {
+        pr2.then(function () { start(); }).catch(function () { start(); });
+        return;
+      }
     }
     running = true;
     /* a render holds a lock: a chat message must never take the view, the canvas
@@ -810,6 +822,7 @@
            to a closed context and connecting them throws */
         audioNodes = [];
         fontsDone = false;
+        audioResumed = false;
         try { warmFonts(); } catch (e) {}
         if (audioCtx && audioCtx.close) { try { audioCtx.close(); } catch (e) {} }
         audioCtx = null;
