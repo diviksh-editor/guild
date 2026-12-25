@@ -365,6 +365,12 @@ body[data-view="call"].light { padding-bottom: 0 !important; }
 .fbstage .rw { width: 100%; height: 100%; }
 .fbstage img, .fbstage video { position: absolute; inset: 0; width: 100%; height: 100%;
   object-fit: contain; display: block; background: transparent; }
+/* every clip canvas carries headroom above the character (Assay's done pose
+   raises the card), so a plain contain fit lands the body ~20% smaller than the
+   static art and the face visibly shrank when a clip started. One uniform scale
+   anchored at the feet keeps clip and still the same size and keeps the feet
+   planted; the headroom only grows into the empty space above the stage. */
+.fbstage video { transform: scale(1.25); transform-origin: bottom center; }
 .fbstage video[hidden] { display: none !important; }
 body.faceopen .shell { filter: blur(7px) saturate(.97); }
 body.faceopen .nav { filter: blur(7px) saturate(.97); pointer-events: none; }
