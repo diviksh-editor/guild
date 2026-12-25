@@ -728,7 +728,15 @@
       return t.lbl + ': ' + word;
     });
     if (!bits.length) return 'No provider is set. Open Settings, add a key, then ask again.';
-    return bits.join(' · ') + '. Check the key rows in Settings, or try again in a minute.';
+    /* With no key in the app the free route is the only thing that can answer, and when it
+       is busy the old line told him to check key rows in Settings - a dead end for someone
+       who has no key and is not going to add one (driven 26 Dec, phone). Say the true thing
+       in plain words instead. */
+    var hasKey = false;
+    try { hasKey = Object.keys(state.keys || {}).length > 0; } catch (e) {}
+    var onlyLimit = (tried || []).every(function (t) { return t.kind === 'limit'; });
+    if (!hasKey && onlyLimit) return 'The free route is busy right now. Try again in a minute.';
+    return bits.join(' · ') + (hasKey ? '. Check the key rows in Settings, or try again in a minute.' : '. Try again in a minute.');
   }
 
   function apiChat(cfg, messages, opts) {
