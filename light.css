@@ -1138,3 +1138,6 @@ body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-ev
 .wl-in:focus { outline: none; border-color: #16130f; }
 .wl-go { flex: 1; width: 100%; margin-top: 0; padding: 14px; border: 0; border-radius: 12px;
   background: #16130f; color: #fff; font: inherit; font-size: 15px; font-weight: 600; }
+/* the reference-video question inside a job: a picker, never a URL box */
+.refpick { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.refpick .btn { font-size: 14px; }
