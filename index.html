@@ -9,13 +9,13 @@
 <title>Guild</title>
 <meta name="description" content="Guild — a small team that does the work. Everything runs in your browser.">
 <link rel="icon" href="anvil-v2.png">
-<link rel="manifest" href="manifest.webmanifest?v=371">
-<link rel="apple-touch-icon" href="apple-touch-icon-v2.png?v=371">
+<link rel="manifest" href="manifest.webmanifest?v=372">
+<link rel="apple-touch-icon" href="apple-touch-icon-v2.png?v=372">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Guild">
-<link rel="stylesheet" href="style.css?v=371">
-<link rel="stylesheet" href="light.css?v=371">
+<link rel="stylesheet" href="style.css?v=372">
+<link rel="stylesheet" href="light.css?v=372">
 </head>
 <body class="light locked" data-view="agents">
 <script>try{if(localStorage.getItem('guild.gate.v1')==='ok')document.body.classList.remove('locked');}catch(e){}</script>
@@ -23,7 +23,7 @@
 
 <div class="gate" id="gate">
   <div class="gatebox">
-    <img class="gateart" src="anvil-hi.webp?v=371" alt="">
+    <img class="gateart" src="anvil-hi.webp?v=372" alt="">
     <h1 class="gatetitle wordmark">Guild</h1>
     <input class="gateinput" id="gateCode" type="password" autocomplete="off" autocapitalize="none"
            spellcheck="false" placeholder="Code" aria-label="Access code">
@@ -185,7 +185,7 @@
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
   <div class="fbstage" id="fbStage">
-    <img id="fbImg" src="anvil-hi.webp?v=371" alt="">
+    <img id="fbImg" src="anvil-hi.webp?v=372" alt="">
   </div>
   <div class="emnow" id="emNow" aria-live="polite"></div>
   <div class="emrow" id="emRow" aria-label="Emotions"></div>
@@ -226,11 +226,10 @@
     </div>
     <div class="wl-page" data-page="4" hidden>
       <h1 class="wl-h">How do you want to be edited?</h1>
-      <p class="wl-lede"><span class="wl-opt">Optional</span> Paste links to edits you like. Four or five is normal; more is fine.</p>
-      <label class="wl-l" for="wRef1">Reference link</label>
-      <input class="wl-in wl-ref" id="wRef1" type="url" inputmode="url" placeholder="https://">
-      <div id="wRefs"></div>
-      <button class="wl-add" id="wAdd" type="button">+ Add another</button>
+      <p class="wl-lede"><span class="wl-opt">Optional</span> Pick a video from this phone if you have one that shows the edit you want.</p>
+      <label class="wl-l" for="wVid">Reference video</label>
+      <input class="wl-in wl-file" id="wVid" type="file" accept="video/*" multiple>
+      <p class="wl-lede" id="wVidNames"></p>
     </div>
     <div class="wl-nav">
       <button class="wl-back" id="wBack" type="button" aria-label="Back" hidden>&#8592;</button>
@@ -267,21 +266,21 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script>window.GUILD_BUILD = "v371";</script>
-<script src="vault.js?v=371"></script>
-<script src="voice.js?v=371"></script>
-<script src="app.js?v=371"></script>
-<script src="call.js?v=371"></script>
-<script src="ui.js?v=371"></script>
-<script src="edit.js?v=371"></script>
-<script src="presets.js?v=371"></script>
-<script src="effects.js?v=371"></script>
-<script src="render.js?v=371"></script>
-<script src="timeline.js?v=371"></script>
-<script src="react.js?v=371"></script>
+<script>window.GUILD_BUILD = "v372";</script>
+<script src="vault.js?v=372"></script>
+<script src="voice.js?v=372"></script>
+<script src="app.js?v=372"></script>
+<script src="call.js?v=372"></script>
+<script src="ui.js?v=372"></script>
+<script src="edit.js?v=372"></script>
+<script src="presets.js?v=372"></script>
+<script src="effects.js?v=372"></script>
+<script src="render.js?v=372"></script>
+<script src="timeline.js?v=372"></script>
+<script src="react.js?v=372"></script>
   <!-- a call that is still running has to be visible from anywhere in the app -->
   <div class="callbar" id="callBar" hidden>
-    <img id="callBarImg" src="anvil-hi.webp?v=371" alt="">
+    <img id="callBarImg" src="anvil-hi.webp?v=372" alt="">
     <span class="cbTxt"><b id="callBarWho">Anvil</b><i id="callBarTime">Call live</i></span>
     <button type="button" id="callBarBack">Wapas</button>
     <button type="button" class="cbEnd" id="callBarEnd" aria-label="End call">End</button>
