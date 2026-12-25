@@ -839,8 +839,12 @@
         if (audioCtx && audioCtx.close) { try { audioCtx.close(); } catch (e) {} }
         audioCtx = null;
         var size = (src.job && src.job.size) || [1080, 1920];
-        /* capped on purpose: wasm-free or not, a phone does not want 1080p in a tab */
-        var capH = 960;
+        /* 540x960 was a hard-coded cap, not a limit of the browser: it was there to keep
+           a phone from dying mid-render. It is a setting now (Settings -> Export size),
+           1080x1920 by default, because 540 cannot be posted anywhere. If his phone
+           stutters on a long cut, the smaller sizes are one tap away. */
+        var capH = 1920;
+        try { capH = parseInt(localStorage.getItem('guild.export.cap'), 10) || 1920; } catch (e) {}
         var scale = Math.min(1, capH / size[1]);
         W = Math.round(size[0] * scale / 2) * 2;
         H = Math.round(size[1] * scale / 2) * 2;
