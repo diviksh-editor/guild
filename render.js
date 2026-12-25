@@ -911,26 +911,26 @@
         document.body.appendChild(sheet);
         paintSheet('setup');
 
-        audioPrep = Promise.all(loads).then(function () {
+        audioPrep = Promise.race([new Promise(function (r) { setTimeout(r, 8000); }), Promise.all(loads).then(function () {
           if (audioBlocks.length) {
             try {
               var AC = window.AudioContext || window.webkitAudioContext;
               audioCtx = new AC();
+              /* a file that will not decode must never leave the sheet stuck on
+                 "Preparing the voice": the promise form rejects, so we catch it and
+                 render without that block's sound (25 Dec) */
               var jobs = audioBlocks.map(function (b) {
                 return fetch(b.src).then(function (r) { return r.arrayBuffer(); }).then(function (buf) {
-                  return new Promise(function (res) {
-                    audioCtx.decodeAudioData(buf, function (dec) {
-                      var s = audioCtx.createBufferSource();
-                      s.buffer = dec;
-                      var g = audioCtx.createGain();
-                      g.gain.value = 1;
-                      s.connect(g);
-                      s.__at = b.start;
-                      audioNodes.push({ connect: function (d) { g.connect(d); }, start: function () { s.start(0, 0); }, stop: function () { try { s.stop(); } catch (e) {} } });
-                      res();
-                    }, function () { res(); });
-                  });
-                }).catch(function () {});
+                  return audioCtx.decodeAudioData(buf);
+                }).then(function (dec) {
+                  var s = audioCtx.createBufferSource();
+                  s.buffer = dec;
+                  var g = audioCtx.createGain();
+                  g.gain.value = 1;
+                  s.connect(g);
+                  s.__at = b.start;
+                  audioNodes.push({ connect: function (d) { g.connect(d); }, start: function () { s.start(0, 0); }, stop: function () { try { s.stop(); } catch (e) {} } });
+                }).catch(function () { /* this block stays silent */ });
               });
               return Promise.all(jobs);
             } catch (e) { /* no audio is not a failure */ }
@@ -940,7 +940,7 @@
           /* only repaint if he has not already started: this used to wipe a
              running render when the images finished loading late */
           if (phase === 'setup') paintSheet('setup');
-        });
+        })]);
       } catch (e) {
         if (window.GuildToast) window.GuildToast('Export could not start: ' + (e && e.message ? e.message : e));
       }
