@@ -4355,6 +4355,8 @@
 
   function askScript() {
     var s = state.scriptAsk || {};
+    s.asked = (s.asked || 0) + 1;
+    state.scriptAsk = s;
     /* the question speaks the language he wrote in: an English message was
        answered with "kaunsi bhasha - Hindi ya English" (25 Dec) */
     var hi = detectLangOf(String(window.GuildLastJob || '')) !== 'english';
@@ -4393,6 +4395,12 @@
       if (p.lang) s.lang = p.lang;
       if (p.secs) s.secs = p.secs;
     }
+    /* A gate that swallows everything is a trap: he asked "what makes a good first
+       three seconds" and got the script question again instead of an answer. Once
+       the question has been asked, a message that is plainly a question of its own
+       is answered, and the gate is dropped. */
+    var asksItself = /\?\s*$/.test(typed) || /^(what|why|how|when|where|who|which|can|could|should|is|are|do|does|kya|kaise|kyun|kaun|kab|kahan)\b/i.test(typed);
+    if (typed && asksItself && s.asked) { state.scriptAsk = null; return job; }
     if (!s.topic || !s.lang || !s.secs) { askScript(); return true; }
     var built = 'Script for: ' + s.topic + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds.';
     state.scriptAsk = null;          /* used up: the next job asks again */
