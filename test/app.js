@@ -6083,15 +6083,20 @@
           var stuck = (state.busy || window.GuildRendering)
             ? 'The previous answer is still running. Your line is still here; press send again.'
             : 'That line did not go. Your line is still here; press send again.';
-          toast(stuck);
+          /* one line, in one place: the row sits where his words are, the toast floats
+             over the composer. Saying it in both put the same sentence on screen twice
+             and the toast covered the row (driven 26 Dec). */
+          var said = false;
           try {
             var stx = $('stext'), rowx = $('status');
             if (stx && rowx) {
               stx.textContent = stuck;
               rowx.hidden = false;
+              said = true;
               setTimeout(function () { try { if (stx.textContent === stuck) rowx.hidden = true; } catch (e) {} }, 8000);
             }
           } catch (e) {}
+          if (!said) toast(stuck);
           setTimeout(function () {
             try { if (!state.busy && job0.value.trim() === text) form0.requestSubmit(); } catch (e) {}
           }, 6000);
