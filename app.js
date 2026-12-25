@@ -3711,6 +3711,25 @@
       fb.addEventListener('click', function () { startFix(rec); });
       wrap.appendChild(fb);
     }
+    if (rec.kind !== 'typing') {
+      /* A control inside the message itself. A long press is not guaranteed to reach
+         the page on every phone, and with the floating button gone there was no other
+         way to reach Copy and Delete on an old message. Quiet, in the message's own
+         corner, thumb-sized, and the text is padded away from it so it never covers a
+         word. Same menu as the gesture. */
+      var mm = document.createElement('button');
+      mm.type = 'button';
+      mm.className = 'msgmenu';
+      mm.setAttribute('aria-label', 'Message actions');
+      mm.textContent = '\u22EF';
+      mm.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        enterSel(rec);
+        sayHow('button');
+      });
+      bub.appendChild(mm);
+    }
     return wrap;
   }
 
