@@ -139,6 +139,11 @@
       list.forEach(function (m) {
         if (!m || !m.text || m.image) return;
         if (m.who !== 'me' && m.who !== 'guild') return;
+        /* the line he just typed is already in the thread: a search that finds
+           itself pulls nothing from the past, so it is skipped, along with
+           anything from the last two minutes */
+        var age = Date.now() - (m.ts || 0);
+        if (age < 120000) return;
         var body = one(m.text, 260), low = body.toLowerCase(), sc = 0, best = 0;
         q.forEach(function (w) { if (low.indexOf(w) >= 0) { sc++; if (w.length > best) best = w.length; } });
         /* one long distinctive word ("channel") is a better sign than two short
