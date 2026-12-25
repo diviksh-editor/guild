@@ -9,7 +9,7 @@
    clear message instead of letting the tab die. */
 (function () {
   'use strict';
-  var W = 0, H = 0, fps = 30, dur = 0;
+  var W = 0, H = 0, fps = 30, dur = 0, baseSize = [1080, 1920];
   var canvas, ctx, rec, chunks = [], raf = 0, t0 = 0, running = false;
   var drawn = 0, drawMs = 0, worstMs = 0;
   var imgs = {}, videos = [], audioCtx = null, audioNodes = [], sheet = null;
@@ -544,10 +544,39 @@
     box.appendChild(el('h2', 'rdtitle', 'Export'));
     box.appendChild(el('p', 'rdnote', note || ('Render in this tab. Nothing is uploaded and no account is needed.')));
     if (state === 'setup') {
+      /* the size is chosen here, at the moment of export, not buried in Settings:
+         four options, the current one marked, and the line under them says exactly
+         what will come out. Picking one re-sizes the canvas before the first frame. */
       var info = el('p', 'rdline', dur.toFixed(1) + 's at ' + W + 'x' + H + ', ' + fps + ' fps');
+      var pick = el('p', 'rdline', 'Size');
+      box.appendChild(pick);
+      var row = el('div', 'swwrap');
+      function applyCap(cap, label) {
+        capH = cap;
+        try { localStorage.setItem('guild.export.cap', String(cap)); } catch (e) {}
+        var sc = Math.min(1, cap / baseSize[1]);
+        W = Math.round(baseSize[0] * sc / 2) * 2;
+        H = Math.round(baseSize[1] * sc / 2) * 2;
+        if (canvas) { canvas.width = W; canvas.height = H; try { drawFrame(0); } catch (e) {} }
+        info.textContent = dur.toFixed(1) + 's at ' + W + 'x' + H + ', ' + fps + ' fps';
+        Array.prototype.forEach.call(row.querySelectorAll('[data-cap]'), function (b) {
+          b.classList.toggle('on', parseInt(b.getAttribute('data-cap'), 10) === cap);
+        });
+      }
+      [[854, '480x854'], [960, '540x960'], [1280, '720x1280'], [1920, '1080x1920']].forEach(function (o) {
+        var b = el('button', 'swi', o[1]);
+        b.type = 'button';
+        b.setAttribute('data-cap', String(o[0]));
+        b.addEventListener('click', function () { applyCap(o[0], o[1]); });
+        row.appendChild(b);
+      });
+      box.appendChild(row);
       box.appendChild(info);
       var eta = el('p', 'rdline', 'About ' + fmt(estimate()) + ' on this phone. It renders as it plays, so a ' + fmt(dur) + ' cut takes a little longer than that.');
       box.appendChild(eta);
+      Array.prototype.forEach.call(row.querySelectorAll('[data-cap]'), function (b) {
+        b.classList.toggle('on', parseInt(b.getAttribute('data-cap'), 10) === capH);
+      });
       var small = el('button', 'btn wide', 'Start render');
       small.type = 'button';
       small.addEventListener('click', start);
@@ -566,6 +595,7 @@
       lab.id = 'rdLab';
       lab.textContent = 'Starting…';
       box.appendChild(lab);
+      box.appendChild(el('p', 'rdline', 'Rendering at ' + W + 'x' + H + '.'));
       var stopB = el('button', 'btn ghost wide', 'Stop');
       stopB.type = 'button';
       stopB.addEventListener('click', stop);
@@ -845,6 +875,7 @@
            stutters on a long cut, the smaller sizes are one tap away. */
         var capH = 1920;
         try { capH = parseInt(localStorage.getItem('guild.export.cap'), 10) || 1920; } catch (e) {}
+        baseSize = size;
         var scale = Math.min(1, capH / size[1]);
         W = Math.round(size[0] * scale / 2) * 2;
         H = Math.round(size[1] * scale / 2) * 2;
