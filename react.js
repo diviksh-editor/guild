@@ -116,45 +116,11 @@
     wrap.__img = img;
     if (!f) return wrap;
     wrap.style.setProperty('--rc', f.c);
-    f.eyes.forEach(function (eye, i) {
-      var g = geom(id, eye);
-      if (!g) return;
-      var lid = document.createElement('i');
-      lid.className = 'lid l' + i;
-      lid.style.left = (g.x - g.w * 0.58) + '%';
-      lid.style.top = (g.y - g.h * 0.56) + '%';
-      lid.style.width = (g.w * 1.16) + '%';
-      lid.style.height = (g.h * 1.14) + '%';
-      wrap.appendChild(lid);
-      var bl = document.createElement('i');
-      bl.className = 'blush b' + i;
-      bl.style.left = (g.x - g.w * 0.34) + '%';
-      bl.style.top = (g.y + g.h * 0.66) + '%';
-      bl.style.width = (g.w * 0.95) + '%';
-      bl.style.height = (g.h * 0.8) + '%';
-      wrap.appendChild(bl);
-      var br = document.createElement('i');
-      br.className = 'brow r' + i;
-      br.style.left = (g.x - g.w * 0.62) + '%';
-      br.style.top = (g.y - g.h * 1.02) + '%';
-      br.style.width = (g.w * 1.24) + '%';
-      br.style.height = Math.max(1.6, g.h * 0.3) + '%';
-      wrap.appendChild(br);
-    });
-    var first = geom(id, f.eyes[0]);
-    if (first) {
-      var tear = document.createElement('i');
-      tear.className = 'tear';
-      tear.style.left = (first.x + first.w * 0.25) + '%';
-      tear.style.top = (first.y + first.h * 1.05) + '%';
-      tear.style.width = (first.w * 0.42) + '%';
-      tear.style.height = (first.h * 0.62) + '%';
-      wrap.appendChild(tear);
-    }
-    var fx = document.createElement('i');
-    fx.className = 'fx';
-    fx.style.inset = '0';
-    wrap.appendChild(fx);
+    /* No drawn-on features. The character is the real artwork in every state;
+       the state itself is shown in the interface (the selected button and the
+       caption under the face), never by painting brows, lids or a mouth on the
+       art. Real reaction clips replace this per state when they arrive.
+       (25 Dec 11:12am) */
     return wrap;
   }
 
