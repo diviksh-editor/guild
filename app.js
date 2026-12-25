@@ -2811,17 +2811,8 @@
       row.setAttribute('data-needs', w.wired ? '' : (w.needs || 'engine'));
       if (stagger) row.style.animationDelay = (i * 35) + 'ms';
 
-      var face = document.createElement('span'); face.className = 'rface';
-      var img = document.createElement('img'); img.alt = ''; img.loading = 'lazy';
-      img.onerror = function () {
-        img.onerror = null;
-        var letter = String(w.name || w.id || '?').charAt(0).toUpperCase();
-        var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="14" fill="#f2efeb"/><text x="32" y="43" font-family="Inter,Arial,sans-serif" font-size="30" font-weight="600" fill="#16130f" text-anchor="middle">' + letter + '</text></svg>';
-        img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
-      };
-      img.src = w.id + '-512.webp?v=2';
-      face.appendChild(img);
-      if (on && w.wired) { var dot = document.createElement('i'); dot.className = 'rdot'; face.appendChild(dot); }
+      /* the robot face is gone from the roster as well (25 Dec 9:43am). The name,
+         the last line and the time carry the row; nothing takes the picture's place. */
 
       var tag = document.createElement('span'); tag.className = 'tag';
       tag.textContent = w.wired ? 'ready' : ((w.needs || 'engine') + ' not connected');
@@ -2840,7 +2831,7 @@
 
       var tm = document.createElement('span'); tm.className = 'rtime'; tm.textContent = last ? clockOf(last.ts) : '';
 
-      row.appendChild(face); row.appendChild(main); row.appendChild(tm);
+      row.appendChild(main); row.appendChild(tm);
       row.addEventListener('click', function (ev) {
         var rf = ev.target && ev.target.closest ? ev.target.closest('.rface') : null;
         if (rf && window.GuildFaceOpen) { window.GuildFaceOpen(w.id, img); return; }
