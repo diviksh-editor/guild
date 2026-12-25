@@ -9,13 +9,13 @@
 <title>Guild</title>
 <meta name="description" content="Guild — a small team that does the work. Everything runs in your browser.">
 <link rel="icon" href="anvil-v2.png">
-<link rel="manifest" href="manifest.webmanifest?v=345">
-<link rel="apple-touch-icon" href="apple-touch-icon-v2.png?v=345">
+<link rel="manifest" href="manifest.webmanifest?v=346">
+<link rel="apple-touch-icon" href="apple-touch-icon-v2.png?v=346">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Guild">
-<link rel="stylesheet" href="style.css?v=345">
-<link rel="stylesheet" href="light.css?v=345">
+<link rel="stylesheet" href="style.css?v=346">
+<link rel="stylesheet" href="light.css?v=346">
 </head>
 <body class="light locked" data-view="agents">
 <script>try{if(localStorage.getItem('guild.gate.v1')==='ok')document.body.classList.remove('locked');}catch(e){}</script>
@@ -23,7 +23,7 @@
 
 <div class="gate" id="gate">
   <div class="gatebox">
-    <img class="gateart" src="anvil-hi.webp?v=345" alt="">
+    <img class="gateart" src="anvil-hi.webp?v=346" alt="">
     <h1 class="gatetitle wordmark">Guild</h1>
     <input class="gateinput" id="gateCode" type="password" autocomplete="off" autocapitalize="none"
            spellcheck="false" placeholder="Code" aria-label="Access code">
@@ -185,7 +185,7 @@
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
   <div class="fbstage" id="fbStage">
-    <img id="fbImg" src="anvil-hi.webp?v=345" alt="">
+    <img id="fbImg" src="anvil-hi.webp?v=346" alt="">
   </div>
   <div class="emrow" id="emRow" aria-label="Emotions"></div>
 </div>
@@ -195,12 +195,16 @@
   <div class="sheet-body" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
     <div class="sheet-head">
       <h2 class="sheet-title" id="sheetTitle">Settings</h2>
-      <button class="x" type="button" data-close="1" aria-label="Close">&times;</button>
+      <button class="x" type="button" data-close="1" aria-label="Back">
+        <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      </button>
     </div>
 
     <h3 class="sheet-sub">About you</h3>
     <p class="sheet-lede">Stays on this phone. Never uploaded.</p>
-    <textarea class="paste" id="aboutMe" rows="4" placeholder="What the agents should know about you and your work"></textarea>
+    <textarea class="paste" id="aboutMe" rows="5" placeholder="What the agents should know about you and your work"></textarea>
+    <p class="sheet-lede" id="aboutSeedNote" hidden>Yeh text app ke purane profile se aaya tha, tumne likha nahi tha. Jo chahiye rakh lo, jo nahi chahiye hata do. Khali chhod doge to agents tumhare baare mein kuch nahi jaanenge.</p>
+    <button class="abclear" id="aboutClear" type="button">Clear - agents ko mere baare mein kuch na pata ho</button>
 
     <div class="plist" id="plist"></div>
 
@@ -212,21 +216,21 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script>window.GUILD_BUILD = "v345";</script>
-<script src="vault.js?v=345"></script>
-<script src="voice.js?v=345"></script>
-<script src="app.js?v=345"></script>
-<script src="call.js?v=345"></script>
-<script src="ui.js?v=345"></script>
-<script src="edit.js?v=345"></script>
-<script src="presets.js?v=345"></script>
-<script src="effects.js?v=345"></script>
-<script src="render.js?v=345"></script>
-<script src="timeline.js?v=345"></script>
-<script src="react.js?v=345"></script>
+<script>window.GUILD_BUILD = "v346";</script>
+<script src="vault.js?v=346"></script>
+<script src="voice.js?v=346"></script>
+<script src="app.js?v=346"></script>
+<script src="call.js?v=346"></script>
+<script src="ui.js?v=346"></script>
+<script src="edit.js?v=346"></script>
+<script src="presets.js?v=346"></script>
+<script src="effects.js?v=346"></script>
+<script src="render.js?v=346"></script>
+<script src="timeline.js?v=346"></script>
+<script src="react.js?v=346"></script>
   <!-- a call that is still running has to be visible from anywhere in the app -->
   <div class="callbar" id="callBar" hidden>
-    <img id="callBarImg" src="anvil-hi.webp?v=345" alt="">
+    <img id="callBarImg" src="anvil-hi.webp?v=346" alt="">
     <span class="cbTxt"><b id="callBarWho">Anvil</b><i id="callBarTime">Call live</i></span>
     <button type="button" id="callBarBack">Wapas</button>
     <button type="button" class="cbEnd" id="callBarEnd" aria-label="End call">End</button>
