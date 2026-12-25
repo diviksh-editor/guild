@@ -4046,9 +4046,14 @@
   function setBusy(on) {
     deskState(on ? 'run' : null);
     state.busy = on;
-    $('send').disabled = on;
+    /* The composer stays usable while a run goes. It used to be disabled, which meant a
+       line he typed mid-run could not be sent at all and nothing said why (driven 25 Dec).
+       The submit handler already queues a line that arrives while a run is going, so the
+       button and the field stay live and the queue does its job. */
+    $('send').disabled = false;
     $('send').classList.toggle('busy', on);
-    $('job').disabled = on;
+    $('send').setAttribute('aria-disabled', on ? 'true' : 'false');
+    $('job').disabled = false;
     /* a line he typed while this run was going waits here, and goes the moment the
        run is done instead of sitting in the queue until he types again */
     if (!on) { try { setTimeout(function () { if (window.GuildQueueDrain) window.GuildQueueDrain(); }, 140); } catch (e) {} }
