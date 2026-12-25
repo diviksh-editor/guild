@@ -4560,8 +4560,11 @@
   /* anything he already said in the job is an answer: never ask it back */
   function reelParse(t) {
     var out = {};
+    /* the reference question is answered with a button, not a topic: "No reference"
+       became the topic of a run, and the script was written about it */
+    if (/^\s*(no reference|choose a video|no reference video)\s*$/i.test(String(t || ''))) return out;
     var p = scriptAskParts(t);
-    if (p.topic) out.topic = p.topic;
+    if (p.topic && !/reference/i.test(p.topic) && p.topic.split(/\s+/).length >= 2) out.topic = p.topic;
     if (p.lang) out.lang = p.lang;
     if (p.secs) out.length = p.secs + ' second';
     if (/faceless/i.test(t)) out.type = 'Faceless explainer';
