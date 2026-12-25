@@ -171,7 +171,8 @@
     var li1 = showAll ? lines.length - 1 : li0;
     /* which word is lit: a fixed index if the preset pins one, otherwise it
        walks the line with the clock */
-    var pinLit = (typeof cap.litIndex === 'number') ? cap.litIndex : -1;
+    var pinLit = (typeof block.hiWord === 'number') ? block.hiWord
+      : ((typeof cap.litIndex === 'number') ? cap.litIndex : -1);
     var stroke = cap.stroke || 0;
     c2.save();
     for (var li = li0; li <= li1; li++) {
