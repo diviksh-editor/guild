@@ -1064,3 +1064,24 @@ body.editing { overflow-x: hidden; }
 
 /* the build number, on the screen he lands on: one glance settles which build this is */
 .buildchip { margin: 6px 0 22px; font-size: 10.5px; letter-spacing: .1em; color: #a9a29a; text-align: center; font-variant-numeric: tabular-nums; }
+
+/* ---------- Settings is a page of its own, not a sheet over the app ----------
+   His words, 25 Dec 10:23am: "yeh ek alag page hona chahiye". Full screen, opaque,
+   nothing of the screen behind it showing, its own scroll, and it never sits under
+   the call bar. */
+.sheet { z-index: 2147483000; align-items: stretch; }
+.sheet-scrim { display: none; }
+.sheet-body {
+  max-width: none; max-height: none; width: 100%; height: 100dvh;
+  border: 0; border-radius: 0; background: #fff;
+  padding: calc(14px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
+  overflow-y: auto; -webkit-overflow-scrolling: touch;
+  animation: none !important;
+}
+body.sheet-open { overflow: hidden; }
+.sheet-head { position: sticky; top: calc(-1 * env(safe-area-inset-top)); background: #fff; z-index: 2;
+  padding: 6px 0 8px; border-bottom: 1px solid rgba(22,19,15,0.08); }
+.x { border-radius: 12px; }
+.abclear { margin: 8px 0 0; padding: 8px 12px; font: 600 12px/1 Inter, sans-serif;
+  border: 1px solid rgba(22,19,15,0.25); border-radius: 10px; background: transparent; color: #16130f; }
+.abclear:active { background: rgba(22,19,15,0.06); }
