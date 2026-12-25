@@ -3223,6 +3223,11 @@
 
   function addMsg(rec, opts) {
     opts = opts || {};
+    /* A line with no words is not a line. A bubble carrying only the desk name reads
+       as the app going quiet at the end of a run (driven on the test page, 25 Dec), so
+       an empty guild line with no picture, audio or kind is never added. */
+    if (rec && rec.who !== 'me' && !rec.image && !rec.audio && !rec.kind
+        && String(rec.text == null ? '' : rec.text).trim() === '') return null;
     /* every exchange feeds the cross-chat memory, so the next chat starts knowing
        what this one decided (25 Dec) */
     if (!opts.transient && rec && rec.text && !rec.image && (rec.who === 'me' || rec.who === 'guild')) {
