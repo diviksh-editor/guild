@@ -72,6 +72,10 @@
   var TIME_WORD = /^(s|sec|secs|second|seconds|m|min|mins|minute|minutes|half|dedh|ek|one|two|do|three|teen|aadha|1\.5)$/i;
   var BUTTON = /^\s*(no reference|choose a video|no reference video|yes|no|ok|okay)\s*$/i;
   var LANGWORD = /^(hindi|english|hinglish|roman)$/i;
+  /* Words that belong to the REQUEST, not to its subject. Without this, "mujhe script
+     chahiye" left "mujhe chahiye" as the topic and the app asked for the language
+     instead of the subject (driven on the test page 25 Dec). */
+  var ASKWORD = /^(mujhe|mera|mere|chahiye|chaahiye|banao|bana|banade|banado|karo|kar|kardo|do|de|dedo|need|want|like|can|could|you|me|my|i|kuch|koi|please|plz|ek|some|something)$/i;
 
   function topic(text) {
     var t = String(text || '').trim();
@@ -88,7 +92,7 @@
     /* drop leading fillers only: "the Ghost of the White House" keeps its "of the" */
     while (words.length && FILLER.test(words[0])) words.shift();
     /* a message that is only a length or a language is not a topic */
-    var real = words.filter(function (w) { return !FILLER.test(w) && !TIME_WORD.test(w) && !LANGWORD.test(w) && w.length > 2; });
+    var real = words.filter(function (w) { return !FILLER.test(w) && !TIME_WORD.test(w) && !LANGWORD.test(w) && !ASKWORD.test(w) && w.length > 2; });
     if (real.length < 2) return '';
     return words.join(' ');
   }
