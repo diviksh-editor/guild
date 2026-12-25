@@ -1071,9 +1071,11 @@ body.editing { overflow-x: hidden; }
    the call bar. */
 .sheet { z-index: 2147483000; display: block; }
 .sheet-scrim { display: none; }
-.sheet-body {
+/* the ID wins over the sheet's own 84vh cap, which is what left the agents list
+   showing under the settings page on a phone */
+#sheet .sheet-body {
   position: absolute; inset: 0; width: auto; max-width: none; max-height: none; height: auto;
-  border: 0; border-radius: 0; background: #fff;
+  border: 0; border-radius: 0; background: #fff; box-shadow: none;
   padding: calc(14px + env(safe-area-inset-top)) 16px calc(28px + env(safe-area-inset-bottom));
   overflow-y: auto; -webkit-overflow-scrolling: touch;
   animation: none !important;
