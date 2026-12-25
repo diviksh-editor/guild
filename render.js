@@ -715,8 +715,12 @@
        no audio stream. Wait for the graph. */
     if (audioPrep && !audioDone) {
       paintSheet('running', 'Preparing the voice…');
-      audioPrep.then(function () { audioDone = true; start(); })
-               .catch(function () { audioDone = true; start(); });
+      /* a preparation step that never settles must not freeze the export: the
+         tap on Start always leads to a render, with whatever sound is ready */
+      var went = false;
+      var go = function () { if (went) return; went = true; audioDone = true; start(); };
+      audioPrep.then(go).catch(go);
+      setTimeout(go, 9000);
       return;
     }
     if (!fontsDone) {
