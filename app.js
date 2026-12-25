@@ -2457,8 +2457,8 @@
     var t = String(m || '').toLowerCase();
     if (/limit|402|429|wait \d+s|quota/.test(t)) return 'is at its limit for a while, so no answer came back. Try again in a minute.';
     if (/network|cors|failed to fetch|offline/.test(t)) return 'no connection. Check the network and ask again.';
-    if (/key|401|403/.test(t)) return 'jawab nahi aa paya. Dobara bolo.';
-    return 'jawab nahi aa paya. Dobara bolo.';
+    if (/key|401|403/.test(t)) return 'the key was refused, so no answer came back. Check the key in Settings.';
+    return 'no answer came back. Try again, and if it repeats check the key in Settings.';
   }
 
   function mmss(sec) {
