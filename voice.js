@@ -778,7 +778,12 @@
       /* a Hindi line is read by a Hindi voice, or not at all by an English one */
       var hv = hindiVoice();
       if (!hv) {
-        sayOnce('noHindiVoice', 'Is phone par Hindi ki awaaz nahi hai, isliye Hindi jawab bol nahi paunga. Phone settings mein Hindi voice add karo, phir bolunga.');
+        /* no Hindi voice on this phone: name the missing language, name the fix in
+           one line, and do not read the Hindi line with an English voice. The text
+           is already in the thread, so he reads it instead. */
+        sayOnce('noHindiVoice', 'Is phone par Hindi ki awaaz nahi hai, isliye Hindi bol nahi paunga. Phone settings mein Hindi voice add karo: Settings > System > Languages > Text-to-speech > install Hindi. Tab tak jawab likha hua hai, padh lo.');
+        if (typeof onEnd === 'function') onEnd();
+        return false;
       } else {
         try { window.__voicePath = 'phone-hindi/' + hv.name; } catch (e) {}
         setLang('hi-IN');
