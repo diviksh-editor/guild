@@ -2992,7 +2992,9 @@
       };
       img.src = w.id + '-512.webp?v=3';
       face.appendChild(img);
-      if (on && w.wired) { var dot = document.createElement('i'); dot.className = 'rdot'; face.appendChild(dot); }
+      /* His rule, 25 Dec 10:22am: no dot, no icon and no other status indicator in a
+         roster row. The dot that used to sit on the face here was that indicator, so it
+         is gone and nothing takes its place. */
 
       /* the "ready" label is gone from every row (25 Dec 10:22am). Nothing takes its
          place: the row is the robot, the name, the last line and the time. An agent that
