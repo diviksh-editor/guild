@@ -5549,6 +5549,34 @@
     loadProfile();
     setInterval(loadProfile, 600000);
 
+    /* the settings the app infers about him (language, voice) are visible here with a
+       reset, rather than hidden keys he cannot reach (25 Dec 10:30am) */
+    var prefsNow = document.getElementById('prefsNow');
+    var prefsReset = document.getElementById('prefsReset');
+    function readPref(k) { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } }
+    function paintPrefs() {
+      if (!prefsNow) return;
+      var bits = [];
+      var lang = readPref(LS_LANG);
+      bits.push('bhasha: ' + (lang || 'default (jaisa tum likhte ho)'));
+      var preset = readPref('guild.voice.preset.v1');
+      bits.push('awaaz: ' + (preset || 'default'));
+      var slow = readPref('guild.stt.slow');
+      if (slow && slow !== '0') bits.push('sunne ki speed: dheemi');
+      prefsNow.textContent = bits.join(' · ');
+    }
+    if (prefsReset) {
+      prefsReset.addEventListener('click', function () {
+        ['guild.replylang.v1', 'guild.voice.preset.v1', 'guild.voice.pitch.v1', 'guild.voice.agents.v1',
+         'guild.tts.cfg.v1', 'guild.stt.slow', 'guild.recog.lang.v1'].forEach(function (k) {
+          try { localStorage.removeItem(k); } catch (e) {}
+        });
+        paintPrefs();
+        toast('Reset ho gaya - awaaz aur bhasha default');
+      });
+    }
+    paintPrefs();
+
     var aboutClear = document.getElementById('aboutClear');
     if (aboutClear) {
       aboutClear.addEventListener('click', function () {
