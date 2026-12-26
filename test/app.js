@@ -5111,22 +5111,23 @@
       }
     } catch (e) {}
     window.GuildLastJob = String(job || '');
+    try { window.__sr = (window.__sr || 0) + 1; window.__srWhy = 'entered'; } catch (eS0) {}
     /* A picture asked for in the thread is MADE, by the image desk, and the
        picture itself is what he gets. A prompt to paste into another site is not
        this app's work (his rule, 24 Dec 6:16pm). */
     try {
       var fl = flowStep(job);
-      if (fl && fl.handled) return;
+      if (fl && fl.handled) { try { window.__srWhy = 'flow'; } catch (eS1) {} return; }
       if (fl && fl.job) job = fl.job;
     } catch (e) {}
-    if (topicAsk(job)) { makeTopics(job); return; }
+    if (topicAsk(job)) { try { window.__srWhy = 'topics'; } catch (eS2) {} makeTopics(job); return; }
     /* A picture asked for in the thread is made, whichever desk he is standing on:
        driven 25 Dec, "make a picture of a cat" on the video desk started a full video
        plan instead of making the picture. The picture path itself refuses anything
        that names a video, reel, render or export, so this cannot answer a video ask
        with a still. */
     var pic = pictureAsk(job);
-    if (pic) { makePicture(pic); return; }
+    if (pic) { try { window.__srWhy = 'picture'; } catch (eS3) {} makePicture(pic); return; }
     /* His rule, 25 Dec 9:17am: when he asks for work, do the work or ask the one
        question that unblocks it. Never tell him to go and do it in another part of
        the app. So a request that belongs to another desk is CARRIED to that desk and
@@ -5229,6 +5230,7 @@
     state.settings.provider = p;
     writeJSON(LS_SET, state.settings);
 
+    try { window.__srWhy = 'reached-run'; } catch (eS4) {}
     var assignNote = assignCommand(job);
     if (assignNote) {
       setBusy(true);
