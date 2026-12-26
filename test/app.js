@@ -23,6 +23,14 @@
       fallback: ['glm-4.6'],
       note: 'free tier',
       signup: 'https://z.ai/manage-apikey/apikey-list'
+    },
+    groq: {
+      id: 'groq', label: 'Groq', prefix: 'gsk_',
+      base: 'https://api.groq.com/openai/v1',
+      modelsUrl: 'https://api.groq.com/openai/v1/models',
+      fallback: ['openai/gpt-oss-120b'],
+      note: 'free · fastest', optional: true,
+      signup: 'https://console.groq.com/keys'
     }
   };
 
