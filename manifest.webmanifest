@@ -1,13 +1,13 @@
 {
   "name": "Guild",
   "short_name": "Guild",
-  "description": "Anvil, Compass, Quill, Lens, Reel, Echo, Reed and Assay \u2014 a small team that does the work.",
-  "start_url": "./?src=pwa",
+  "description": "Anvil, Compass, Quill, Lens, Reel, Echo, Reed and Assay — a small team that does the work.",
+  "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#0a0908",
-  "theme_color": "#0a0908",
+  "background_color": "#f7f5f2",
+  "theme_color": "#f7f5f2",
   "lang": "hi",
   "categories": [
     "productivity"
