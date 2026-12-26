@@ -149,7 +149,9 @@
     var tr = emptyTracks();
     tr.video.blocks = [{ id: uid('v'), start: 0, dur: dur, label: 'Cut', src: '' }];
     tr.caption.blocks = caps;
-    if (p.music_gain_db != null || (p.music && p.music.on)) tr.music.blocks = [{ id: uid('m'), start: 0, dur: dur, label: 'Bed', src: '' }];
+    /* a music block with no file is a block that cannot sound: it is only added when
+       there is a real track behind it (driven on the served page, 26 Dec 11:43am) */
+    if (p.music && p.music.src) tr.music.blocks = [{ id: uid('m'), start: 0, dur: dur, label: p.music.name || 'Music', src: p.music.src }];
     if (p.image && p.image.data) tr.image.blocks = [{ id: uid('i'), start: 0, dur: dur, label: p.image.name || 'Image', src: p.image.data }];
 
     var st = { key: key, dur: dur, pps: 0, tracks: tr, capStyle: 's1', colors: { text: '#FFFFFF', hi: '#FFD400' } };
@@ -158,6 +160,41 @@
   }
 
   /* ---------- screen ---------- */
+  /* ---------- screen ----------
+     Redesigned (main, 26 Dec 11:45am, his "koi professional editor app jaisa nahi lag
+     raha"): a dark shell that uses the whole screen - top bar, a big centred 9:16
+     preview, a transport with frame step, a zoom slider, the timeline across the
+     bottom, tools in a row, and an inspector on the side that shows only what is
+     selected. On a phone the same pieces stack instead of shrinking. */
+  function doExport() {
+    if (!window.GuildRender) { if (window.GuildToast) window.GuildToast('Export is not loaded'); return; }
+    var hasMedia = false;
+    try {
+      var vt = (state && state.tracks && state.tracks.video && state.tracks.video.blocks) || [];
+      var it = (state && state.tracks && state.tracks.image && state.tracks.image.blocks) || [];
+      var ct = (state && state.tracks && state.tracks.caption && state.tracks.caption.blocks) || [];
+      hasMedia = (vt.length + it.length + ct.length) > 0;
+    } catch (e) { hasMedia = false; }
+    if (!hasMedia) { if (window.GuildToast) window.GuildToast('The timeline is empty - add a video or an image first'); return; }
+    try {
+      window.GuildRender.open({ job: (window.GuildTimelineJob ? window.GuildTimelineJob() : {}), tracks: state.tracks, preset: preset(), duration: state.dur });
+    } catch (e) {
+      if (window.GuildToast) window.GuildToast('Export did not open: ' + String((e && e.message) || e).slice(0, 60));
+      if (window.GuildDbg) window.GuildDbg('export open: ' + String((e && e.message) || e).slice(0, 120));
+    }
+  }
+
+  /* the caption size follows the preview's real width, so the same line looks the
+     same whether the preview is 220px on a phone or 380px on a desktop */
+  function syncPreview() {
+    var f = document.querySelector('.tlframe');
+    var cap = $('tlCap');
+    if (!f || !cap) return;
+    var pc = ((preset() || {}).cap) || (prof().captions) || { size: 64 };
+    var w = f.clientWidth || 220;
+    cap.style.fontSize = Math.max(8, Math.round((pc.size || 64) / 1080 * w * 1.9)) + 'px';
+  }
+
   function paint() {
     var wrap = $('edBody');
     if (!wrap) return;
@@ -168,19 +205,37 @@
     var caps = p.captions || { size: 64, color: '#FFFFFF', box: true, position: 'bottom', upper: false };
     var aspect = p.size || [1080, 1920];
 
-    var box = el('div', 'tlwrap');
+    var box = el('div', 'tlwrap edark');
+    box.style.setProperty('--edaspect', String(aspect[0]) + '/' + String(aspect[1]));
     var au = document.createElement('audio');
     au.id = 'tlAudio';
     au.preload = 'auto';
     au.style.display = 'none';
     box.appendChild(au);
 
-    /* preview */
+    /* ---- top bar ---- */
+    var top = el('div', 'edtop');
+    var back = el('button', 'edback', '\u2039');
+    back.type = 'button';
+    back.setAttribute('aria-label', 'Back');
+    back.addEventListener('click', function () {
+      var b = document.getElementById('edBack') || document.querySelector('#editScreen .back, .edhead .back');
+      if (b) b.click();
+      else if (window.GuildEditClose) window.GuildEditClose();
+    });
+    var proj = String(window.GuildLastJob || '').replace(/\s+/g, ' ').trim();
+    if (proj.length > 34) proj = proj.slice(0, 33) + '\u2026';
+    var title = el('div', 'edtitle', proj || 'Untitled cut');
+    var expTop = el('button', 'edexp', 'Export');
+    expTop.type = 'button';
+    expTop.addEventListener('click', doExport);
+    top.appendChild(back); top.appendChild(title); top.appendChild(expTop);
+    box.appendChild(top);
+
+    /* ---- main: preview + inspector ---- */
+    var main = el('div', 'edmain');
     var prev = el('div', 'tlprev');
     var frame = el('div', 'tlframe');
-    var pw = 116, ph = Math.round(pw * aspect[1] / aspect[0]);
-    frame.style.width = pw + 'px';
-    frame.style.height = ph + 'px';
     var ov = el('div', 'tlov');
     ov.id = 'tlOv';
     frame.appendChild(ov);
@@ -189,8 +244,6 @@
     var pr0 = preset();
     var lk = (pr0 && pr0.look) || {};
     var pc = (pr0 && pr0.cap) || caps;
-    var fs = Math.max(9, Math.round((pc.size || 64) / 1080 * pw * 1.9));
-    capEl.style.fontSize = fs + 'px';
     capEl.style.color = pc.color || '#fff';
     capEl.style.fontFamily = lk.font || 'Inter, sans-serif';
     capEl.style.fontWeight = lk.weight || 700;
@@ -204,26 +257,43 @@
     else { capEl.style.bottom = '14%'; }
     frame.appendChild(capEl);
     prev.appendChild(frame);
-    box.appendChild(prev);
 
-    /* transport */
+    /* transport: frame back, play, frame forward, time */
     var bar = el('div', 'tlbar');
-    var play = el('button', 'tlplay', '▶');
+    var fBack = el('button', 'tlstep', '\u2039');
+    fBack.type = 'button';
+    fBack.setAttribute('aria-label', 'One frame back');
+    fBack.addEventListener('click', function () { stop(); seekTo(t - 1 / 30); });
+    var play = el('button', 'tlplay', '\u25B6');
     play.id = 'tlPlay'; play.type = 'button';
     play.setAttribute('aria-label', 'Play');
     play.addEventListener('click', toggle);
+    var fFwd = el('button', 'tlstep', '\u203A');
+    fFwd.type = 'button';
+    fFwd.setAttribute('aria-label', 'One frame forward');
+    fFwd.addEventListener('click', function () { stop(); seekTo(t + 1 / 30); });
     var time = el('span', 'tltime', '0:00 / ' + fmt(state.dur));
     time.id = 'tlTime';
-    var zoom = el('div', 'tlzoom');
-    var zo = el('button', '', '−'); zo.type = 'button'; zo.setAttribute('aria-label', 'Zoom out');
-    zo.addEventListener('click', function () { setPps(state.pps - 12); });
-    var zi = el('button', '', '+'); zi.type = 'button'; zi.setAttribute('aria-label', 'Zoom in');
-    zi.addEventListener('click', function () { setPps(state.pps + 12); });
-    zoom.appendChild(zo); zoom.appendChild(zi);
-    bar.appendChild(play); bar.appendChild(time); bar.appendChild(zoom);
-    box.appendChild(bar);
+    bar.appendChild(fBack); bar.appendChild(play); bar.appendChild(fFwd); bar.appendChild(time);
+    prev.appendChild(bar);
 
-    /* timeline */
+    /* zoom slider, right where the timeline is */
+    var zrow = el('div', 'tlzoomrow');
+    zrow.appendChild(el('span', 'tlzlbl', 'Zoom'));
+    var zr = document.createElement('input');
+    zr.type = 'range';
+    zr.id = 'tlZoomR';
+    zr.min = String(MINPPS); zr.max = String(MAXPPS); zr.step = '1';
+    zr.value = String(state.pps || MINPPS);
+    zr.setAttribute('aria-label', 'Timeline zoom');
+    zr.addEventListener('input', function () { setPps(Number(zr.value)); });
+    zrow.appendChild(zr);
+    prev.appendChild(zrow);
+    main.appendChild(prev);
+
+    box.appendChild(main);
+
+    /* ---- timeline ---- */
     var scroll = el('div', 'tlscroll');
     scroll.id = 'tlScroll';
     var inner = el('div', 'tlinner');
@@ -255,51 +325,45 @@
     stage.appendChild(head);
     box.appendChild(stage);
 
-    var selBox = el('div', 'tlsel');
-    selBox.id = 'tlSel';
-    selBox.hidden = true;
-    box.appendChild(selBox);
-
+    /* ---- toolbar: an icon and a label each, and every one of them does its job.
+       A button that cannot act is not shown (main, 26 Dec 11:45am). ---- */
     var tools = el('div', 'tltools');
-    var split = el('button', '', 'Split'); split.type = 'button';
-    split.addEventListener('click', splitBlock);
-    var addc = el('button', '', 'Add caption'); addc.type = 'button';
-    addc.addEventListener('click', function () { addBlock('caption'); openPicker(); });
-    var styleBtn = el('button', '', 'Caption style'); styleBtn.type = 'button';
-    styleBtn.addEventListener('click', openPicker);
-    var job = el('button', '', 'Copy job'); job.type = 'button';
-    job.addEventListener('click', copyJob);
-    var expB = el('button', '', 'Export'); expB.type = 'button';
-    expB.addEventListener('click', function () {
-      if (!window.GuildRender) { if (window.GuildToast) window.GuildToast('Export is not loaded'); return; }
-      /* nothing to render is not an export: no video and no pictures on the
-         timeline means there is no video to make */
-      var hasMedia = false;
-      try {
-        var vt = (state && state.tracks && state.tracks.video && state.tracks.video.blocks) || [];
-        var it = (state && state.tracks && state.tracks.image && state.tracks.image.blocks) || [];
-        var ct = (state && state.tracks && state.tracks.caption && state.tracks.caption.blocks) || [];
-        /* a caption-only cut is a real video (words on a card), so it can export */
-        hasMedia = (vt.length + it.length + ct.length) > 0;
-      } catch (e) { hasMedia = false; }
-      if (!hasMedia) { if (window.GuildToast) window.GuildToast('The timeline is empty — add a video or an image first'); return; }
-      /* a button that does nothing is worse than one that says what broke */
-      try {
-        /* `job` in this scope is the Copy-job button; the project object comes from window.GuildTimelineJob */
-        window.GuildRender.open({ job: (window.GuildTimelineJob ? window.GuildTimelineJob() : {}), tracks: state.tracks, preset: preset(), duration: state.dur });
-      } catch (e) {
-        if (window.GuildToast) window.GuildToast('Export did not open: ' + String((e && e.message) || e).slice(0, 60));
-        if (window.GuildDbg) window.GuildDbg('export open: ' + String((e && e.message) || e).slice(0, 120));
-      }
-    });
-    var headExp = document.getElementById('edExport');
-    if (headExp) headExp.onclick = function () { expB.click(); };
-    var sett = el('button', '', 'Settings'); sett.type = 'button';
-    sett.addEventListener('click', showPanel);
-    tools.appendChild(split); tools.appendChild(addc); tools.appendChild(styleBtn); tools.appendChild(expB); tools.appendChild(job); tools.appendChild(sett);
+    function toolBtn(icon, label, fn, id) {
+      var b = el('button', 'edtool');
+      b.type = 'button';
+      if (id) b.id = id;
+      var i = el('i', 'edti');
+      i.textContent = icon;
+      var l = el('span', 'edtl');
+      l.textContent = label;
+      b.appendChild(i); b.appendChild(l);
+      b.addEventListener('click', fn);
+      return b;
+    }
+    tools.appendChild(toolBtn('\u2702', 'Split', splitBlock, 'tlSplit'));
+    tools.appendChild(toolBtn('T', 'Text', function () { addBlock('caption'); openPicker(); }));
+    tools.appendChild(toolBtn('\u25A6', 'Style', openPicker));
+    tools.appendChild(toolBtn('\u2715', 'Delete', deleteBlock, 'tlDelete'));
     box.appendChild(tools);
 
-    box.appendChild(el('p', 'ednote', 'One playhead runs every layer. Tap the timeline to scrub, tap a block to trim it. Effects are asked for in the chat with Reel.'));
+    /* ---- inspector sheet: opens over the panel for the selected block only ---- */
+    var sheet = el('div', 'edsheet');
+    sheet.id = 'tlSheet';
+    sheet.hidden = true;
+    var shh = el('div', 'edsheet-h');
+    var sht = el('div', 'edsheet-t', 'Inspector');
+    var shx = el('button', 'edsheet-x', '\u2715');
+    shx.type = 'button';
+    shx.setAttribute('aria-label', 'Close inspector');
+    shx.addEventListener('click', function () { sheet.hidden = true; });
+    shh.appendChild(sht); shh.appendChild(shx);
+    sheet.appendChild(shh);
+    var selBox = el('div', 'tlsel');
+    selBox.id = 'tlSel';
+    sheet.appendChild(selBox);
+    box.appendChild(sheet);
+
+    box.appendChild(el('p', 'ednote', 'One playhead runs every layer. Tap the timeline to scrub, tap a block to edit it. Effects are asked for in the chat with Reel.'));
 
     wrap.appendChild(box);
 
@@ -307,6 +371,7 @@
     layout();
     bindScrub(scroll);
     draw();
+    syncPreview();
   }
 
   function setPps(v, quiet) {
@@ -582,6 +647,8 @@
     if (!box) return;
     var b = blockOf(trackId, id);
     if (!b) return;
+    var sheet = $('tlSheet');
+    if (sheet) sheet.hidden = false;
     var tr = TRACKS.filter(function (x) { return x.id === trackId; })[0] || { label: trackId, kind: 'clip' };
     box.innerHTML = '';
     box.hidden = false;
@@ -913,6 +980,22 @@
     state.tracks[trackId].blocks.sort(byStart);
     if (b.start + b.dur > state.dur) state.dur = r2(b.start + b.dur + 0.2);
     persist(); layout(); pick(trackId, b.id); draw();
+  }
+
+  /* delete the selected block; the last caption or the scene is never deleted,
+     because a cut with nothing on it is not a cut */
+  function deleteBlock() {
+    if (!sel) { if (window.GuildToast) window.GuildToast('Tap a block first'); return; }
+    var tr = state.tracks[sel.track];
+    if (!tr) return;
+    var list = tr.blocks || [];
+    var keep = (sel.track === 'video') ? 1 : 0;
+    if (list.length <= keep) { if (window.GuildToast) window.GuildToast('That is the only block on this layer'); return; }
+    tr.blocks = list.filter(function (b) { return b.id !== sel.id; });
+    sel = null;
+    var sheet = $('tlSheet');
+    if (sheet) sheet.hidden = true;
+    persist(); layout(); draw();
   }
 
   function splitBlock() {
