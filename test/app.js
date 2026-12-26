@@ -5748,7 +5748,11 @@
         } else if (ev.type === 'error') {
           quietOff();
           dropTyping();
-          answerShown = true;
+          /* NOT answerShown = true here. When the PLAN call itself fails the run's promise
+             rejects before the summary below can print, and the outer catch is gated on
+             answerShown - so the thread went silent: only "Free could not be reached from
+             the browser..." and nothing else (driven on the served page, 26 Dec 2:15pm).
+             The flag is set below, when a stop line is actually added. */
           /* when a step already failed, the one summary line at the end says it with the
              step's name; a second generic "Stopped:" line on top of it is noise */
           /* the reason is kept, not printed: the step summary at the end names the steps
@@ -5898,7 +5902,11 @@
       if (!answerShown) {
         answerShown = true;
         try { window.__lastErr = 'catchB: ' + String((e && e.stack) || (e && e.message) || e).slice(0, 400); } catch (eZ2) {}
-        addMsg({ who: 'guild', label: who, text: 'Stopped: ' + plainWhy((e && e.message) || String(e)), err: true }); deskState('failed');
+        /* the same two languages the summary uses: a run that stopped at the plan stage
+           said "Stopped:" in English inside a Hinglish thread (same fault, 26 Dec) */
+        var caughtWhy = plainWhy((e && e.message) || String(e));
+        addMsg({ who: 'guild', label: who, text: say('Ruk gaya: ', 'Stopped: ') + (replyLang() === 'en' ? caughtWhy : hiWhy(caughtWhy)), err: true });
+        deskState('failed');
         saveThreads();
       }
     });
