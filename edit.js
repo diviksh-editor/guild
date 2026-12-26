@@ -12,7 +12,7 @@
 
   var DEFAULT = {
     aspect: '9:16', res: 1080, fps: 30, zoom: 'in',
-    cap: { on: true, size: 64, pos: 'bottom', box: true, upper: false, color: '#FFFFFF' },
+    cap: { on: true, size: 64, pos: 'bottom', box: false, upper: false, color: '#FFFFFF' },
     voice: 'hi-IN-SwaraNeural', rate: '+0%', effect: 'pop', accent: '#FFD400',
     music: { on: true, db: -20 }
   };
@@ -188,11 +188,17 @@
     /* captions */
     wrap.appendChild(group('Captions'));
     wrap.appendChild(row('Captions', toggle(p.cap.on, function (v) { p.cap.on = v; })));
-    wrap.appendChild(row('Size', range(44, 96, 2, p.cap.size, 'px', function (v) { p.cap.size = v; })));
-    wrap.appendChild(row('Place', seg([['bottom', 'Bottom'], ['center', 'Middle'], ['top', 'Top']], p.cap.pos, function (v) { p.cap.pos = v; })));
-    wrap.appendChild(row('Box behind', toggle(p.cap.box, function (v) { p.cap.box = v; })));
-    wrap.appendChild(row('Capitals', toggle(p.cap.upper, function (v) { p.cap.upper = v; })));
-    wrap.appendChild(row('Colour', seg([['#FFFFFF', 'White'], ['#16130f', 'Black']], p.cap.color, function (v) { p.cap.color = v; })));
+    /* His stated style is the default, stated in one line, not a set of questions: plain
+       white text, the spoken word in yellow, black outline, no box or marker behind it.
+       The four option rows (size, place, capitals, colour) asked him to design captions
+       every time he opened this screen; the style is set and changes in one line in the
+       chat (main, 26 Dec 10:03am). No 'Box behind' row either - the renderer never draws
+       a box (his rule), so that toggle changed the preview and nothing else. */
+    var capNote = document.createElement('p');
+    capNote.className = 'ednote';
+    capNote.textContent = 'Captions: white text, the word being spoken in yellow, black outline, no box behind. '
+      + 'That is your style, set as the default — say one line in the chat to change it.';
+    wrap.appendChild(capNote);
 
     /* voice */
     wrap.appendChild(group('Voiceover'));
