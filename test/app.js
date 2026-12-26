@@ -4909,7 +4909,10 @@
     var t = String(text || '');
     if (/\b(script|scripts|likho|likh do|write the script)\b/i.test(t)) return false;
     var wants = /\b(topics?|ideas?|subjects?|what should i (make|do|post))\b/i.test(t);
-    var verb = /\b(select|choose|pick|give|suggest|de|do|banao|chuno|list|need|want)\b/i.test(t);
+    /* "mujhe ideas chahiye videos ke liye" asked for topics and got a two-step script plan,
+       because "chahiye" was not in the verb list (driven 26 Dec on the served page). Asking
+       for ideas is asking for topics in his own words, so the verb list carries them. */
+    var verb = /\b(select|choose|pick|give|suggest|de|do|banao|chuno|list|need|want|chahiye|chaahiye|chaiye)\b/i.test(t);
     return !!(wants && verb);
   }
 
