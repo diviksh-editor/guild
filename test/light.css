@@ -1524,6 +1524,21 @@ html.ed-open #edBody, body.ed-open #edBody{position:fixed;inset:0;z-index:60;bac
   .edark .edsnap.on{background:#14302e;color:var(--edacc);border-color:var(--edacc)}
   .edark .tlstage{height:262px;min-height:262px}
 }
+
+/* CapCut's far-left icon rail, desktop only */
+.edark .edrail{display:none}
+@media (min-width:900px){
+  .edark{grid-template-columns:72px 264px minmax(0,1fr) 280px;
+    grid-template-areas:"top top top top" "rail bin main insp" "tlbar tlbar tlbar tlbar" "tl tl tl tl" "tools tools tools tools";}
+  .edark .edrail{display:flex;grid-area:rail;flex-direction:column;align-items:center;gap:2px;
+    padding:10px 0;background:#101014;border-right:1px solid var(--edline)}
+  .edark .edrailbtn{width:60px;padding:8px 2px;border:0;background:transparent;color:var(--eddim);
+    font:600 9px/1.1 Inter,sans-serif;border-radius:8px;display:flex;flex-direction:column;align-items:center;gap:5px;cursor:pointer}
+  .edark .edrailbtn i{font:400 16px/1 Inter,sans-serif;font-style:normal;color:#cfcfd6}
+  .edark .edrailbtn.on{background:#1c1c22;color:var(--edink)}
+  .edark .edrailbtn.on i{color:var(--edacc)}
+  .edark .edtabs{display:none}
+}
 /* a bigger canvas: the preview takes the width, the timeline keeps two lanes */
 @media (max-width:899px){
   .edark .edtop{height:83px}
