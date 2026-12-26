@@ -5136,15 +5136,24 @@
      own (questions, refusals, offers) is written twice and picked with this, so an English
      message gets English back and a Hinglish one gets Hinglish (main, 26 Dec 10:53am). */
   function replyLang() {
-    var last = '';
+    /* The answer "Hindi" is a language NAME, not English prose: reading it as the
+       thread's language flipped a Hinglish thread to English at the next question
+       (driven on the served page 26 Dec 1:52pm: "Hindi" -> "What kind - a documentary,
+       an explainer, or something else?"). A line that only names a language or a
+       length leaves the language where the last real sentence put it. */
+    var BARE = /^\s*(hindi|english|hinglish|roman|hi|en|hindi me|english me|hindi mein|english mein|\d{1,3}\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes)?|half a minute|a minute|one minute|two minutes|ek minute|do minute|aadha minute|dedh minute)\s*[.!]?\s*$/i;
+    var last = '', real = '';
     try {
       for (var i = state.messages.length - 1; i >= 0; i--) {
         var m = state.messages[i];
-        if (m && m.who === 'me' && m.text) { last = String(m.text); break; }
+        if (!m || m.who !== 'me' || !m.text) continue;
+        var t = String(m.text);
+        if (!last) last = t;
+        if (!BARE.test(t)) { real = t; break; }
       }
     } catch (e) {}
-    if (!last) last = String(window.GuildLastJob || '');
-    return detectLangOf(last) === 'english' ? 'en' : 'hi';
+    var src = real || String(window.GuildLastJob || '') || last;
+    return detectLangOf(src) === 'english' ? 'en' : 'hi';
   }
   function say(hiText, enText) { return replyLang() === 'en' ? enText : hiText; }
   window.GuildReplyLang = replyLang;
