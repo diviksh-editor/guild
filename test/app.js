@@ -5473,6 +5473,12 @@
      produces one. Deliberately narrow - a question about a script is not a script. */
   function wantsWork(text) {
     var t = String(text || '');
+    /* scriptGate() rewrites the job into its slots ("Script for: ... Language: ...
+       Length: 45 seconds."), which carries no verb, so wantsWork said no, the
+       classifier said "assistant", and the app answered a script job with a chat
+       reply that never ran - on the Anvil desk, the desk the app opens on. Found
+       26 Dec on the served page. A built slot sentence is work by definition. */
+    if (/^\s*Script for:/i.test(t)) return true;
     if (/\b(how (do|to|can|should)|what (is|are|makes)|why|kya hota|kaise bana\w*)\b/i.test(t) && !/\b(banao|likho|write|make me|bana do|chahiye)\b/i.test(t)) return false;
     var deliverable = /\b(script|scripts|reel|video|topics?|captions?|subtitles|voiceover|voice-over|thumbnail|research|facts|outline|beats)\b/i.test(t);
     var verb = /\b(banao|bana do|banade|likho|likh do|chahiye|write|make|create|generate|give me|select|choose|research|find)\b/i.test(t);
