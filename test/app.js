@@ -5008,6 +5008,23 @@
         text: 'Okay - stopped. Say the word when you want to pick this up again.' });
       return { handled: true };
     }
+    /* A no that carries a subject is a change of mind, not a refusal: "no, about coffee
+       instead" was answered by the chat model with "Okay - nothing is running" and his new
+       subject was thrown away (driven 26 Dec; flowStep's own branches never ran, so this is
+       decided here in code, with the model kept out of it). */
+    var chg = String(text || '').match(/^\s*(?:no|nope|nahi|nahin)\b[\s,.:;\-]*(.*)$/i);
+    if (chg) {
+      var rest = String(chg[1] || '').replace(/\b(actually|instead|but|please|about|on|regarding|for|make it|banao|banau)\b/gi, ' ')
+        .replace(/\s+/g, ' ').trim();
+      var ack = /^(thanks|thank you|ok|okay|thik|theek|fine|later|not now|abhi nahi|abhi|now)$/i.test(rest);
+      if (rest && !ack && rest.split(/\s+/).length <= 6) {
+        addMsg({
+          who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+          text: 'Theek hai - ' + rest + ' ke baare me kya banana hai? Script, video ya thumbnail.'
+        });
+        return { handled: true };
+      }
+    }
     /* A bare no with nothing pending is not a job: answer it, never run it. Driven 25 Dec:
        "no" on a fresh page started a run ("Fine - style clean aur simple..."). */
     /* a message that only starts with "no" is not a bare no: "no, about coffee instead" is a
