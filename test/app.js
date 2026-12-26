@@ -615,6 +615,24 @@
     if (/[^\x00-\x7F]/.test(t)) return 'His last message is not in English. Reply in the same language and script he used.';
     return 'His last message is in English. Reply in English.';
   }
+  /* the language of the thread, for the worker prompts */
+  function threadLangText() {
+    try {
+      for (var i = state.messages.length - 1; i >= 0; i--) {
+        var m = state.messages[i];
+        if (m && m.who === 'me' && m.text) return String(m.text);
+      }
+    } catch (e) {}
+    return String(window.GuildLastJob || '');
+  }
+  function withStepLang(messages) {
+    var out = messages.slice();
+    var has = out.some(function (m) { return m && m.role === 'system' && /Reply in |language he used|language of his last message/i.test(String(m.content || '')); });
+    if (has) return out;
+    out.splice(0, 0, { role: 'system', content: langLineFor(threadLangText())
+      + ' Every sentence of your reply, including questions, must be in that language. Do not switch to Hindi or Hinglish when he is writing in English.' });
+    return out;
+  }
   function withLang(messages, text) {
     var out = messages.slice();
     var lastUser = text;
@@ -898,7 +916,16 @@
           finish(kind === 'limit' ? secs : 30);
           return;
         }
-        if (window.GuildShift && kind === 'limit') window.GuildShift(from.id, to.id, to.model);
+        /* one line, once per provider: which one failed and why, then the next try.
+           He should never have to guess why the app moved (main, 26 Dec 11:39am). */
+        if (kind === 'limit') {
+          window.__saidLimit = window.__saidLimit || {};
+          if (!window.__saidLimit[c.id]) {
+            window.__saidLimit[c.id] = 1;
+            shiftLine(lbl + (daily ? say(' ka daily limit khatam ho gaya', ' has used up its daily limit')
+              : say(' ka limit bhar gaya', ' hit its limit')) + say('. Agla route try kar raha hoon.', '. Trying the next route.'));
+          }
+        }
         return step();
       });
     }
@@ -1475,6 +1502,11 @@
     /* A step is allowed to fail only after one more try: a 429 on the free route
        used to kill a whole reel while the other route was still cooling. */
     function chatStep(cfg2, messages, opts2) {
+      /* Every worker's step goes through here. Quill's line came back in heavy Hindi
+         inside an English thread (user's voice note, 26 Dec 11:39am) because the step
+         prompt carried no language line: only the planner did. The line is added here,
+         once, for all eight agents, and never twice. */
+      messages = withStepLang(messages);
       return apiChat(cfg2, messages, opts2).catch(function (e) {
         var rl = e && (e.rateLimited || e.status === 429 || /limit: wait/i.test(String(e.message || '')));
         if (!rl) throw e;
@@ -3044,7 +3076,34 @@
   };
   window.GuildUsed = function (p, model) {
     state.lastUsed = { provider: p, model: model };
+    /* he asked which provider answered (26 Dec 11:39am): the app says it instead of
+       leaving him to guess. One small tag under the reply, never a badge on the desk. */
+    try { tagRoute(p); } catch (e) {}
   };
+  function routeLabel(p) {
+    var c = PROVIDERS[p] || {};
+    if (p === 'pollinations' || p === 'pollinations-oa') return say('free route', 'free route');
+    return (c.label || p);
+  }
+  function tagRoute(p) {
+    var talk = $('talk');
+    if (!talk || !p) return;
+    var nodes = talk.querySelectorAll('.msg.in');
+    var last = null;
+    for (var i = nodes.length - 1; i >= 0; i--) {
+      if (nodes[i].querySelector('.via')) continue;
+      last = nodes[i]; break;
+    }
+    if (!last) return;
+    var tag = last.querySelector('.via');
+    if (!tag) {
+      tag = document.createElement('div');
+      tag.className = 'via';
+      last.appendChild(tag);
+    }
+    tag.textContent = (replyLang() === 'en' ? 'via ' : 'via ') + routeLabel(p);
+  }
+  window.GuildRouteLabel = routeLabel;
 
   function status(text, mode) {
     var row = $('status'), st = $('stext');
@@ -4568,6 +4627,11 @@
     var lang = '';
     if (/\bhindi\b|hinglish|roman/i.test(t)) lang = 'Hindi (Roman Hinglish)';
     else if (/\benglish\b/i.test(t)) lang = 'English';
+    /* the kind of video is its own slot: "documentary" with no kind named was written
+       anyway (user's voice note, 26 Dec 11:38am) */
+    var kind = '';
+    var km = t.match(/\b(documentary|documentry|explainer|tutorial|vlog|promo|advert|skit|podcast|story|kahani|faceless)\b/i);
+    if (km) kind = km[1].toLowerCase();
     var secs = 0;
     var m = t.match(/(\d{1,3})\s*(s\b|sec|secs|second|seconds)/i);
     if (m) secs = parseInt(m[1], 10);
@@ -4599,7 +4663,7 @@
     for (var g = 0; g < 4; g++) topic = topic.replace(filler, '').replace(/\s+/g, ' ').trim();
     var words = topic ? topic.split(' ').filter(function (w) { return w.length > 1; }) : [];
     if (!words.length) topic = '';
-    return { topic: topic, lang: lang, secs: secs };
+    return { topic: topic, lang: lang, secs: secs, kind: kind };
   }
 
   /* He hands the choice over in his own words, in either language. When he does,
@@ -4612,7 +4676,7 @@
   function askScript() {
     var s = state.scriptAsk || {};
     s.asked = (s.asked || 0) + 1;
-    s.need = !s.topic ? 'topic' : (!s.lang ? 'lang' : 'secs');
+    s.need = !s.topic ? 'topic' : (!s.lang ? 'lang' : (!s.secs ? 'secs' : 'kind'));
     state.scriptAsk = s;
     /* the question speaks the language he wrote in: an English message was
        answered with "kaunsi bhasha - Hindi ya English" (25 Dec) */
@@ -4621,6 +4685,7 @@
     if (!s.topic) missing.push(hi ? 'topic kya hai' : 'what the topic is');
     if (!s.lang) missing.push(hi ? 'kaunsi bhasha - Hindi ya English' : 'which language - Hindi or English');
     if (!s.secs) missing.push(hi ? 'kitne second ka' : 'how many seconds');
+    if (!s.kind) missing.push(hi ? 'kis type ka - documentary, explainer, ya kuch aur' : 'what kind - documentary, explainer, or something else');
     /* His rule, 25 Dec 9:21am: a question the app asks carries NO option buttons.
        He answers by typing in the field, in his own words ("aisi-aisi edit kar").
        Any structure belongs in the wording of the question, not in tappable chips. */
@@ -4653,6 +4718,7 @@
         if (!s.topic && hp.topic) s.topic = hp.topic;
         if (!s.lang && hp.lang) s.lang = hp.lang;
         if (!s.secs && hp.secs) s.secs = hp.secs;
+        if (!s.kind && hp.kind) s.kind = hp.kind;
       }
       try {
         var f = window.GuildMemory ? window.GuildMemory.facts() : null;
@@ -4690,6 +4756,7 @@
         if (p.topic) s.topic = p.topic;
         if (p.lang && !s.lang) s.lang = p.lang;
         if (p.secs && !s.secs) s.secs = p.secs;
+        if (p.kind && !s.kind) s.kind = p.kind;
       }
     }
     /* A gate that swallows everything is a trap: he asked "what makes a good first
@@ -4707,10 +4774,10 @@
       state.scriptAsk = null;
       return 'Script for: ' + (s.topic || 'the topics you pick yourself - choose four or five that fit his channel') + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds. He left the choice to you: pick it, do not ask him again.';
     }
-    if (!s.topic || !s.lang || !s.secs) { askScript(); return true; }
+    if (!s.topic || !s.lang || !s.secs || !s.kind) { askScript(); return true; }
     /* (the guard above keeps the question open; the slot rules below stop a later
        answer from overwriting a slot that is already settled) */
-    var built = 'Script for: ' + s.topic + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds.';
+    var built = 'Script for: ' + s.topic + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds. Type: ' + s.kind + '.';
     state.scriptAsk = null;          /* used up: the next job asks again */
     return built;
   }
@@ -5036,7 +5103,7 @@
   window.GuildReplyLang = replyLang;
 
   /* the format word he used, when nothing else about it was given */
-  function formatAsk(text) {
+  function formatAskUnused(text) {
     var t = String(text || '');
     if (!t || t.length > 200) return '';
     var m = t.match(/\b(documentary|docu|explainer|tutorial|vlog|advert|advertisement|promo|trailer|podcast)\b/i);
@@ -5266,18 +5333,6 @@
        only then the detail is asked. He asked "can you edit video for me" and the app
        jumped straight to "which language / how long" without ever answering (user's
        screenshot, main 26 Dec 10:54am). */
-    /* A format named but not described is half an input: "documentary" with no kind, no length,
-       no tone. The app wrote the script anyway ("I can proceed with creating the video about
-       Newton's laws"), which is assuming instead of asking (user's voice note, 26 Dec 11:38am).
-       One short question first, then the work. */
-    if (formatAsk(job)) {
-      addMsg({
-        who: 'guild', label: deskWho(), noVoice: true,
-        text: say('Theek hai - ' + formatAsk(job) + '. Kitna lamba aur kis tone me? Ek line me bata do, phir shuru karta hoon.',
-          'Okay - ' + formatAsk(job) + '. How long should it be, and in what tone? One line and I will start.')
-      });
-      return;
-    }
     if (capabilityAsk(job)) {
       addMsg({
         who: 'guild', label: deskWho(), noVoice: true,
