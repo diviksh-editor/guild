@@ -5368,7 +5368,15 @@
       if (fl && fl.handled) { try { window.__srWhy = 'flow'; } catch (eS1) {} return; }
       if (fl && fl.job) job = fl.job;
     } catch (e) {}
-    if (topicAsk(job)) { try { window.__srWhy = 'topics'; } catch (eS2) {} makeTopics(job); return; }
+    /* "make a video on a chill topic" was answered with five topic ideas instead of the
+       question the video gate asks (driven on the served page, 26 Dec 11:43am): the word
+       "topic" in a make-a-video line sent it to the topics desk. A line that asks to MAKE
+       a video or a script is a video job, and the gate asks what is missing. Topics are
+       only for a line that asks FOR topics. */
+    var _makeVideo = /\b(video|reel|script|voiceover|voice-over)\b/i.test(job)
+      && /\b(make|banao|bana\s*do|banade|create|bana|chahiye|banani|banana)\b/i.test(job)
+      && !/\b(topics?|ideas?|subjects?)\b[^.?!]{0,12}\b(batao|bata\s*do|do|de|de\s*do|give|chahiye|suggest)\b/i.test(job);
+    if (!_makeVideo && topicAsk(job)) { try { window.__srWhy = 'topics'; } catch (eS2) {} makeTopics(job); return; }
     /* A picture asked for in the thread is made, whichever desk he is standing on:
        driven 25 Dec, "make a picture of a cat" on the video desk started a full video
        plan instead of making the picture. The picture path itself refuses anything
