@@ -575,8 +575,8 @@
   /* the access code lives as a salted hash in data/gate.json, so the code itself is
      nowhere in this bundle. These constants are only the fallback if that file cannot
      be fetched. Changing the code = replacing that one file, no rebuild. */
-  var GATE_SALT = '138d09f507e225a0';
-  var GATE_HASH = '83f9cd3963fe1eb8ee33164f84a5f45ca7b82c801acc101318ed2607afd2476f';
+  var GATE_SALT = 'c16e609650659efa';
+  var GATE_HASH = 'f27fab34b43922b5dc8f360141137adb529ae2b2e869bf99d7c2bb02590da5ff';
   /* Replies are English, always. He asked for this on 23 Dec after replies kept coming
      back in Hindi. Any old stored override is dropped; a spoken "hindi me" applies to
      that one turn only and never sticks. */
