@@ -9,12 +9,18 @@
 (function (root) {
   'use strict';
 
+  /* Every question, the offer and the refusals speak the language of HIS last message:
+     he wrote in English and got Hinglish back ("Hey can you edit video for me" ->
+     Hinglish), which is the rule broken (main, 26 Dec 10:53am). app.js sets this before
+     the flow runs, from the last message he sent. */
+  var LANG = 'hi';
+  function setLang(l) { LANG = (String(l || '').toLowerCase() === 'en') ? 'en' : 'hi'; }
   var Q = {
-    topic: 'What is the video about?',
-    lang: 'Which language - Hindi or English?',
-    secs: 'How long - 30 seconds, 1 minute, or 2 minutes?'
+    topic: { hi: 'Video kis baare me hai?', en: 'What is the video about?' },
+    lang: { hi: 'Bhasha kaunsi - Hindi ya English?', en: 'Which language - Hindi or English?' },
+    secs: { hi: 'Kitne second ka - 30 second, 1 minute ya 2 minute?', en: 'How long - 30 seconds, 1 minute, or 2 minutes?' }
   };
-  var NEXT_STEP = 'Want me to make the video now?';
+  var NEXT_STEP = { hi: 'Video bana doon ab?', en: 'Want me to make the video now?' };
 
   /* --- intent, from his words only -------------------------------------- */
   var ASK_TOPICS = /\b(topics?|ideas?|subjects?)\b/i;
@@ -127,7 +133,11 @@
     return '';
   }
 
-  function question(slot) { return Q[slot] || ''; }
+  function question(slot) {
+    var q = Q[slot];
+    if (!q) return '';
+    return (typeof q === 'string') ? q : (q[LANG] || q.hi);
+  }
 
   /* the job is BUILT from the slots, never parsed back out of the thread */
   function jobText(slots) {
@@ -138,7 +148,8 @@
 
   /* the next thing is offered, never started */
   function nextStepLine(what) {
-    return what === 'thumbnail' ? 'Want the thumbnail now?' : NEXT_STEP;
+    if (what === 'thumbnail') return LANG === 'en' ? 'Want the thumbnail now?' : 'Thumbnail bana doon ab?';
+    return NEXT_STEP[LANG] || NEXT_STEP.hi;
   }
   function isYes(text) {
     return /^\s*(yes|yeah|yep|ok|okay|sure|haan|han|ha|banao|karo|do it|go ahead|chalo|theek hai)\b/i.test(String(text || ''));
@@ -187,7 +198,7 @@
 
   var API = { detectIntent: detectIntent, langMatches: langMatches, languageLine: languageLine, fill: fill, missing: missing, question: question,
     jobText: jobText, secs: secs, lang: lang, topic: topic, nextStepLine: nextStepLine,
-    isYes: isYes, isNo: isNo, isNewRequest: isNewRequest, QUESTIONS: Q };
+    isYes: isYes, isNo: isNo, isNewRequest: isNewRequest, QUESTIONS: Q, setLang: setLang };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.GuildFlow = API;
 })(typeof window !== 'undefined' ? window : this);
