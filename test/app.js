@@ -793,6 +793,12 @@
       return 'The free route has used up its free replies for today. It comes back in about ' + hrs + ' hours.';
     }
     if (!hasKey && onlyLimit) return 'The free route is busy right now. Try again in a minute.';
+    /* every route was unreachable: that is the connection, not a queue. The old line
+       listed the internal route names twice ("Free: could not be reached ·
+       pollinations-oa: could not be reached"), which is machinery in his face
+       (driven on the served page, 26 Dec 2:04pm). */
+    var allNet = (tried || []).length > 0 && (tried || []).every(function (t) { return t.kind === 'net'; });
+    if (!hasKey && allNet) return 'The free route could not be reached. Check the connection, then try again.';
     return bits.join(' · ') + (hasKey ? '. Check the key rows in Settings, or try again in a minute.' : '. Try again in a minute.');
   }
 
@@ -2624,6 +2630,20 @@
     try { anyKey = Object.keys(state.keys || {}).length > 0; } catch (eK) {}
     if (!anyKey) return 'no answer came back. Try again in a minute.';
     return 'no answer came back. Try again, and if it repeats check the key in Settings.';
+  }
+
+  /* The reason a run stopped is written once, in English plain words (plainWhy/failLine).
+     Dropped into a Hinglish sentence it read half-and-half ("Ruk gaya: ... - The free route
+     could not be reached"). This says the same few reasons in the thread's own language;
+     anything it does not know is left exactly as it came. */
+  function hiWhy(t) {
+    var s = String(t || '');
+    if (/free route could not be reached/i.test(s)) return 'free route tak nahi pahunch paya - connection check karo, phir try karo.';
+    if (/free route is busy/i.test(s)) return 'free route abhi busy hai - ek minute baad try karo.';
+    if (/used up its free replies/i.test(s)) return 'free route ki aaj ki free replies khatam ho gayi hain.';
+    if (/no connection/i.test(s)) return 'connection nahi hai - network check karo, phir poochho.';
+    if (/the key was refused/i.test(s)) return 'key reject ho gayi - Settings me key check karo.';
+    return s;
   }
 
   function mmss(sec) {
@@ -5654,7 +5674,10 @@
       function quietArm(what) {
         quietOff();
         quietTimer = setTimeout(function () {
-          var hiQ = detectLangOf(String(window.GuildLastJob || '')) !== 'english';
+          /* GuildLastJob is written when a run ENDS, so during this run it still held the
+             previous job: an English job got a Hinglish progress line (driven on the served
+             page, 26 Dec 2:05pm). The job in hand is the one to read. */
+          var hiQ = detectLangOf(String(job || window.GuildLastJob || '')) !== 'english';
           var nmQ = String(what || 'the step');
           addMsg({
             who: 'guild', label: who, noVoice: true,
@@ -5704,7 +5727,10 @@
                through plainWhy turned "sirf watermark wali image mili, woh main nahi lagata.
                Baaki run chalta rahega." into "no answer came back" - a different, wrong
                reason (driven 26 Dec on the served page). */
-            var rawStep = String(ev.text || '').replace(/^.*?step failed:\s*/i, '').replace(/^\s*[A-Za-z ]+ step fail:\s*/i, '').trim();
+            /* apiChat marks a line it wrote itself with a leading ~ ("already his words").
+               That marker is internal; it was printed in the stop line as "~Free: could not
+               be reached" (driven on the served page, 26 Dec 2:05pm). Strip it here. */
+            var rawStep = String(ev.text || '').replace(/^.*?step failed:\s*/i, '').replace(/^\s*[A-Za-z ]+ step fail:\s*/i, '').replace(/^~\s*/, '').trim();
             var looksMachinery = /no answer came back|empty reply|HTTP \d|stream:|Pollinations|jawab nahi/i.test(rawStep);
             lastStepWhy = (!rawStep || looksMachinery) ? plainWhy(rawStep || 'no answer came back') : rawStep;
           } else if (ev.step && ev.step.agent === 'quill' && ev.text && String(ev.text).length > 80) {
@@ -5739,14 +5765,15 @@
           clearJob();
           if (stepFails.length) {
             var many = stepFails.length > 1;
+            var whyEn = String(lastStepWhy || lastRunError || 'no answer came back').replace(/\.+$/, '');
+            var whyHi = hiWhy(whyEn).replace(/\.+$/, '');
             addMsg({
               who: 'guild', label: who, noVoice: true, err: true,
               text: say(
-                'Ruk gaya: ' + stepFails.join(' aur ') + ' ka kaam pura nahi hua - '
-                  + String(lastStepWhy || lastRunError || 'jawab nahi aaya').replace(/\.+$/, '') + '.'
+                'Ruk gaya: ' + stepFails.join(' aur ') + ' ka kaam pura nahi hua - ' + whyHi + '.'
                   + ((ans && ans.text) ? '' : ' Iske neeche kuch nahi bana.'),
                 'Stopped' + ((ans && ans.text) ? '' : ' here') + ': the ' + stepFails.join(' and ') + ' step'
-                  + (many ? 's' : '') + ' did not finish - ' + String(lastStepWhy || lastRunError || 'no answer came back').replace(/\.+$/, '') + '.'
+                  + (many ? 's' : '') + ' did not finish - ' + whyEn + '.'
                   + ((ans && ans.text) ? '' : ' Nothing below ' + (many ? 'them' : 'it') + ' was made.'))
             });
           } else if (lastRunError) {
