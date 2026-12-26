@@ -67,7 +67,9 @@
   };
 
   /* the chain he asked for: top model first, drop down on a limit, climb back when the window passes */
-  var CHAIN = ['zai', 'cohere', 'openrouter', 'groq'];
+  /* Gemini leads again (he asked for it back, 26 Dec 11:14am); the rest of the chain is
+     unchanged, and the keyless route stays last so a step never dies with no key at all. */
+  var CHAIN = ['gemini', 'zai', 'cohere', 'openrouter', 'groq'];
   var LS_COOL = 'guild.cool.v1';
   var coolUntil = {};
   try { coolUntil = JSON.parse(localStorage.getItem(LS_COOL) || '{}') || {}; } catch (e) { coolUntil = {}; }
@@ -5823,14 +5825,15 @@
     /* opening Settings is the moment he expects the key rows to be true: if one
        is saved and never checked, check it now (guarded, so this cannot loop) */
     setTimeout(function () { try { probeSaved(); } catch (e) {} }, 60);
-    /* Gemini first, then Groq, then the rest */
-    /* His rule, 24 Dec 1:16pm: stop using Gemini for anything in the app, and do not ask
-       him for another key. So Gemini is not offered in Settings and nothing routes to it. */
-    var order = ['groq'].concat(Object.keys(PROVIDERS).filter(function (id) {
+    /* Gemini first, then Groq, then the rest.
+       24 Dec he said stop using Gemini; on 26 Dec 11:14am he reversed it himself ("are yrr
+       wapis lana"). So the row is back at the top, and a saved Gemini key shows there with
+       its status like every other provider. */
+    var order = ['gemini', 'groq'].concat(Object.keys(PROVIDERS).filter(function (id) {
       return id !== 'gemini' && id !== 'groq';
     }));
     order.forEach(function (id) {
-      if (!PROVIDERS[id] || id === 'gemini') return;
+      if (!PROVIDERS[id]) return;
       var p = PROVIDERS[id];
       var row = document.createElement('div');
       row.className = 'prow' + (p.keyless ? ' free' : '');
