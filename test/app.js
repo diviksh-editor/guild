@@ -5241,11 +5241,14 @@
         /* the flag has to stay up DURING the recursive call: clearing it first let the
            carried job take the same branch again, and the app looped forever adding
            "Yeh Reel ka kaam hai, yahin kar raha hoon." (driven 26 Dec on the served page) */
-        /* Main's design (26 Dec 10:28am): the carry is an INTERNAL handoff. The work
-           belongs to Reel, but his chat stays Anvil's - same thread, same name on the
-           reply. No thread switch, no "yeh Reel ka kaam hai" line, no second copy of his
-           own message. Just run it here. */
+        /* Carry design stays as it is (main, 26 Dec 10:28am: he accepts the answer landing
+           in the other agent's chat). Switch the thread, say the carry note in one line,
+           and run it there - but never a second copy of his own message. */
         window.__routingJob = true;
+        try {
+          openThread(owner);
+          addMsg({ who: 'guild', label: wname(owner), noVoice: true, text: 'Yeh ' + wname(owner) + ' ka kaam hai, yahin kar raha hoon.' });
+        } catch (e) {}
         try { return startRun(job); }
         finally { window.__routingJob = false; }
       }
