@@ -1531,7 +1531,7 @@ html.ed-open #edBody, body.ed-open #edBody{position:fixed;inset:0;z-index:60;bac
   .edark .tlprev{gap:6px}
   .edark .tlbar{padding:0 2px;height:41px}
   .edark .tlstep.fb{display:none}
-  .edark .tlstage{height:219px;min-height:219px}
+  .edark .tlstage{height:262px;min-height:262px}
   .edark .tltools{padding:12px 4px calc(10px + env(safe-area-inset-bottom))}
   .edark .tlframe{max-height:none;max-width:100vw}
 }
