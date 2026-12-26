@@ -1279,7 +1279,7 @@ body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-ev
 
 @media (max-width:899px){
   .edark{grid-template-columns:minmax(0,1fr);
-    grid-template-rows:83px minmax(0,1fr) auto 219px auto;
+    grid-template-rows:83px minmax(0,1fr) auto 262px auto;
     grid-template-areas:"top" "main" "tlbar" "tl" "tools";}
   .edark .edbin{display:none}
   .edark .tltools{display:flex}
@@ -1514,6 +1514,16 @@ html.ed-open #edBody, body.ed-open #edBody{position:fixed;inset:0;z-index:60;bac
   linear-gradient(var(--edacc),var(--edacc)),linear-gradient(var(--edacc),var(--edacc));
   background-size:100% 2px,100% 2px,70% 2px;background-position:0 3px,0 6px,0 9px;background-repeat:no-repeat;
   background-color:transparent;border:1px solid var(--edacc)}
+
+/* the timeline row above the ruler is gone on a phone: Split and Delete sit in the
+   bottom toolbar, Snap is a small pill in the top bar (main, 26 Dec 1:16pm) */
+@media (max-width:899px){
+  .edark .edtlbar{display:none}
+  .edark .edsnap{flex:0 0 auto;border:1px solid #2e2e3a;background:#1a1a22;color:var(--eddim);
+    font:600 10px/1 Inter,sans-serif;letter-spacing:.04em;padding:6px 8px;border-radius:7px}
+  .edark .edsnap.on{background:var(--edacc);color:#101014;border-color:var(--edacc)}
+  .edark .tlstage{height:262px;min-height:262px}
+}
 /* a bigger canvas: the preview takes the width, the timeline keeps two lanes */
 @media (max-width:899px){
   .edark .edtop{height:83px}
