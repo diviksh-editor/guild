@@ -560,7 +560,8 @@
     var step = pps >= 60 ? 1 : (pps >= 34 ? 2 : 4);
     for (var s2 = 0; s2 <= state.dur; s2 += step) {
       var tick = el('i'); tick.style.left = (s2 * pps + off) + 'px'; ruler.appendChild(tick);
-      var lab = el('b', '', s2 + 's'); lab.style.left = (s2 * pps + off + 2) + 'px'; ruler.appendChild(lab);
+      var lab = el('b', '', (s2 >= 60 ? Math.floor(s2 / 60) + ':' + String(s2 % 60).padStart(2, '0') : '00:' + String(s2).padStart(2, '0')));
+      lab.style.left = (s2 * pps + off + 2) + 'px'; ruler.appendChild(lab);
     }
 
     nodes = {};
@@ -1365,6 +1366,9 @@
   /* Wrap the panel editor: it paints first, so a failure here leaves it up. */
   var panelOpen = window.GuildEditOpen;
   window.GuildEditOpen = function (jobText) {
+    /* the page behind the editor showed as a white band above the top bar (main, 26 Dec
+       12:05pm): the whole screen belongs to the editor while it is open */
+    try { document.documentElement.classList.add('ed-open'); document.body.classList.add('ed-open'); } catch (e0) {}
     if (panelOpen) panelOpen(jobText);
     try { open(jobText); } catch (e) { if (window.GuildEditPaint) window.GuildEditPaint(); }
   };
