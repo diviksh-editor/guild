@@ -1471,3 +1471,14 @@ html.ed-open #edBody, body.ed-open #edBody{position:fixed;inset:0;z-index:60;bac
 
 /* the footage in the frame */
 .edark .tlvid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+
+/* a bigger preview and a heavier caption, the way CapCut mobile looks */
+@media (max-width:899px){
+  .edark .edtop{height:46px}
+  .edark .tlstage{height:18vh;min-height:120px}
+  .edark .tltools{padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+  .edark .edtool{gap:3px;padding:5px 2px}
+  .edark .edti{font-size:16px}
+  .edark .tlbar{padding:5px 12px 3px}
+}
+.edark .tlcap{font-weight:800;letter-spacing:-0.01em}
