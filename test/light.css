@@ -1521,7 +1521,7 @@ html.ed-open #edBody, body.ed-open #edBody{position:fixed;inset:0;z-index:60;bac
   .edark .edtlbar{display:none}
   .edark .edsnap{flex:0 0 auto;border:1px solid #2e2e3a;background:#1a1a22;color:var(--eddim);
     font:600 10px/1 Inter,sans-serif;letter-spacing:.04em;padding:6px 8px;border-radius:7px}
-  .edark .edsnap.on{background:var(--edacc);color:#101014;border-color:var(--edacc)}
+  .edark .edsnap.on{background:#14302e;color:var(--edacc);border-color:var(--edacc)}
   .edark .tlstage{height:262px;min-height:262px}
 }
 /* a bigger canvas: the preview takes the width, the timeline keeps two lanes */
