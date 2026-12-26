@@ -18,7 +18,9 @@
   var Q = {
     topic: { hi: 'Video kis baare me hai?', en: 'What is the video about?' },
     lang: { hi: 'Bhasha kaunsi - Hindi ya English?', en: 'Which language - Hindi or English?' },
-    secs: { hi: 'Kitne second ka - 30 second, 1 minute ya 2 minute?', en: 'How long - 30 seconds, 1 minute, or 2 minutes?' }
+    secs: { hi: 'Kitne second ka - 30 second, 1 minute ya 2 minute?', en: 'How long - 30 seconds, 1 minute, or 2 minutes?' },
+    /* main, 26 Dec 11:39am: length, language AND type before a video is made */
+    type: { hi: 'Kis type ka - documentary, explainer, ya kuch aur?', en: 'What kind - a documentary, an explainer, or something else?' }
   };
   var NEXT_STEP = { hi: 'Video bana doon ab?', en: 'Want me to make the video now?' };
 
@@ -74,6 +76,14 @@
     if (/faceless/.test(t)) return 'faceless explainer';
     if (/talking|on camera|muh se/.test(t)) return 'talking-head';
     if (/story|kahani/.test(t)) return 'story';
+    if (/documentary|documentry/.test(t)) return 'documentary';
+    if (/explainer|explained/.test(t)) return 'explainer';
+    if (/tutorial|how to/.test(t)) return 'tutorial';
+    if (/vlog/.test(t)) return 'vlog';
+    if (/advert|ad\b|promo|commercial/.test(t)) return 'promo';
+    if (/skit|sketch/.test(t)) return 'skit';
+    if (/podcast|interview/.test(t)) return 'podcast';
+    if (/shorts?\b/.test(t)) return 'short';
     return '';
   }
 
@@ -130,6 +140,7 @@
     if (!s.topic) return 'topic';
     if (!s.lang) return 'lang';
     if (!s.secs) return 'secs';
+    if (!s.type) return 'type';
     return '';
   }
 
