@@ -4925,6 +4925,18 @@
   }
 
   function makeTopics(text) {
+    /* "topics chahiye" with no subject got five invented subjects (Newton, Atlantis, black
+       holes) that had nothing to do with him - driven 26 Dec on the served page. With
+       nothing to hang them on, ask which subject instead of inventing one. */
+    var subj = '';
+    try { subj = String((scriptAskParts(text) || {}).topic || '').trim(); } catch (eS) { subj = ''; }
+    if (!subj) {
+      addMsg({
+        who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+        text: 'Kis cheez par topics chahiye? Bolo - jaise bakery, cycle repair, ya koi aur.'
+      });
+      return;
+    }
     var p = activeProvider();
     var cfg = providerCfg(p);
     var who = String(deskWho() || 'Reel');
