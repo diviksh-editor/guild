@@ -586,13 +586,8 @@
           else if (tr.kind === 'audio') paintWave(node, b);
         }
       });
-      if (!blocks.length) {
-        var add = el('button', 'tladd', '+');
-        add.type = 'button';
-        add.title = tr.label;
-        add.addEventListener('click', function (ev) { ev.stopPropagation(); addBlock(tr.id); });
-        lane.appendChild(add);
-      }
+      /* no "+" inside an empty lane: clips come from the bin now, and a lone dashed
+         square on every empty row read like a broken control (26 Dec 12:00pm) */
     });
   }
 
