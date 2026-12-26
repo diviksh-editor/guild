@@ -4759,7 +4759,15 @@
        (driven on the served page 26 Dec 1:52pm: "Hindi" -> "What kind - a documentary,
        an explainer, or something else?"). A line that only names a language or a
        length leaves the language where the last real sentence put it. */
-    var BARE = /^\s*(documentary|docu|explainer|tutorial|vlog|advert|advertisement|promo|trailer|podcast|talking-head|talking head|faceless|story|hindi|english|hinglish|roman|hi|en|hindi me|english me|hindi mein|english mein|\d{1,3}\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes)?|half a minute|a minute|one minute|two minutes|ek minute|do minute|aadha minute|dedh minute)\s*[.!]?\s*$/i;
+    /* the answers to a question gate arrive as a list - "Hindi, 45 second, explainer" -
+       so every part is checked, not the whole line: one comma used to be enough to
+       flip a Hinglish thread to English (driven on the test page, 26 Dec 4:12pm) */
+    var PART = /^\s*(documentary|docu|explainer|tutorial|vlog|advert|advertisement|promo|trailer|podcast|talking-head|talking head|faceless|story|hindi|english|hinglish|roman|hi|en|hindi me|english me|hindi mein|english mein|\d{1,3}\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes)?|half a minute|a minute|one minute|two minutes|ek minute|do minute|aadha minute|dedh minute)\s*[.!]?\s*$/i;
+    function isBare(t) {
+      var parts = String(t || '').split(/[,;+/&]|\band\b|\baur\b/i).map(function (x) { return x.trim(); }).filter(Boolean);
+      if (!parts.length) return false;
+      return parts.every(function (x) { return PART.test(x); });
+    }
     var last = '', real = '';
     try {
       for (var i = state.messages.length - 1; i >= 0; i--) {
@@ -4767,7 +4775,7 @@
         if (!m || m.who !== 'me' || !m.text) continue;
         var t = String(m.text);
         if (!last) last = t;
-        if (!BARE.test(t)) { real = t; break; }
+        if (!isBare(t)) { real = t; break; }
       }
     } catch (e) {}
     var src = real || String(window.GuildLastJob || '') || last;
