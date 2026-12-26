@@ -4279,6 +4279,11 @@
       state.messages = [];
       state.offer = '';
       state.lastQ = '';
+      /* the gates keep their slots across a thread reset, so a case that needs the gate to
+         ask could not be driven on this profile - clear them too (test-only) */
+      state.scriptAsk = null;
+      state.reel = null;
+      state.slots = {};
       if (state.desk) { state.threads[state.desk] = []; }
       saveThreads();
       renderChat();
