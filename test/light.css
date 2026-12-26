@@ -1207,3 +1207,19 @@ body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-ev
   .edark .edti{font-size:16px}
   .edark .ednote{font-size:10px;padding:0 8px 6px}
 }
+
+/* desktop: the preview takes the left half and the timeline the right, the way a
+   professional editor lays it out - the preview was boxed in by the timeline's height
+   when everything stacked (main, 26 Dec 11:45am: preview bada, poora screen use ho) */
+@media (min-width:900px){
+  .edark{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
+    grid-template-rows:52px minmax(0,1fr) auto auto;
+    grid-template-areas:"top top" "main stage" "main tools" "note note";}
+  .edark .edtop{grid-area:top}
+  .edark .edmain{grid-area:main;padding:12px 8px 6px}
+  .edark .tlstage{grid-area:stage;height:auto;min-height:0;border-left:1px solid var(--edline);border-top:0}
+  .edark .tltools{grid-area:tools;border-left:1px solid var(--edline)}
+  .edark .ednote{grid-area:note}
+  .edark .tlframe{max-height:min(74vh,660px)}
+  .edark .tlscroll{height:100%}
+}
