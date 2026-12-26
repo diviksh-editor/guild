@@ -5144,7 +5144,11 @@
        question that unblocks it. Never tell him to go and do it in another part of
        the app. So a request that belongs to another desk is CARRIED to that desk and
        run there, not refused. Only a request nobody can do gets a plain "not this". */
-    var off = outOfScope(deskWho(), job);
+    /* on the carried pass the desk has already been switched in the thread, but deskWho()
+       has not caught up yet, so outOfScope() still answered for the old desk and the app
+       said "ask Reel" right after saying it would do the work itself (driven 26 Dec).
+       The carried job runs; it is not asked again whose work it is. */
+    var off = window.__routingJob ? '' : outOfScope(deskWho(), job);
     if (off) {
       /* outOfScope() words the line "Video belongs to Reel - ask Reel." now, so the old
          /Reel ka kaam/ test never matched and the carry below never ran: a video asked for
