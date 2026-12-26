@@ -1444,3 +1444,8 @@ html.ed-open #edBody, body.ed-open #edBody{position:fixed;inset:0;z-index:60;bac
   .edark #tlZoomR{max-width:72px;min-width:52px}
   .edark .edtlbtn{padding:5px 6px;font-size:10.5px}
 }
+
+/* Fit (default, letterbox, never crops) and Fill (zooms to the width) */
+.edark .tlfitseg{display:inline-flex;gap:2px;border:1px solid #3a3a42;border-radius:5px;padding:1px}
+.edark .tlfit{border:0;background:transparent;color:#cfcfd6;font:500 10.5px/1 Inter,sans-serif;padding:4px 7px;border-radius:4px;cursor:pointer}
+.edark .tlfit.on{background:var(--edacc);color:#04201d}
