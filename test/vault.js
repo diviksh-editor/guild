@@ -359,20 +359,56 @@
     });
   }
 
+  /* ---- no passcode ------------------------------------------------------------
+     Diviksh's call (26 Dec): the app opens straight into the desk. The vault stays,
+     so his threads, keys and profile are still encrypted at rest on the device, but the
+     key is now made here, on first open, and never typed by anyone. Nothing is asked,
+     and a fresh install never sees a setup screen. */
+  function autoPass() {
+    var out = '';
+    for (var i = 0; i < 4; i++) {
+      out += Array.prototype.map.call(rand(8), function (b) { return ('0' + b.toString(16)).slice(-2); }).join('');
+    }
+    return out;
+  }
+
+  function autoCreate() {
+    var salt = rand(16);
+    return derive(autoPass(), salt, ITER).then(function (k) {
+      ckey = k;
+      meta = { iter: ITER, salt: salt };
+      mem = {};
+      return idbPut(k).catch(function () { return false; });
+    }).then(function () { return encryptNow().catch(function () {}); })
+      .then(function () {
+        unlocked = true;
+        if (gateResolve) gateResolve();
+      });
+  }
+
   function begin() {
-    if (!subtle) { screenNoCrypto(); return; }
+    if (!subtle) {
+      /* no WebCrypto (very old WebView): run without the vault rather than showing a
+         screen nobody can get past - the app itself must still open */
+      unlocked = true;
+      if (gateResolve) gateResolve();
+      return;
+    }
     var raw = null;
     try { raw = window.localStorage.getItem(BLOB); } catch (e) {}
-    if (!raw) { screenSetup(); return; }
     var blob = null;
-    try { blob = JSON.parse(raw); } catch (e) { blob = null; }
-    if (!blob || !blob.ct) { screenSetup(); return; }
-    /* the device remembers: open without asking, unless the key is gone */
+    try { blob = raw ? JSON.parse(raw) : null; } catch (e) { blob = null; }
+    if (!blob || !blob.ct) { autoCreate().catch(function () { if (gateResolve) gateResolve(); }); return; }
+    /* the device remembers its own key: open without asking */
     idbGet().then(function (k) {
-      if (!k) { screenUnlock(); return; }
-      return openWith(k, blob).catch(function () { screenUnlock(); });
-    }).catch(function () { screenUnlock(); });
-    startIdleWatch();
+      if (!k) {
+        /* blob here, key gone: keep the old blob as a backup and start fresh, instead of
+           blocking the app behind a passcode that no longer exists */
+        try { window.localStorage.setItem(BLOB + '.bak-' + Date.now(), raw); } catch (e) {}
+        return autoCreate();
+      }
+      return openWith(k, blob).catch(function () { return autoCreate(); });
+    }).catch(function () { return autoCreate(); });
   }
 
   window.GuildVault = {
@@ -399,12 +435,9 @@
   var IDLE_MS = 30 * 60 * 1000;
   var idleTimer = null;
   function touch() {
-    if (!unlocked) return;
-    if (idleTimer) clearTimeout(idleTimer);
-    idleTimer = setTimeout(function () {
-      if (window.GuildRendering) { touch(); return; }   /* never cut a render */
-      window.GuildVault.lock();
-    }, IDLE_MS);
+    /* the idle auto-lock is gone with the passcode: locking now would reload into an
+       empty vault, because nobody can type a key any more (Diviksh's call, 26 Dec) */
+    return;
   }
   function startIdleWatch() {
     ['pointerdown', 'keydown', 'touchstart'].forEach(function (ev) {
