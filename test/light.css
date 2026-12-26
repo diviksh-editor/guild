@@ -1219,7 +1219,7 @@ body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-ev
   .edark .edmain{grid-area:main;padding:12px 8px 6px}
   .edark .tlstage{grid-area:stage;height:auto;min-height:0;border-left:1px solid var(--edline);border-top:0}
   .edark .tltools{grid-area:tools;border-left:1px solid var(--edline)}
-  .edark .ednote{grid-area:note}
+  .edark .ednote{grid-area:auto;grid-column:1 / -1}
   .edark .tlframe{max-height:calc(100vh - 210px)}
   .edark .tlscroll{height:100%}
   .edark .tlinner{display:flex;flex-direction:column;height:100%}
@@ -1240,8 +1240,9 @@ body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-ev
 .edark{
   display:grid;
   grid-template-columns:264px minmax(0,1fr) 280px;
-  grid-template-rows:52px minmax(0,1fr) auto 30vh auto;
+  grid-template-rows:52px minmax(0,1fr) auto 30vh auto auto;
   grid-template-areas:"top top top" "bin main insp" "tlbar tlbar tlbar" "tl tl tl" "tools tools tools";
+  grid-auto-columns:0;
 }
 .edark .edtop{grid-area:top}
 .edark .edbin{grid-area:bin}
