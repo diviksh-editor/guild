@@ -195,8 +195,30 @@
     cap.style.fontSize = Math.max(8, Math.round((pc.size || 64) / 1080 * w * 1.9)) + 'px';
   }
 
+  /* The app's own editor panel paints into #edBody, and it repaints after we do - which
+     wiped the whole timeline (the editor opened and showed the old panel; found 26 Dec
+     12:18pm). The editor now mounts into its own full-screen host on <body>, so nothing
+     the app repaints can take it away. */
+  function edHost() {
+    var h = document.getElementById('guildEdHost');
+    if (!h) {
+      h = document.createElement('div');
+      h.id = 'guildEdHost';
+      document.body.appendChild(h);
+    }
+    h.style.display = 'block';
+    return h;
+  }
+  function closeEd() {
+    var h = document.getElementById('guildEdHost');
+    if (h) h.style.display = 'none';
+    var b = document.getElementById('edBack') || document.querySelector('#editScreen .back, .edhead .back');
+    if (b) b.click();
+  }
+  window.GuildEdClose = closeEd;
+
   function paint() {
-    var wrap = $('edBody');
+    var wrap = edHost();
     if (!wrap) return;
     wrap.innerHTML = '';
     nodes = {}; capSig = '';
@@ -223,10 +245,7 @@
     var back = el('button', 'edback', '\u2039');
     back.type = 'button';
     back.setAttribute('aria-label', 'Back');
-    back.addEventListener('click', function () {
-      var b = document.getElementById('edBack') || document.querySelector('#editScreen .back, .edhead .back');
-      if (b) b.click(); else if (window.GuildEditClose) window.GuildEditClose();
-    });
+    back.addEventListener('click', closeEd);
     var proj = '';
     try { proj = String((state.tracks.caption.blocks[0] || {}).text || window.GuildLastJob || ''); } catch (eP) { proj = String(window.GuildLastJob || ''); }
     proj = proj.replace(/\s+/g, ' ').trim();
