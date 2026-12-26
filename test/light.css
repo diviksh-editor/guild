@@ -1212,7 +1212,7 @@ body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-ev
    professional editor lays it out - the preview was boxed in by the timeline's height
    when everything stacked (main, 26 Dec 11:45am: preview bada, poora screen use ho) */
 @media (min-width:900px){
-  .edark{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);
+  .edark{display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);
     grid-template-rows:52px minmax(0,1fr) auto auto;
     grid-template-areas:"top top" "main stage" "main tools" "note note";}
   .edark .edtop{grid-area:top}
@@ -1220,6 +1220,8 @@ body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-ev
   .edark .tlstage{grid-area:stage;height:auto;min-height:0;border-left:1px solid var(--edline);border-top:0}
   .edark .tltools{grid-area:tools;border-left:1px solid var(--edline)}
   .edark .ednote{grid-area:note}
-  .edark .tlframe{max-height:min(74vh,660px)}
+  .edark .tlframe{max-height:calc(100vh - 210px)}
   .edark .tlscroll{height:100%}
+  .edark .tlinner{display:flex;flex-direction:column;height:100%}
+  .edark .tltrack{flex:1 1 0;min-height:34px}
 }
