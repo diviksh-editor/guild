@@ -235,7 +235,9 @@
       finish();
       addMsg({
         who: 'guild', label: label, noVoice: true,
-        text: why === 'limit'
+        text: why === 'placeholder'
+          ? 'The image service sent back its own notice instead of a picture — it is limited right now. Nothing was made; try again in a minute.'
+          : why === 'limit'
           ? 'The image service is limited right now — it allows one image every 45 seconds. Nothing was made; try again in a moment.'
           : 'The image could not be made right now.',
         actions: [{ label: 'Dobara banao', act: 'retryImage', prompt: pic.prompt }]
@@ -250,6 +252,12 @@
           return imageTry(pic.prompt, { allowFound: false });
         });
     return work.then(function (res) {
+      /* The free image service answers a rate-limited request with a 200 and its own
+         notice picture (a bee and a robot, "Free limit reached"). It decodes, so the
+         old check passed it and the app said "Here it is." over a picture of nothing -
+         driven 26 Dec, a chocolate cake came back as that notice. A picture from that
+         service is not a picture it made. */
+      if (res && res.url && watermarked(res.url)) { fail('placeholder'); return; }
       if (res && res.url) {
         finish();
         addMsg(res.found
