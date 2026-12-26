@@ -5000,7 +5000,7 @@
        silence. Driven 25 Dec: "no thanks", "stop", "band karo", "ruk jao" all got no reply
        at all, which reads as the app ignoring him. */
     var STOPW = /\b(stop|cancel|band karo|band|ruk|ruk jao|chhodo|chhod do|enough|bas)\b/i;
-    if (state.lastQ && (F.isNo(text) || (STOPW.test(text) && text.split(/\s+/).length <= 4))) {
+    if (state.lastQ && ((F.isNo(text) && text.split(/\s+/).length <= 3) || (STOPW.test(text) && text.split(/\s+/).length <= 4))) {
       state.lastQ = '';
       state.pendingJob = '';
       addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
@@ -5009,7 +5009,10 @@
     }
     /* A bare no with nothing pending is not a job: answer it, never run it. Driven 25 Dec:
        "no" on a fresh page started a run ("Fine - style clean aur simple..."). */
-    if (!state.lastQ && !state.offer && (F.isNo(text) || (STOPW.test(text) && text.split(/\s+/).length <= 4))) {
+    /* a message that only starts with "no" is not a bare no: "no, about coffee instead" is a
+       new request and it was answered with "Okay - nothing is running", which threw his change
+       of mind away (driven 26 Dec). A bare no is a few words at most. */
+    if (!state.lastQ && !state.offer && ((F.isNo(text) && text.split(/\s+/).length <= 3) || (STOPW.test(text) && text.split(/\s+/).length <= 4))) {
       addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
         text: 'Okay - nothing is running. Tell me what to make when you are ready.' });
       return { handled: true };
