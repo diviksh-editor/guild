@@ -4990,6 +4990,7 @@
     if (!F) return { handled: false };
     state.slots = state.slots || {};
     var text = String(job || '').trim();
+    try { window.__flowText = text; window.__flowWords = text.split(/\s+/).length; window.__flowBranch = 'start'; } catch (eF) {}
     /* an offer of the next step: only a yes starts it, only a no clears it */
     if (state.offer) {
       if (F.isYes(text)) { var what = state.offer; state.offer = ''; return { handled: false, job: what === 'thumbnail' ? 'make the thumbnail' : 'make the video for: ' + F.jobText(state.slots) }; }
@@ -5015,6 +5016,7 @@
     if (!state.lastQ && !state.offer && ((F.isNo(text) && text.split(/\s+/).length <= 2) || (STOPW.test(text) && text.split(/\s+/).length <= 3))) {
       addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
         text: 'Okay - nothing is running. Tell me what to make when you are ready.' });
+      try { window.__flowBranch = 'bare-no:' + text.split(/\s+/).length; } catch (eF2) {}
       return { handled: true };
     }
     /* A greeting is not a job. Driven 25 Dec: "hello" started a three-step plan. */
