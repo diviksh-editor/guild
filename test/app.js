@@ -1440,6 +1440,7 @@
   /* ------------------------------------------------------------------- the run
      onEvent: plan | step | image | done | wait | verdict | error */
   function runGuild(job, cfg, onEvent, tools) {
+    try { window.__rg = (window.__rg || 0) + 1; } catch (eR0) {}
     tools = tools || {};
     var emit = onEvent || function () {};
     /* test-only trace: every event the run emits, so a run that stops silently says where */
@@ -5242,6 +5243,7 @@
 
     setBusy(true);
     renderCrew({ anvil: 'working' }, true);
+    try { window.__srWhy = 'after-crew'; } catch (eS5) {}
     status(who + ' is breaking the job into steps…', 'work');
 
     var planMsg = null;
