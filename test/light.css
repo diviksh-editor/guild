@@ -1425,3 +1425,14 @@ html.ed-open #edBody, body.ed-open #edBody{position:fixed;inset:0;z-index:60;bac
   .edark .tlprev{justify-content:flex-start}
   .edark .tlframe{height:100%;max-height:none;flex:1 1 auto}
 }
+
+/* the fit control: fill the width the way a phone editor does */
+.edark .tlfit{border:1px solid #3a3a42;background:transparent;color:#cfcfd6;font:400 12px/1 Inter,sans-serif;padding:3px 6px;border-radius:4px;cursor:pointer}
+.edark .tlfit.on{background:var(--edacc);border-color:var(--edacc);color:#04201d}
+.edark .tlprev{overflow:hidden}
+.edark .tlprev.zoom .tlframe{transform:scale(1.3);transform-origin:center center}
+@media (max-width:899px){
+  .edark .tlstage{height:27vh}
+  .edark #tlTime{order:0;margin-right:auto}
+  .edark .tlfit{order:-1}
+}
