@@ -1442,6 +1442,14 @@
   function runGuild(job, cfg, onEvent, tools) {
     tools = tools || {};
     var emit = onEvent || function () {};
+    /* test-only trace: every event the run emits, so a run that stops silently says where */
+    (function () {
+      var _e = emit;
+      emit = function (ev) {
+        try { (window.__ev = window.__ev || []).push(String(ev && ev.type) + (ev && ev.step && ev.step.agent ? ':' + ev.step.agent : '')); } catch (e0) {}
+        return _e(ev);
+      };
+    })();
     var steps = null;
     var done = [];
 
