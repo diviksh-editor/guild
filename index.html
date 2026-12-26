@@ -9,28 +9,16 @@
 <title>Guild</title>
 <meta name="description" content="Guild — a small team that does the work. Everything runs in your browser.">
 <link rel="icon" href="anvil-v2.png">
-<link rel="manifest" href="manifest.webmanifest?v=572">
-<link rel="apple-touch-icon" href="apple-touch-icon-v2.png?v=572">
+<link rel="manifest" href="manifest.webmanifest?v=575">
+<link rel="apple-touch-icon" href="apple-touch-icon-v2.png?v=575">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Guild">
-<link rel="stylesheet" href="style.css?v=572">
-<link rel="stylesheet" href="light.css?v=572">
+<link rel="stylesheet" href="style.css?v=575">
+<link rel="stylesheet" href="light.css?v=575">
 </head>
-<body class="light locked" data-view="agents">
-<script>try{if(localStorage.getItem('guild.gate.v1')==='ok')document.body.classList.remove('locked');}catch(e){}</script>
+<body class="light" data-view="agents">
 <div class="progress" id="progress" aria-hidden="true"></div>
-
-<div class="gate" id="gate">
-  <div class="gatebox">
-    <img class="gateart" src="anvil-hi.webp?v=572" alt="">
-    <h1 class="gatetitle wordmark">Guild</h1>
-    <input class="gateinput" id="gateCode" type="password" autocomplete="off" autocapitalize="none"
-           spellcheck="false" placeholder="Code" aria-label="Access code">
-    <button class="btn wide" id="gateGo" type="button">Open</button>
-    <p class="gateerr" id="gateErr" hidden>Wrong code</p>
-  </div>
-</div>
 
 <div class="shell">
 
@@ -185,7 +173,7 @@
     <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/></svg>
   </button>
   <div class="fbstage" id="fbStage">
-    <img id="fbImg" src="anvil-hi.webp?v=572" alt="">
+    <img id="fbImg" src="anvil-hi.webp?v=575" alt="">
   </div>
   <div class="emnow" id="emNow" aria-live="polite"></div>
   <div class="emrow" id="emRow" aria-label="Emotions"></div>
@@ -260,22 +248,22 @@
 
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
-<script>window.GUILD_BUILD = "v572";</script>
-<script src="vault.js?v=572"></script>
-<script src="memory.js?v=572"></script>
-<script src="voice.js?v=572"></script>
-<script src="app.js?v=572"></script>
-<script src="call.js?v=572"></script>
-<script src="ui.js?v=572"></script>
-<script src="edit.js?v=572"></script>
-<script src="presets.js?v=572"></script>
-<script src="effects.js?v=572"></script>
-<script src="render.js?v=572"></script>
-<script src="timeline.js?v=572"></script>
-<script src="react.js?v=572"></script>
+<script>window.GUILD_BUILD = "v575";</script>
+<script src="vault.js?v=575"></script>
+<script src="memory.js?v=575"></script>
+<script src="voice.js?v=575"></script>
+<script src="app.js?v=575"></script>
+<script src="call.js?v=575"></script>
+<script src="ui.js?v=575"></script>
+<script src="edit.js?v=575"></script>
+<script src="presets.js?v=575"></script>
+<script src="effects.js?v=575"></script>
+<script src="render.js?v=575"></script>
+<script src="timeline.js?v=575"></script>
+<script src="react.js?v=575"></script>
   <!-- a call that is still running has to be visible from anywhere in the app -->
   <div class="callbar" id="callBar" hidden>
-    <img id="callBarImg" src="anvil-hi.webp?v=572" alt="">
+    <img id="callBarImg" src="anvil-hi.webp?v=575" alt="">
     <span class="cbTxt"><b id="callBarWho">Anvil</b><i id="callBarTime">Call live</i></span>
     <button type="button" id="callBarBack">Wapas</button>
     <button type="button" class="cbEnd" id="callBarEnd" aria-label="End call">End</button>
