@@ -5649,7 +5649,8 @@
           var nmQ = String(what || 'the step');
           addMsg({
             who: 'guild', label: who, noVoice: true,
-            text: hiQ ? ('Free route slow hai - ' + nmQ + ' par kaam chal raha hai.') : ('The free route is slow - still working on ' + nmQ + '.')
+            text: hiQ ? ('Free route slow hai - ' + nmQ + ' par kaam chal raha hai.')
+                      : ('The free route is slow - still working on the ' + nmQ + ' step.')
           });
         }, 20000);
       }
@@ -5674,7 +5675,7 @@
         } else if (ev.type === 'step') {
           renderCrew(withState(ev.step.agent, 'working'));
           status(who + ' is working…', 'work');
-          quietArm((ev.step && ev.step.agent) ? wname(ev.step.agent) + ' ka step' : 'the step');
+          quietArm((ev.step && ev.step.agent) ? wname(ev.step.agent) : 'current');
         } else if (ev.type === 'wait') {
           status(PROVIDERS[p].label + ' limit: waiting ' + ev.seconds + 's…', 'work');
           if (!waited) { waited = true; toast('Free limit: waiting ' + ev.seconds + 's'); }
