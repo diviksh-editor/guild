@@ -491,13 +491,7 @@
         node.style.width = Math.max(12, b.dur * pps - 1) + 'px';
         node.dataset.id = b.id;
         node.dataset.track = tr.id;
-        node.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          var r = sc.getBoundingClientRect();
-          var want = (ev.clientX - r.left - off + sc.scrollLeft) / pps;
-          seekTo(want);
-          pick(tr.id, b.id);
-        });
+        bindBlockDrag(node, b, tr.id);
         lane.appendChild(node);
         nodes[b.id] = node;
         if (b.src) {
@@ -1005,6 +999,71 @@
     var sheet = $('tlSheet');
     if (sheet) sheet.hidden = true;
     persist(); layout(); draw();
+  }
+
+
+  /* ---------- drag and trim ----------
+     A block could only be moved through the inspector before; on the timeline it did
+     nothing (main, 26 Dec 11:52am). Now a block drags with a finger, its two edges trim,
+     and both snap to the playhead, the ends of the cut and the neighbouring blocks -
+     which is what makes snapping worth having at all. */
+  function snapTime(want, trackId, skipId) {
+    var cands = [0, state.dur, t];
+    try {
+      (state.tracks[trackId].blocks || []).forEach(function (b) {
+        if (b.id === skipId) return;
+        cands.push(b.start, b.start + b.dur);
+      });
+    } catch (e) {}
+    var best = want, bestD = 0.14;
+    cands.forEach(function (c) {
+      var d = Math.abs(c - want);
+      if (d < bestD) { bestD = d; best = c; }
+    });
+    return best;
+  }
+
+  function bindBlockDrag(node, b, trackId) {
+    node.style.touchAction = 'none';
+    node.addEventListener('pointerdown', function (ev) {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      var pps = state.pps, off = state.off || 0, sc = $('tlScroll');
+      var rect = node.getBoundingClientRect();
+      var edge = (ev.clientX - rect.left < 12) ? 'l' : ((rect.right - ev.clientX) < 12 ? 'r' : '');
+      var x0 = ev.clientX, s0 = b.start, d0 = b.dur, moved = false;
+      ev.stopPropagation();
+      function mv(e2) {
+        var dx = (e2.clientX - x0) / pps;
+        if (!moved && Math.abs(e2.clientX - x0) < 3) return;
+        moved = true;
+        var node2 = nodes[b.id];
+        if (edge === 'l') {
+          var ns = Math.max(0, Math.min(s0 + d0 - 0.2, snapTime(s0 + dx, trackId, b.id)));
+          b.start = r2(ns); b.dur = r2(s0 + d0 - ns);
+        } else if (edge === 'r') {
+          b.dur = r2(Math.max(0.2, snapTime(s0 + d0 + dx, trackId, b.id) - b.start));
+        } else {
+          b.start = r2(Math.max(0, snapTime(s0 + dx, trackId, b.id)));
+        }
+        var end = b.start + b.dur;
+        if (end > state.dur) state.dur = r2(end + 0.2);
+        if (node2) {
+          node2.style.left = (b.start * pps + off) + 'px';
+          node2.style.width = Math.max(12, b.dur * pps - 1) + 'px';
+        }
+        draw();
+      }
+      function up() {
+        document.removeEventListener('pointermove', mv);
+        document.removeEventListener('pointerup', up);
+        document.removeEventListener('pointercancel', up);
+        if (!moved) { seekTo(b.start); pick(trackId, b.id); return; }
+        persist(); layout(); pick(trackId, b.id);
+      }
+      document.addEventListener('pointermove', mv);
+      document.addEventListener('pointerup', up);
+      document.addEventListener('pointercancel', up);
+    });
   }
 
   function splitBlock() {
