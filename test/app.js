@@ -2031,7 +2031,7 @@
         recent = ms.map(function (m) {
           var who = m.who === 'me' ? 'HE' : (m.label || 'Agent');
           var tx = String(m.text || '').replace(/\s+/g, ' ').slice(0, 180);
-          if (m.kind === 'steps' && m.steps) tx = 'plan: ' + m.steps.length + ' steps';
+          if (m.kind === 'steps' && m.steps) tx = 'plan: ' + m.steps.length + ' step' + (m.steps.length === 1 ? '' : 's');
           return tx ? who + ': ' + tx : '';
         }).filter(Boolean).join('\n');
       } catch (e) { recent = ''; }
@@ -3800,7 +3800,9 @@
       plan.className = 'plan';
       var ph = document.createElement('div');
       ph.className = 'plan-h';
-      ph.textContent = 'plan · ' + rec.steps.length + ' steps';
+      /* the card label speaks his language too (main, 26 Dec 10:53am: every question, plan
+         card label and refusal line) */
+      ph.textContent = say('plan · ' + rec.steps.length + ' step', 'plan · ' + rec.steps.length + ' step' + (rec.steps.length === 1 ? '' : 's'));
       plan.appendChild(ph);
       var list = document.createElement('ul');
       list.className = 'steps';
@@ -5567,12 +5569,16 @@
             var many = stepFails.length > 1;
             addMsg({
               who: 'guild', label: who, noVoice: true, err: true,
-              text: 'Stopped' + ((ans && ans.text) ? '' : ' here') + ': the ' + stepFails.join(' and ') + ' step'
-                + (many ? 's' : '') + ' did not finish - ' + String(lastStepWhy || lastRunError || 'no answer came back').replace(/\.+$/, '') + '.'
-                + ((ans && ans.text) ? '' : ' Nothing below ' + (many ? 'them' : 'it') + ' was made.')
+              text: say(
+                'Ruk gaya: ' + stepFails.join(' aur ') + ' ka kaam pura nahi hua - '
+                  + String(lastStepWhy || lastRunError || 'jawab nahi aaya').replace(/\.+$/, '') + '.'
+                  + ((ans && ans.text) ? '' : ' Iske neeche kuch nahi bana.'),
+                'Stopped' + ((ans && ans.text) ? '' : ' here') + ': the ' + stepFails.join(' and ') + ' step'
+                  + (many ? 's' : '') + ' did not finish - ' + String(lastStepWhy || lastRunError || 'no answer came back').replace(/\.+$/, '') + '.'
+                  + ((ans && ans.text) ? '' : ' Nothing below ' + (many ? 'them' : 'it') + ' was made.'))
             });
           } else if (lastRunError) {
-            addMsg({ who: 'guild', label: who, noVoice: true, err: true, text: 'Stopped: ' + lastRunError });
+            addMsg({ who: 'guild', label: who, noVoice: true, err: true, text: say('Ruk gaya: ', 'Stopped: ') + lastRunError });
           }
           /* a stop explanation counts as said: the catch below adds its own generic
              "Stopped:" line when this is false, which put a second stop line in the thread */
