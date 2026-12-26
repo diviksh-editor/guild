@@ -21,7 +21,7 @@
    "outline": 0,
    "position": "bottom",
    "align": "center",
-   "stroke": 0.05,
+   "stroke": 0.09,
    "shadow": false,
    "spacing": 0,
    "perLine": 0,
@@ -37,8 +37,8 @@
    "entrance": "none"
   },
   "look": {
-   "font": "Inter, sans-serif",
-   "weight": 600,
+   "font": "GuildCap, Inter, sans-serif",
+   "weight": 800,
    "italic": false,
    "glow": "none",
    "shadow": "soft"
