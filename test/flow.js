@@ -22,8 +22,9 @@
     /* main, 26 Dec 11:39am: length, language AND type before a video is made */
     type: { hi: 'Kis type ka - documentary, explainer, ya kuch aur?', en: 'What kind - a documentary, an explainer, or something else?' }
   };
-  /* the app does not make video files (Diviksh, 26 Dec 5:00pm): the offer is the plan */
-  var NEXT_STEP = { hi: 'Captions ka text aur title bhi bana doon?', en: 'Want the caption text and the title too?' };
+  /* the offer is the editor, where photos + captions + voice become a real file;
+     a raw video file is the one thing it cannot take (main, 26 Dec 5:01pm) */
+  var NEXT_STEP = { hi: 'Photos aur captions se video banau?', en: 'Want the video from photos and captions?' };
 
   /* --- intent, from his words only -------------------------------------- */
   var ASK_TOPICS = /\b(topics?|ideas?|subjects?)\b/i;
