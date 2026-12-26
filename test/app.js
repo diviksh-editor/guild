@@ -5238,6 +5238,10 @@
     var typingNode = null;
     var waited = false;
     var lastWriter = '';
+    /* sayAnswer() reads this to avoid printing the script twice, and it was declared only
+       inside the run callback, so every script job died on ReferenceError: lastScript is
+       not defined - caught 26 Dec on the served page. One scope, one variable. */
+    var lastScript = '';
 
     var tools = { waitImage: waitImage, speak: function (t) { return speak(t, null, { full: true }); } };
 
@@ -5319,7 +5323,7 @@
     }
 
     function runTeam() {
-      var stepFails = [], lastScript = '', lastStepWhy = '', lastRunError = '';
+      var stepFails = [], lastStepWhy = '', lastRunError = '';
       /* A run lives in this page, so a reload or a closed tab killed it silently and
          the thread looked like it was still working. The job is written down while
          it runs, and cleared when it ends, so the app can tell the truth on the next
