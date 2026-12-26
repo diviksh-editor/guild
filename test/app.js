@@ -4239,6 +4239,16 @@
   }
 
   function deskWho() {
+    /* state.desk first: it is what the app has just switched to. The header element
+       updates on the next render, so during a carried job (video asked on the Anvil desk
+       and moved to Reel) deskWho() still said "Anvil" and the questions came out under
+       ANVIL's name inside Reel's thread (user's screenshot, 26 Dec). */
+    try {
+      if (state && state.desk) {
+        var w = (typeof wname === 'function') ? wname(state.desk) : '';
+        if (w) return w;
+      }
+    } catch (e) {}
     var n = document.getElementById('deskName');
     var t = n && n.textContent ? n.textContent.trim() : '';
     return t || 'Anvil';
@@ -4597,7 +4607,11 @@
        Any structure belongs in the wording of the question, not in tappable chips. */
     addMsg({
       who: 'guild', label: deskWho(), noVoice: true,
-      text: (hi ? 'Script likhne se pehle teen cheezein bata do - ' : 'Before I write the script, tell me - ')
+      /* the count has to match what is asked: it said "teen cheezein" and then asked two
+         (language and length) when the topic was already known (user's screenshot, 26 Dec) */
+      text: (hi
+        ? 'Script likhne se pehle ' + (missing.length === 1 ? 'ek cheez bata do - ' : (missing.length === 2 ? 'do cheezein bata do - ' : 'teen cheezein bata do - '))
+        : 'Before I write the script, tell me - ')
         + missing.join(', ') + '?'
     });
   }
