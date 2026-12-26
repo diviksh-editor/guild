@@ -22,7 +22,8 @@
     /* main, 26 Dec 11:39am: length, language AND type before a video is made */
     type: { hi: 'Kis type ka - documentary, explainer, ya kuch aur?', en: 'What kind - a documentary, an explainer, or something else?' }
   };
-  var NEXT_STEP = { hi: 'Video bana doon ab?', en: 'Want me to make the video now?' };
+  /* the app does not make video files (Diviksh, 26 Dec 5:00pm): the offer is the plan */
+  var NEXT_STEP = { hi: 'Captions ka text aur title bhi bana doon?', en: 'Want the caption text and the title too?' };
 
   /* --- intent, from his words only -------------------------------------- */
   var ASK_TOPICS = /\b(topics?|ideas?|subjects?)\b/i;
