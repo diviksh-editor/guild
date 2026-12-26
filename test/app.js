@@ -5153,14 +5153,17 @@
       var owner = /Reel ka kaam|belongs to Reel/i.test(off) ? 'reel'
         : (/Echo ka kaam|belongs to Echo/i.test(off) ? 'echo' : '');
       if (owner && !window.__routingJob) {
+        /* the flag has to stay up DURING the recursive call: clearing it first let the
+           carried job take the same branch again, and the app looped forever adding
+           "Yeh Reel ka kaam hai, yahin kar raha hoon." (driven 26 Dec on the served page) */
         window.__routingJob = true;
         try {
           addMsg({ who: 'me', text: job });
           openThread(owner);
           addMsg({ who: 'guild', label: wname(owner), noVoice: true, text: 'Yeh ' + wname(owner) + ' ka kaam hai, yahin kar raha hoon.' });
         } catch (e) {}
-        window.__routingJob = false;
-        return startRun(job);          /* now standing in the desk that owns it */
+        try { return startRun(job); }   /* now standing in the desk that owns it */
+        finally { window.__routingJob = false; }
       }
       addMsg({ who: 'guild', label: deskWho(), text: off, noVoice: true });
       return;
