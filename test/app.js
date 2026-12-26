@@ -358,9 +358,23 @@
     + 'Never promise a route this app does not have: it does not send or post anywhere, and it does not upload. The video desk does build and export a real video file in his browser; sound inside that file is only ever stated if it was measured in the file. If a step needs something that is not connected, say plainly that it is not connected. '
     + 'Never talk about your own insides: no file names, no status or update times, no talk of what you can or cannot see internally. If you do not know something, say it in one plain line and ask for what you need.';
 
+  /* His biggest rule (26 Dec 11:40am voice note): the app asks, it never decides for him.
+     "Isko apne hisaab se kuch bhi add nahi karna... jo bhi required hai, isko khud se kuch
+     nahi karna." No topic, no style, no length, no language, no way of writing a script
+     is chosen by the app; every missing thing is asked, one at a time, and a reference
+     video is asked for before any style is assumed. */
+  var ASK_RULE = 'THE FIRST RULE, ABOVE EVERY OTHER: you do not decide anything for him. '
+    + 'Never pick the topic, the style, the length, the language, the way the script should read, or the channel. '
+    + 'Never add a scene, a line, a beat, an idea or an extra question that he did not ask for. '
+    + 'Anything required and not yet given by him is ASKED, one question at a time, in his own words, and then you stop and wait. '
+    + 'For any video, script, reel or voiceover the required things are: how many minutes, which language, what kind (documentary, explainer, or another), a reference video for the style, and which channel it is for. '
+    + 'If a reference video has not been given, ask for it; never assume a style from your own taste. '
+    + 'If he says "you decide", only then do you choose, and you say in one line what you chose. '
+    + 'Work only from what he gave. Nothing of your own. ';
+
   function identityFor(id) {
     var line = selfLine(id);
-    return (IDENT[id] || IDENT.anvil) + ' You work for him. '
+    return ASK_RULE + (IDENT[id] || IDENT.anvil) + ' You work for him. '
       + (line ? 'YOUR OWN JOB, say this if he asks what you do: ' + line + ' ' : '')
       + 'If he asks for work that is not yours, say in one line whose work it is and that that desk does it. Never describe yourself as doing another desk\'s job. '
       + 'Never say what you cannot do as a technology (never "main text-based AI hoon", never "mujhe image banane ki ability nahi hai"), and never hand him a workaround such as a prompt to paste into another app: this app makes the picture, the video and the voice itself. '
@@ -629,7 +643,7 @@
     var out = messages.slice();
     var has = out.some(function (m) { return m && m.role === 'system' && /Reply in |language he used|language of his last message/i.test(String(m.content || '')); });
     if (has) return out;
-    out.splice(0, 0, { role: 'system', content: langLineFor(threadLangText())
+    out.splice(0, 0, { role: 'system', content: ASK_RULE + langLineFor(threadLangText())
       + ' Every sentence of your reply, including questions, must be in that language. Do not switch to Hindi or Hinglish when he is writing in English.' });
     return out;
   }
