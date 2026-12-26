@@ -4719,6 +4719,30 @@
     state.scriptAsk = state.scriptAsk || {};
     var s = state.scriptAsk;
     var typed = String(job || '').trim();
+    /* The question belongs before the work, never after it (his 12:53pm voice note,
+       26 Dec: "Script likh di, phir bhi pooch raha hai kis language me likhu, kitne
+       minute ka ho"). Once a script is in the thread, its language and its length are
+       settled facts - the script itself is the answer - so the app reads them from it
+       and asks nothing. A new subject is a new video and still gets asked. */
+    var wrote = lastScriptInThread();
+    if (wrote && !isScriptCritique(typed)) {
+      var pw0 = scriptAskParts(typed);
+      if (!pw0.topic) {
+        if (!s.topic) {
+          var pl0 = scriptAskParts(window.GuildLastJob || '');
+          s.topic = pl0.topic || 'the video already in this thread';
+        }
+        if (!s.lang) s.lang = detectLangOf(wrote) === 'english' ? 'English' : 'Hindi';
+        if (!s.kind) {
+          var pk0 = scriptAskParts(window.GuildLastJob || '');
+          s.kind = pk0.kind || (/documentary/i.test(typed) ? 'documentary' : 'reel');
+        }
+        if (!s.secs) {
+          var wc0 = wrote.split(/\s+/).filter(Boolean).length || 60;
+          s.secs = Math.max(15, Math.min(180, Math.round((wc0 / 2.6) / 5) * 5));
+        }
+      }
+    }
     /* Before asking anything, read the thread. He told the app the topic and the
        length a few messages ago; asking again is the loop he sat in for fifteen
        minutes. What he already said in this thread is the answer. */
@@ -4791,7 +4815,16 @@
     if (!s.topic || !s.lang || !s.secs || !s.kind) { askScript(); return true; }
     /* (the guard above keeps the question open; the slot rules below stop a later
        answer from overwriting a slot that is already settled) */
-    var built = 'Script for: ' + s.topic + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds. Type: ' + s.kind + '.';
+    /* A script that already exists is the work, not the next thing to make: a line
+       that asks for the video goes to the video with that script, and nothing is
+       written a second time (his 12:53pm voice note, 26 Dec). */
+    if (wrote && /\b(video|reel|export|render|caption|captions)\b/i.test(typed) && !/\bscript\b/i.test(typed)) {
+      state.scriptAsk = null;
+      return 'make the video for: Video: ' + s.topic + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds. Type: ' + s.kind + '.'
+        + ' The script is already written in this thread - use it exactly as it is, do not write a new one, and do not ask for the language or the length again.';
+    }
+    var built = 'Script for: ' + s.topic + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds. Type: ' + s.kind + '.'
+      + (wrote ? ' The script for this video is already in this thread: use it as it is, do not write a new one, and do not ask for the language or the length again.' : '');
     state.scriptAsk = null;          /* used up: the next job asks again */
     return built;
   }
@@ -5603,6 +5636,23 @@
 
     function runTeam() {
       var stepFails = [], lastStepWhy = '', lastRunError = '';
+      /* A slow free-route step used to leave the thread completely silent for two or
+         three minutes: the plan card sat there and the app looked dead (main, 26 Dec
+         1:47pm: "app mar gaya" ka bada hissa yahi hai). One short line after 20
+         seconds of silence, once per step, in his language. */
+      var quietTimer = 0;
+      function quietOff() { try { clearTimeout(quietTimer); } catch (eQ) {} quietTimer = 0; }
+      function quietArm(what) {
+        quietOff();
+        quietTimer = setTimeout(function () {
+          var hiQ = detectLangOf(String(window.GuildLastJob || '')) !== 'english';
+          var nmQ = String(what || 'the step');
+          addMsg({
+            who: 'guild', label: who, noVoice: true,
+            text: hiQ ? ('Free route slow hai - ' + nmQ + ' par kaam chal raha hai.') : ('The free route is slow - still working on ' + nmQ + '.')
+          });
+        }, 20000);
+      }
       /* A run lives in this page, so a reload or a closed tab killed it silently and
          the thread looked like it was still working. The job is written down while
          it runs, and cleared when it ends, so the app can tell the truth on the next
@@ -5620,13 +5670,16 @@
           if (ev.steps && !planMsg) planMsg = addMsg({ who: 'guild', label: who, kind: 'steps', steps: ev.steps });
           status(who + ' is working…', 'work');
           if (!typingNode) typingNode = addMsg({ who: 'guild', label: who, kind: 'typing' }, { transient: true });
+          quietArm('the plan');
         } else if (ev.type === 'step') {
           renderCrew(withState(ev.step.agent, 'working'));
           status(who + ' is working…', 'work');
+          quietArm((ev.step && ev.step.agent) ? wname(ev.step.agent) + ' ka step' : 'the step');
         } else if (ev.type === 'wait') {
           status(PROVIDERS[p].label + ' limit: waiting ' + ev.seconds + 's…', 'work');
           if (!waited) { waited = true; toast('Free limit: waiting ' + ev.seconds + 's'); }
         } else if (ev.type === 'done') {
+          quietOff();
           /* A step that failed is said out loud, in one line, with the reason.
              This used to be dropped, which is how a run went idle after Finder
              with nothing in the thread about the step that did not happen. */
@@ -5657,6 +5710,7 @@
             }
           }
         } else if (ev.type === 'error') {
+          quietOff();
           dropTyping();
           answerShown = true;
           /* when a step already failed, the one summary line at the end says it with the
