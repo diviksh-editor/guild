@@ -1225,3 +1225,10 @@ body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-ev
   .edark .tlinner{display:flex;flex-direction:column;height:100%}
   .edark .tltrack{flex:1 1 0;min-height:34px}
 }
+
+/* a block is grabbable in the middle and trimmable at its edges */
+.edark .tlblk{cursor:grab;touch-action:none}
+.edark .tlblk:active{cursor:grabbing}
+.edark .tlblk.pick::before,.edark .tlblk.pick::after{content:"";position:absolute;top:0;bottom:0;width:4px;background:var(--edacc);border-radius:3px}
+.edark .tlblk.pick::before{left:0}
+.edark .tlblk.pick::after{right:0}
