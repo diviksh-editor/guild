@@ -5777,7 +5777,10 @@
                   + ((ans && ans.text) ? '' : ' Nothing below ' + (many ? 'them' : 'it') + ' was made.'))
             });
           } else if (lastRunError) {
-            addMsg({ who: 'guild', label: who, noVoice: true, err: true, text: say('Ruk gaya: ', 'Stopped: ') + lastRunError });
+            /* the run-level reason is English plain words too; said in the thread's own
+               language on the Hinglish side, or the sentence ends in English */
+            var runWhy = (replyLang() === 'en') ? String(lastRunError) : hiWhy(lastRunError);
+            addMsg({ who: 'guild', label: who, noVoice: true, err: true, text: say('Ruk gaya: ', 'Stopped: ') + runWhy });
           }
           /* a stop explanation counts as said: the catch below adds its own generic
              "Stopped:" line when this is false, which put a second stop line in the thread */
