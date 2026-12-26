@@ -1468,3 +1468,6 @@ html.ed-open #edBody, body.ed-open #edBody{position:fixed;inset:0;z-index:60;bac
   .edark .edtitle{font-size:11.5px}
   .edark .edqual{padding:4px 5px}
 }
+
+/* the footage in the frame */
+.edark .tlvid{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
