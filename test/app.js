@@ -4938,6 +4938,7 @@
       addMsg({ who: 'guild', label: threadLabel(who), noVoice: true, text: lines.map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n') });
     }).catch(function (e) {
       drop(); setBusy(false); status('failed', 'done');
+      try { window.__lastErr = 'catchA: ' + String((e && e.stack) || (e && e.message) || e).slice(0, 400); } catch (eZ) {}
       addMsg({ who: 'guild', label: threadLabel(who), noVoice: true, err: true, text: 'Stopped: ' + plainWhy((e && e.message) || '') });
     });
   }
@@ -5498,6 +5499,7 @@
       status('stuck', 'done');
       if (!answerShown) {
         answerShown = true;
+        try { window.__lastErr = 'catchB: ' + String((e && e.stack) || (e && e.message) || e).slice(0, 400); } catch (eZ2) {}
         addMsg({ who: 'guild', label: who, text: 'Stopped: ' + plainWhy((e && e.message) || String(e)), err: true }); deskState('failed');
         saveThreads();
       }
@@ -5534,6 +5536,7 @@
         status(ev.clean ? 'fixed now' : 'something is still off', 'done');
         addMsg({ who: 'guild', label: who, text: ev.text });
       } else if (ev.type === 'error') {
+        try { window.__lastErr = 'catchC: ' + String(ev.message).slice(0, 400); } catch (eZ3) {}
         addMsg({ who: 'guild', label: 'Guild', text: 'Stopped: ' + plainWhy(ev.message), err: true }); deskState('failed');
       }
     }).then(function () {
