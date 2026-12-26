@@ -1,0 +1,69 @@
+{
+  "job_id": "reel_space3",
+  "seconds": 27.0,
+  "size": [
+    1080,
+    1920
+  ],
+  "fps": 30,
+  "scenes": [
+    {
+      "index": 0,
+      "seconds": 4.5,
+      "vo_seconds": 0.0,
+      "text": "Sooraj ki roshni Earth tak 8 minute 20 second me pahunchti hai."
+    },
+    {
+      "index": 1,
+      "seconds": 4.5,
+      "vo_seconds": 0.0,
+      "text": "Yani jo sooraj aap abhi dekh rahe ho, wo 8 minute purana hai."
+    },
+    {
+      "index": 2,
+      "seconds": 4.5,
+      "vo_seconds": 0.0,
+      "text": "Chand par ek din, Earth ke 27 din ke barabar hota hai."
+    },
+    {
+      "index": 3,
+      "seconds": 4.5,
+      "vo_seconds": 0.0,
+      "text": "Shani ke chhalle barf aur patthar ke hain - kuch sirf 10 meter mote."
+    },
+    {
+      "index": 4,
+      "seconds": 4.5,
+      "vo_seconds": 0.0,
+      "text": "Jupiter par 350 saal se ek hi toofan chal raha hai."
+    },
+    {
+      "index": 5,
+      "seconds": 4.5,
+      "vo_seconds": 0.0,
+      "text": "Aasman ke taaron ki roshni kai saal purani hoti hai."
+    }
+  ],
+  "captions": {
+    "on": true,
+    "font": "DejaVu Sans",
+    "size": 62,
+    "color": "#FFFFFF",
+    "outline": 5,
+    "box": false,
+    "position": "bottom",
+    "upper": false
+  },
+  "style": {
+    "id": "plain",
+    "entrance": "pop",
+    "entrance_ms": 140,
+    "accent": "#FFFFFF",
+    "base": "#FFFFFF",
+    "bold": true,
+    "words_at_once": 1
+  },
+  "file": "reel.mp4",
+  "overlays": [],
+  "bytes": 5431254
+}
