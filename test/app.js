@@ -3035,7 +3035,11 @@
     var keylessFrom = (fromP === 'pollinations' || fromP === 'pollinations-oa');
     var keylessTo = (toP === 'pollinations' || toP === 'pollinations-oa');
     if (keylessFrom && keylessTo) return;
-    /* what he needs to know is that the work continues, not which queue it moved to */
+    /* once per run, never four times in a row (user's screenshot, 26 Dec 11:38am). What he
+       needs to know is that the work continues, not which queue it moved to - and the status
+       row already says it is working. */
+    if (window.__shiftSaid) return;
+    window.__shiftSaid = true;
     shiftLine('Paused for a moment, then carried on through another route.');
   };
   window.GuildUsed = function (p, model) {
@@ -5031,6 +5035,17 @@
   function say(hiText, enText) { return replyLang() === 'en' ? enText : hiText; }
   window.GuildReplyLang = replyLang;
 
+  /* the format word he used, when nothing else about it was given */
+  function formatAsk(text) {
+    var t = String(text || '');
+    if (!t || t.length > 200) return '';
+    var m = t.match(/\b(documentary|docu|explainer|tutorial|vlog|advert|advertisement|promo|trailer|podcast)\b/i);
+    if (!m) return '';
+    /* already told us the shape: a length, a tone, or a style */
+    if (/\b(\d+\s*(second|sec|minute|min|hour)|short|long|funny|serious|calm|fast|slow|cinematic|tone|style|hinglish|hindi|english)\b/i.test(t)) return '';
+    return m[1].toLowerCase();
+  }
+
   function capabilityAsk(text) {
     var t = String(text || '');
     if (t.length > 200) return false;
@@ -5246,11 +5261,23 @@
       }
     } catch (e) {}
     window.GuildLastJob = String(job || '');
-    try { window.__sr = (window.__sr || 0) + 1; window.__srWhy = 'entered'; } catch (eS0) {}
+    try { window.__sr = (window.__sr || 0) + 1; window.__srWhy = 'entered'; window.__shiftSaid = false; } catch (eS0) {}
     /* A yes/no question about what the app can do gets answered first, truthfully, and
        only then the detail is asked. He asked "can you edit video for me" and the app
        jumped straight to "which language / how long" without ever answering (user's
        screenshot, main 26 Dec 10:54am). */
+    /* A format named but not described is half an input: "documentary" with no kind, no length,
+       no tone. The app wrote the script anyway ("I can proceed with creating the video about
+       Newton's laws"), which is assuming instead of asking (user's voice note, 26 Dec 11:38am).
+       One short question first, then the work. */
+    if (formatAsk(job)) {
+      addMsg({
+        who: 'guild', label: deskWho(), noVoice: true,
+        text: say('Theek hai - ' + formatAsk(job) + '. Kitna lamba aur kis tone me? Ek line me bata do, phir shuru karta hoon.',
+          'Okay - ' + formatAsk(job) + '. How long should it be, and in what tone? One line and I will start.')
+      });
+      return;
+    }
     if (capabilityAsk(job)) {
       addMsg({
         who: 'guild', label: deskWho(), noVoice: true,
@@ -5547,7 +5574,9 @@
             var scriptNow = String(ev.text).trim();
             if (scriptNow !== lastScript) {
               lastScript = scriptNow;
-              addMsg({ who: 'guild', label: stepName, noVoice: true, text: ev.text });
+              /* his thread, the agent he is talking to - not the worker's name on a bubble in
+                 someone else's chat (user's screenshot 11:38am: QUILL's script in ANVIL's chat) */
+              addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'anvil')), noVoice: true, text: ev.text });
             }
           }
         } else if (ev.type === 'error') {
