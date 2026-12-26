@@ -1449,3 +1449,7 @@ html.ed-open #edBody, body.ed-open #edBody{position:fixed;inset:0;z-index:60;bac
 .edark .tlfitseg{display:inline-flex;gap:2px;border:1px solid #3a3a42;border-radius:5px;padding:1px}
 .edark .tlfit{border:0;background:transparent;color:#cfcfd6;font:500 10.5px/1 Inter,sans-serif;padding:4px 7px;border-radius:4px;cursor:pointer}
 .edark .tlfit.on{background:var(--edacc);color:#04201d}
+
+/* undo / redo: real, and disabled when there is nothing to undo */
+.edark .tlundo{color:#cfcfd6;font-size:14px}
+.edark .tlundo:disabled{opacity:.35;cursor:default}
