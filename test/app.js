@@ -910,6 +910,11 @@
         var secs = kind === 'key' ? 900 : (daily ? dayHrs * 3600 : (retryAfterSeconds(msg) || 60));
         coolSet(c.id, secs);
         var lbl = (PROVIDERS[c.id] && PROVIDERS[c.id].label) || c.id;
+        /* the two keyless routes are one service to him, and its internal id is not his
+           business: "pollinations-oa could not be reached" was printed on his page
+           (root v568, 26 Dec 2:34pm). One plain name, in the thread's language. */
+        var plain = (c.id === 'pollinations' || c.id === 'pollinations-oa')
+          ? say('Free route', 'The free route') : lbl;
         tried.push({ lbl: lbl, kind: kind, daily: daily });
         if (kind === 'key') {
           state.settings.probe = state.settings.probe || {};
@@ -919,13 +924,17 @@
           window.__saidKey = window.__saidKey || {};
           if (!window.__saidKey[c.id]) {
             window.__saidKey[c.id] = 1;
-            shiftLine(lbl + ' key is not working: ' + (sayWhy(pm) || 'the provider did not accept it') + '. Answering through another route.');
+            shiftLine(say(
+              plain + ' ki key kaam nahi kar rahi - ' + (sayWhy(pm) || 'provider ne accept nahi ki') + '. Agla route try kar raha hoon.',
+              plain + ' key is not working: ' + (sayWhy(pm) || 'the provider did not accept it') + '. Trying the next route.'));
           }
         } else if (kind === 'net') {
           window.__saidNet = window.__saidNet || {};
           if (!window.__saidNet[c.id]) {
             window.__saidNet[c.id] = 1;
-            shiftLine(lbl + ' could not be reached from the browser. Answering through another route.');
+            shiftLine(say(
+              plain + ' tak nahi pahunch paya. Agla route try kar raha hoon.',
+              plain + ' could not be reached from the browser. Trying the next route.'));
           }
         }
         var from = c, to = order[i + 1];
@@ -942,8 +951,9 @@
           window.__saidLimit = window.__saidLimit || {};
           if (!window.__saidLimit[c.id]) {
             window.__saidLimit[c.id] = 1;
-            shiftLine(lbl + (daily ? say(' ka daily limit khatam ho gaya', ' has used up its daily limit')
-              : say(' ka limit bhar gaya', ' hit its limit')) + say('. Agla route try kar raha hoon.', '. Trying the next route.'));
+            shiftLine(say(
+              plain + (daily ? ' ka daily limit khatam ho gaya.' : ' ka limit bhar gaya.') + ' Agla route try kar raha hoon.',
+              plain + (daily ? ' has used up its daily limit.' : ' hit its limit.') + ' Trying the next route.'));
           }
         }
         return step();
