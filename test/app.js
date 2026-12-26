@@ -5366,7 +5366,13 @@
                text-heavy screen he does not want. */
             stepFails.push(stepName);
             try { window.__lastErr = 'step: ' + String(ev.text || '').slice(0, 300); } catch (eD) {}
-            lastStepWhy = plainWhy(String(ev.text || '').replace(/^.*?step failed:\s*/i, '') || 'no answer came back');
+            /* A step that already said why, in his own words, keeps its sentence. Running it
+               through plainWhy turned "sirf watermark wali image mili, woh main nahi lagata.
+               Baaki run chalta rahega." into "no answer came back" - a different, wrong
+               reason (driven 26 Dec on the served page). */
+            var rawStep = String(ev.text || '').replace(/^.*?step failed:\s*/i, '').replace(/^\s*[A-Za-z ]+ step fail:\s*/i, '').trim();
+            var looksMachinery = /no answer came back|empty reply|HTTP \d|stream:|Pollinations|jawab nahi/i.test(rawStep);
+            lastStepWhy = (!rawStep || looksMachinery) ? plainWhy(rawStep || 'no answer came back') : rawStep;
           } else if (ev.step && ev.step.agent === 'quill' && ev.text && String(ev.text).length > 80) {
             /* the script is the deliverable: it belongs in the thread, under the
                writer's own name, not only inside the plan card. A retry after a
@@ -5399,7 +5405,7 @@
             addMsg({
               who: 'guild', label: who, noVoice: true, err: true,
               text: 'Stopped' + ((ans && ans.text) ? '' : ' here') + ': the ' + stepFails.join(' and ') + ' step'
-                + (many ? 's' : '') + ' did not run - ' + String(lastStepWhy || lastRunError || 'no answer came back').replace(/\.+$/, '') + '.'
+                + (many ? 's' : '') + ' did not finish - ' + String(lastStepWhy || lastRunError || 'no answer came back').replace(/\.+$/, '') + '.'
                 + ((ans && ans.text) ? '' : ' Nothing below ' + (many ? 'them' : 'it') + ' was made.')
             });
           } else if (lastRunError) {
