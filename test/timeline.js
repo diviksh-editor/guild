@@ -205,6 +205,13 @@
     var caps = p.captions || { size: 64, color: '#FFFFFF', box: true, position: 'bottom', upper: false };
     var aspect = p.size || [1080, 1920];
 
+    /* an audio layer with no file behind it cannot sound, so it is not shown: a saved
+       state from an older build carried a "Bed" block with an empty source, and a block
+       that looks like music but plays nothing is a lie (main, 26 Dec 11:45am) */
+    ['music', 'voice'].forEach(function (k) {
+      try { state.tracks[k].blocks = (state.tracks[k].blocks || []).filter(function (b) { return !!b.src; }); } catch (e) {}
+    });
+
     var box = el('div', 'tlwrap edark');
     box.style.setProperty('--edaspect', String(aspect[0]) + '/' + String(aspect[1]));
     var au = document.createElement('audio');
@@ -223,7 +230,9 @@
       if (b) b.click();
       else if (window.GuildEditClose) window.GuildEditClose();
     });
-    var proj = String(window.GuildLastJob || '').replace(/\s+/g, ' ').trim();
+    var proj = '';
+    try { proj = String((state.tracks.caption.blocks[0] || {}).text || window.GuildLastJob || ''); } catch (eP) { proj = String(window.GuildLastJob || ''); }
+    proj = proj.replace(/\s+/g, ' ').trim();
     if (proj.length > 34) proj = proj.slice(0, 33) + '\u2026';
     var title = el('div', 'edtitle', proj || 'Untitled cut');
     var expTop = el('button', 'edexp', 'Export');
