@@ -23,53 +23,13 @@
       fallback: ['glm-4.6'],
       note: 'free tier',
       signup: 'https://z.ai/manage-apikey/apikey-list'
-    },
-    cohere: {
-      id: 'cohere', label: 'Cohere', prefix: '',
-      base: 'https://api.cohere.com/compatibility/v1',
-      models: ['command-a-03-2025', 'command-r7b-12-2024'],
-      fallback: ['command-a-03-2025'],
-      note: 'free trial',
-      signup: 'https://dashboard.cohere.com/api-keys'
-    },
-    groq: {
-      id: 'groq', label: 'Groq', prefix: 'gsk_',
-      base: 'https://api.groq.com/openai/v1',
-      modelsUrl: 'https://api.groq.com/openai/v1/models',
-      fallback: ['openai/gpt-oss-120b'],
-      note: 'free · fastest', optional: true,
-      signup: 'https://console.groq.com/keys'
-    },
-    openrouter: {
-      id: 'openrouter', label: 'OpenRouter', prefix: 'sk-or-',
-      base: 'https://openrouter.ai/api/v1',
-      modelsUrl: 'https://openrouter.ai/api/v1/models',
-      fallback: ['meta-llama/llama-3.3-70b-instruct:free'],
-      note: 'free models', optional: true,
-      signup: 'https://openrouter.ai/keys'
-    },
-    cerebras: {
-      id: 'cerebras', label: 'Cerebras', prefix: 'csk-',
-      base: 'https://api.cerebras.ai/v1',
-      modelsUrl: 'https://api.cerebras.ai/v1/models',
-      fallback: ['llama3.1-8b'],
-      note: 'free tier', optional: true,
-      signup: 'https://cloud.cerebras.ai'
-    },
-    huggingface: {
-      id: 'huggingface', label: 'Hugging Face', prefix: 'hf_',
-      base: 'https://router.huggingface.co/v1',
-      modelsUrl: 'https://router.huggingface.co/v1/models',
-      fallback: ['meta-llama/Llama-3.1-8B-Instruct'],
-      note: 'free token', optional: true,
-      signup: 'https://huggingface.co/settings/tokens'
     }
   };
 
-  /* the chain he asked for: top model first, drop down on a limit, climb back when the window passes */
-  /* Gemini leads again (he asked for it back, 26 Dec 11:14am); the rest of the chain is
-     unchanged, and the keyless route stays last so a step never dies with no key at all. */
-  var CHAIN = ['gemini', 'zai', 'cohere', 'openrouter', 'groq'];
+  /* his order, 26 Dec 4:06pm: three providers and nothing else. Gemini leads, then Groq,
+     then Z.ai. Every other route - Cohere, OpenRouter, Cerebras, Hugging Face and the
+     keyless free route - is gone from the app: no junk fallback answers in their place. */
+  var CHAIN = ['gemini', 'groq', 'zai'];
   var LS_COOL = 'guild.cool.v1';
   var coolUntil = {};
   try { coolUntil = JSON.parse(localStorage.getItem(LS_COOL) || '{}') || {}; } catch (e) { coolUntil = {}; }
@@ -467,12 +427,7 @@
     var n = String(name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
     if (n.indexOf('gemini') >= 0 || n.indexOf('google') >= 0 || n.indexOf('aistudio') >= 0) return 'gemini';
     if (n === 'zai' || n.indexOf('zai') >= 0 || n.indexOf('zhipu') >= 0) return 'zai';
-    if (n.indexOf('cohere') >= 0) return 'cohere';
     if (n.indexOf('groq') >= 0) return 'groq';
-    if (n.indexOf('openrouter') >= 0) return 'openrouter';
-    if (n.indexOf('cerebras') >= 0) return 'cerebras';
-    if (n.indexOf('hugging') >= 0 || n === 'hf') return 'huggingface';
-    if (n.indexOf('pollinations') >= 0) return 'pollinations';
     return null;
   }
 
@@ -480,9 +435,6 @@
     var v = String(value || '');
     if (/^AIza/.test(v)) return 'gemini';
     if (/^gsk_/.test(v)) return 'groq';
-    if (/^sk-or-/.test(v)) return 'openrouter';
-    if (/^csk-/.test(v)) return 'cerebras';
-    if (/^hf_/.test(v)) return 'huggingface';
     return null;
   }
 
@@ -513,7 +465,6 @@
       var s = String(id).toLowerCase();
       var sc = 0;
       if (/instruct|chat|versatile|gpt-oss/.test(s)) sc -= 40;
-      if (cfg.id === 'openrouter' && /:free/.test(s)) sc -= 15;
       sc -= Math.min(60, modelSize(s));
       return sc;
     }
@@ -543,18 +494,7 @@
     }).catch(function (e) {
       return { models: [], error: 'Model list failed: ' + trim((e && e.message) || String(e), 90) };
     }).then(function (res) {
-      if (!res.error || !res.models.length) return res;
-      if (cfg.id !== 'huggingface') return res;
-      /* HF also has a plain model API; use it when the router list does not answer */
-      var h = { authorization: 'Bearer ' + cfg.key };
-      return fetch('https://huggingface.co/api/models?pipeline_tag=text-generation&sort=downloads&limit=50', { headers: h })
-        .then(function (r) { return r.ok ? r.json() : null; })
-        .then(function (d) {
-          var ids = (Array.isArray(d) ? d : []).map(function (m) { return m && m.id; }).filter(Boolean);
-          if (!ids.length) return res;
-          return { models: rankModels(cfg, ids), error: null };
-        })
-        .catch(function () { return res; });
+      return res;
     });
   }
 
@@ -575,8 +515,8 @@
   /* the access code lives as a salted hash in data/gate.json, so the code itself is
      nowhere in this bundle. These constants are only the fallback if that file cannot
      be fetched. Changing the code = replacing that one file, no rebuild. */
-  var GATE_SALT = 'c16e609650659efa';
-  var GATE_HASH = 'f27fab34b43922b5dc8f360141137adb529ae2b2e869bf99d7c2bb02590da5ff';
+  var GATE_SALT = '138d09f507e225a0';
+  var GATE_HASH = '83f9cd3963fe1eb8ee33164f84a5f45ca7b82c801acc101318ed2607afd2476f';
   /* Replies are English, always. He asked for this on 23 Dec after replies kept coming
      back in Hindi. Any old stored override is dropped; a spoken "hindi me" applies to
      that one turn only and never sticks. */
@@ -767,39 +707,31 @@
     return s.length > 90 ? s.slice(0, 90).trim() + '...' : s;
   }
 
+  /* The one line he sees when nothing can answer, in the thread's own language
+     (his order, 26 Dec 4:06pm). No route names, no "trying another route", and
+     nothing invented under it. */
+  var LIMIT_HI = 'Aaj ki free limit khatam ho gayi. Kal subah 5:30 ke baad try karo.';
+  var LIMIT_EN = "Today's free limit is used up. Try again after 5:30am.";
+  var NOKEY_HI = 'Abhi koi key nahi hai. Settings me Gemini ki key daalo, phir try karo.';
+  var NOKEY_EN = 'No key yet. Add a Gemini key in Settings, then try again.';
+  var BADKEY_HI = 'Teeno keys kaam nahi kar rahi. Settings me nayi key daalo.';
+  var BADKEY_EN = 'None of the three keys worked. Add a working key in Settings.';
+  function isLimitLine(t) {
+    var v = String(t || '');
+    return v.indexOf(LIMIT_HI) >= 0 || v.indexOf(LIMIT_EN) >= 0
+      || v.indexOf(NOKEY_HI) >= 0 || v.indexOf(NOKEY_EN) >= 0
+      || v.indexOf(BADKEY_HI) >= 0 || v.indexOf(BADKEY_EN) >= 0;
+  }
   function failLine(tried) {
-    var bits = (tried || []).map(function (t) {
-      var word = t.kind === 'key' ? 'key reject hui'
-        : t.kind === 'limit' ? 'the limit is reached'
-        : t.kind === 'net' ? 'could not be reached'
-        : 'jawab nahi diya';
-      return t.lbl + ': ' + word;
-    });
-    if (!bits.length) return 'No provider is set. Open Settings, add a key, then ask again.';
-    /* With no key in the app the free route is the only thing that can answer, and when it
-       is busy the old line told him to check key rows in Settings - a dead end for someone
-       who has no key and is not going to add one (driven 26 Dec, phone). Say the true thing
-       in plain words instead. */
     var hasKey = false;
-    try { hasKey = Object.keys(state.keys || {}).length > 0; } catch (e) {}
-    var onlyLimit = (tried || []).every(function (t) { return t.kind === 'limit'; });
-    /* a spent daily allowance is not "busy": telling him to try again in a minute sends him
-       back into a wall that stays up for hours (the route says "100 replies a day per
-       network. It resets at 00:00 UTC") - measured 26 Dec */
-    var allDaily = (tried || []).length > 0 && (tried || []).every(function (t) { return t.daily; });
-    if (!hasKey && onlyLimit && allDaily) {
-      var hrs = 3;
-      try { hrs = Math.max(1, Math.round((coolUntil['pollinations'] - Date.now()) / 3600000)); } catch (e4) {}
-      return 'The free route has used up its free replies for today. It comes back in about ' + hrs + ' hours.';
-    }
-    if (!hasKey && onlyLimit) return 'The free route is busy right now. Try again in a minute.';
-    /* every route was unreachable: that is the connection, not a queue. The old line
-       listed the internal route names twice ("Free: could not be reached ·
-       pollinations-oa: could not be reached"), which is machinery in his face
-       (driven on the served page, 26 Dec 2:04pm). */
-    var allNet = (tried || []).length > 0 && (tried || []).every(function (t) { return t.kind === 'net'; });
-    if (!hasKey && allNet) return 'The free route could not be reached. Check the connection, then try again.';
-    return bits.join(' · ') + (hasKey ? '. Check the key rows in Settings, or try again in a minute.' : '. Try again in a minute.');
+    try { hasKey = Object.keys(state.keys || {}).filter(function (k) { return String(state.keys[k] || '').trim(); }).length > 0; } catch (e) {}
+    if (!hasKey) return say(NOKEY_HI, NOKEY_EN);
+    var anyLimit = (tried || []).some(function (t) { return t.kind === 'limit'; });
+    var anyNet = (tried || []).some(function (t) { return t.kind === 'net'; });
+    var allKey = (tried || []).length > 0 && (tried || []).every(function (t) { return t.kind === 'key'; });
+    if (allKey) return say(BADKEY_HI, BADKEY_EN);
+    if (anyLimit || anyNet || !(tried || []).length) return say(LIMIT_HI, LIMIT_EN);
+    return say(LIMIT_HI, LIMIT_EN);
   }
 
   function apiChat(cfg, messages, opts) {
@@ -817,68 +749,28 @@
       return CHAIN.indexOf(a2.id) - CHAIN.indexOf(b2.id);
     });
     rest.forEach(function (c) { order.push(c); });
-    /* the keyless route is always last, so a step can never die because every
-       key is empty or out of quota: it is slow, but it answers */
-    /* two keyless routes at the end, in order: the plain one, then the
-       OpenAI-shaped one. If the first is pacing or down, the second answers. */
-    [ { id: 'pollinations', label: 'Pollinations', keyless: true, key: '', base: 'https://text.pollinations.ai' },
-      { id: 'pollinations-oa', label: 'Pollinations OA', keyless: true, key: '', base: 'https://text.pollinations.ai/openai' }
-    ].forEach(function (free) {
-      if (cfg.id === free.id) return;
-      var has = order.some(function (o) { return o && o.id === free.id; });
-      if (!has) order.push(free);
-    });
     var i = 0;
     var tried = [];
-    /* The keyless route answers one reply every 45 seconds per network. A job is several
-       steps, so the second step hit the limit and the whole run stopped with a red line,
-       even though the route was fine and only pacing itself (measured 26 Dec: the reply
-       body says "1 reply every 45 seconds per network"). On that route, and only when it is
-       the last one left, wait for the window and try again instead of stopping. */
-    var freeTries = 0;
     function finish(secs) {
-      if (window.GuildLimit) window.GuildLimit(secs || 60);
+      /* the thread line says the truth (the limit is used up), so no second toast
+         promising a retry in N seconds next to it */
+      try { window.__limitUntil = Date.now() + 20000; } catch (eL) {}
       /* the leading ~ marks a line that is already his words: plainWhy passes it through */
-      var err = new Error('~' + failLine(tried));
+      var line = failLine(tried);
+      var err = new Error('~' + line);
       err.status = 429;
       err.rateLimited = true;
       err.tried = tried.slice();
+      /* the thread shows this sentence alone: no "Stopped:" wrapper, no step names */
+      err.chainExhausted = true;
+      err.limitLine = line;
       throw err;
-    }
-    /* Every route is cooling and they are all the keyless one: that is pacing, not a
-       failure. Wait out the window (45s per network) and try the chain again, twice.
-       With a real key in the app this never runs - a keyed provider is preferred. */
-    function freeRetry() {
-      if (freeTries >= 4) return null;
-      var onlyLimit = tried.length > 0 && tried.every(function (t) { return t.kind === 'limit'; });
-      if (!onlyLimit) return null;
-      if (tried.some(function (t) { return t.daily; })) return null;
-      var hasKeyed = order.some(function (o) { return o && o.id !== 'pollinations' && o.id !== 'pollinations-oa' && o.key; });
-      if (hasKeyed) return null;
-      freeTries++;
-      return new Promise(function (res, rej) {
-        try { shiftLine('Free route is pacing itself. Next try in 48 seconds.'); } catch (e2) {}
-        setTimeout(function () {
-          try {
-            delete coolUntil['pollinations'];
-            delete coolUntil['pollinations-oa'];
-            localStorage.setItem(LS_COOL, JSON.stringify(coolUntil));
-          } catch (e3) {}
-          i = 0;
-          step().then(res, rej);
-        }, 48000);
-      });
     }
     function step() {
       var c = order[i];
-      if (!c) {
-        var rp = freeRetry();
-        if (rp) return rp;
-        finish(60);
-        return;
-      }
+      if (!c) { finish(60); return; }
       /* a provider with no key is not a route at all: go on to the next one */
-      if (c.id !== 'pollinations' && c.id !== 'pollinations-oa' && !c.key) { i++; return step(); }
+      if (!c.key) { i++; return step(); }
       if (i > 0 && !coolOpen(c.id)) { i++; return step(); }
       return apiChatOnce(c, messages, opts).then(function (t) {
         state.lastUsed = { provider: c.id, model: c.model };
@@ -910,124 +802,29 @@
         var secs = kind === 'key' ? 900 : (daily ? dayHrs * 3600 : (retryAfterSeconds(msg) || 60));
         coolSet(c.id, secs);
         var lbl = (PROVIDERS[c.id] && PROVIDERS[c.id].label) || c.id;
-        /* the two keyless routes are one service to him, and its internal id is not his
-           business: "pollinations-oa could not be reached" was printed on his page
-           (root v568, 26 Dec 2:34pm). One plain name, in the thread's language. */
-        var plain = (c.id === 'pollinations' || c.id === 'pollinations-oa')
-          ? say('Free route', 'The free route') : lbl;
         tried.push({ lbl: lbl, kind: kind, daily: daily });
         if (kind === 'key') {
           state.settings.probe = state.settings.probe || {};
           state.settings.probeMsg = state.settings.probeMsg || {};
           state.settings.probe[c.id] = 'key';
           state.settings.probeMsg[c.id] = pm;
-          window.__saidKey = window.__saidKey || {};
-          if (!window.__saidKey[plain]) {
-            window.__saidKey[plain] = 1;
-            shiftLine(say(
-              plain + ' ki key kaam nahi kar rahi - ' + (sayWhy(pm) || 'provider ne accept nahi ki') + '. Agla route try kar raha hoon.',
-              plain + ' key is not working: ' + (sayWhy(pm) || 'the provider did not accept it') + '. Trying the next route.'));
-          }
-        } else if (kind === 'net') {
-          window.__saidNet = window.__saidNet || {};
-          if (!window.__saidNet[plain]) {
-            window.__saidNet[plain] = 1;
-            shiftLine(say(
-              plain + ' tak nahi pahunch paya. Agla route try kar raha hoon.',
-              plain + ' could not be reached from the browser. Trying the next route.'));
-          }
         }
-        var from = c, to = order[i + 1];
         i++;
-        if (!to) {
-          var retryP = freeRetry();
-          if (retryP) return retryP;
-          finish(kind === 'limit' ? secs : 30);
-          return;
-        }
-        /* one line, once per provider: which one failed and why, then the next try.
-           He should never have to guess why the app moved (main, 26 Dec 11:39am). */
-        if (kind === 'limit') {
-          window.__saidLimit = window.__saidLimit || {};
-          if (!window.__saidLimit[plain]) {
-            window.__saidLimit[plain] = 1;
-            shiftLine(say(
-              plain + (daily ? ' ka daily limit khatam ho gaya.' : ' ka limit bhar gaya.') + ' Agla route try kar raha hoon.',
-              plain + (daily ? ' has used up its daily limit.' : ' hit its limit.') + ' Trying the next route.'));
-          }
-        }
+        if (!order[i]) { finish(kind === 'limit' ? secs : 30); return; }
+        /* no "trying another route" chatter in the thread (his order, 26 Dec 4:06pm):
+           the three providers are one quiet chain, and the thread hears from it once,
+           either the answer or the one line that says the limit is used up. */
         return step();
       });
     }
     return step().then(function (t) { return ROMAN_REPLY ? romanize(t) : t; });
   }
 
-  /* A long prompt in the query string of the plain route comes back 404: the
-     URL is too long for it. The OpenAI-shaped route takes the same prompt in a
-     POST body, so that is the one to use when the text is more than a line. */
-  function pllPost(messages, model, opts) {
-    var msgs = messages.map(function (x) { return { role: x.role, content: String(x.content || '') }; });
-    /* Without max_tokens this route stops after a couple of words: measured 26 Dec, the
-       reply body said completion_tokens 2 and 8 ("Script", "Ready to script this. Start?")
-       for a 1600-token prompt, so every job died on an answer that was one word long.
-       With max_tokens 300 the same route gave 53 tokens of real text. */
-    var cap = (opts && opts.maxTokens) ? Math.max(60, Math.min(1600, opts.maxTokens | 0)) : 700;
-    return fetch('https://text.pollinations.ai/openai', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: model || 'openai', messages: msgs, max_tokens: cap })
-    }).then(function (r) {
-      return r.text().then(function (t) {
-        /* keep the body: it is where the route says why, e.g. "100 replies a day per
-           network. It resets at 00:00 UTC". Without it every 402 looked the same and the
-           app told him to try again in a minute when the wall was hours long (26 Dec). */
-        if (!r.ok) { var e = new Error('Pollinations: HTTP ' + r.status + ' ' + String(t || '').slice(0, 160)); e.status = r.status; throw e; }
-        var j = null;
-        try { j = JSON.parse(t); } catch (e2) {}
-        var c = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
-        if (!c || !String(c).trim()) throw new Error('Pollinations sent an empty reply');
-        return String(c).trim();
-      });
-    });
-  }
-
   function apiChatOnce(cfg, messages, opts) {
-    if (cfg.id === 'pollinations-oa') {
-      /* the same free service, its OpenAI-shaped route: a separate queue from
-         the plain one, so a 402 on one does not stop the app */
-      var msgsO = messages.map(function (x) { return { role: x.role, content: x.content }; });
-      return pllPost(msgsO, 'openai-fast', opts).catch(function () { return pllPost(msgsO, 'openai', opts); });
-    }
-    if (cfg.id === 'pollinations') {
-      var mergedP = messages.map(function (x) { return (x.role === 'system' ? 'INSTRUCTIONS: ' : '') + x.content; }).join('\n\n');
-      return pllPost(messages, 'openai', opts).catch(function (eP) {
-        if (mergedP.length > 900) throw eP;
-        return fetch('https://text.pollinations.ai/' + encodeURIComponent(mergedP.slice(0, 900)) + '?model=openai')
-        .then(function (g) {
-          if (!g.ok) {
-            /* 402 here is the free queue: one reply every 45s, or 100 a day, per network.
-               The body says which, so it goes into the message. */
-            return g.text().then(function (bt) {
-              var e2 = new Error('Pollinations: HTTP ' + g.status + ' ' + String(bt || '').slice(0, 160));
-              e2.status = g.status;
-              throw e2;
-            });
-          }
-          return g.text();
-        })
-        .then(function (t) {
-          if (!t || !t.trim()) throw new Error('Pollinations sent an empty reply');
-          return t.trim();
-        });
-      });
-    }
+    opts = opts || {};
     var url = cfg.base.replace(/\/+$/, '') + '/chat/completions';
     var headers = { 'content-type': 'application/json' };
     if (cfg.key) headers.authorization = 'Bearer ' + cfg.key;
-    if (cfg.id === 'openrouter') {
-      headers['HTTP-Referer'] = 'https://diviksh-editor.github.io/guild/';
-      headers['X-Title'] = 'Guild';
-    }
     var body = {
       model: cfg.model,
       messages: messages,
@@ -1054,18 +851,6 @@
           var err = new Error(String(m || txt.slice(0, 180) || 'HTTP ' + res.status));
           err.status = res.status;
           err.providerMsg = String(m || txt.slice(0, 220) || ('HTTP ' + res.status));
-          if (cfg.id === 'pollinations') {
-            /* the chat route on the free tier refuses often; the plain route answers */
-            var merged = messages.map(function (x) {
-              return (x.role === 'system' ? 'INSTRUCTIONS: ' : '') + x.content;
-            }).join('\n\n');
-            return fetch('https://text.pollinations.ai/' + encodeURIComponent(merged.slice(0, 3500)) + '?model=openai-fast')
-              .then(function (g) { return g.ok ? g.text() : ''; })
-              .then(function (t2) {
-                if (t2 && t2.trim()) return t2.trim();
-                throw err;
-              });
-          }
           throw err;
         }
         if (!data) throw new Error('Could not read the reply');
@@ -1082,25 +867,6 @@
     });
   }
 
-  /* Pollinations' free chat route is unreliable from a browser (its model alias
-     is refused intermittently and it allows one reply per 45 s). Its plain route
-     answers reliably, so the keyless path uses that: one merged prompt, text back. */
-  function pollinationsGet(messages) {
-    var merged = messages.map(function (m) {
-      return (m.role === 'system' ? 'INSTRUCTIONS: ' : '') + m.content;
-    }).join('\n\n');
-    var url = 'https://text.pollinations.ai/' + encodeURIComponent(merged.slice(0, 3500)) + '?model=openai-fast';
-    return fetch(url).then(function (r) {
-      return r.text().then(function (t) {
-        if (!r.ok || !t || !t.trim()) {
-          var err = new Error('Pollinations did not reply (' + r.status + ') ' + String(t || '').slice(0, 120));
-          err.status = r.status;
-          throw err;
-        }
-        return t.trim();
-      });
-    });
-  }
 
   function discoverModels(cfg) {
     return fetchModels(cfg).then(function (res) {
@@ -1218,136 +984,9 @@
       .catch(function () { return ''; });
   }
 
-  function imageUrl(prompt) {
-    var seed = Math.floor(Math.random() * 999999);
-    return 'https://image.pollinations.ai/prompt/' + encodeURIComponent(trim(prompt, 400))
-      + '?width=768&height=1024&nologo=true&seed=' + seed;
-  }
-
-  /* The free image queue answers with an HTML page ("Busy right now — The free
-     service is full") when it is full, and an <img> turns that into a broken
-     box. Nothing is shown unless a picture actually decoded. */
-  function imageDecodes(url, ms) {
-    return new Promise(function (resolve) {
-      var img = new Image(), done = false;
-      var t = setTimeout(function () { if (!done) { done = true; resolve(false); } }, ms || 45000);
-      img.onload = function () {
-        if (done) return;
-        done = true; clearTimeout(t);
-        resolve(img.naturalWidth > 8 && img.naturalHeight > 8);
-      };
-      img.onerror = function () { if (!done) { done = true; clearTimeout(t); resolve(false); } };
-      img.src = url;
-    });
-  }
-
-  /* The free image service also answers its limit with a NOTICE CARD - a flat
-     graphic that says "Free limit reached, 1 free image every 45 seconds". It
-     arrives as a perfectly valid image, so only what is inside it tells the two
-     apart: a card is a handful of flat colours, a picture has hundreds of shades
-     even when it is mostly one background. He saw the app hand him that card and
-     say it had made him a picture, which is the one thing it must never do. */
-  function noticeCard(im) {
-    try {
-      var c = document.createElement('canvas');
-      c.width = 64; c.height = 64;
-      var x = c.getContext('2d');
-      x.drawImage(im, 0, 0, 64, 64);
-      var d = x.getImageData(0, 0, 64, 64).data;
-      var seen = {}, distinct = 0, top = 0, i, k;
-      for (i = 0; i < d.length; i += 4) {
-        k = (d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4);
-        if (seen[k] === undefined) { seen[k] = 0; distinct++; }
-        seen[k]++;
-        if (seen[k] > top) top = seen[k];
-      }
-      return distinct < 40 && top / 4096 > 0.5;
-    } catch (e) { return false; }
-  }
-  window.GuildNoticeCard = noticeCard;
-
-  /* A response is only a picture if it really is one. The free service answers a
-     limit with JSON or a banner image instead of failing, and neither may end up
-     in his video. */
-  function imageGuard(url) {
-    return fetch(url, { cache: 'no-store' }).then(function (r) {
-      /* x-pollinations-logo is on EVERY image the free service returns, so it
-         says nothing about whether this is a picture. Rejecting it rejected every
-         real image, which is why Lens never had one to show him. Only the banner
-         header, the bytes and the shape decide. */
-      if (r.headers.get('x-pollinations-banner')) return { ok: false, why: 'banner', retryAfter: 0 };
-      /* a limit is a limit however the service dresses it: 402 and 429 are the
-         provider saying no, and retry-after says when to come back */
-      var ra = parseInt(String(r.headers.get('retry-after') || '0'), 10) || 0;
-      if (r.status === 402 || r.status === 429) {
-        return r.text().then(function (t) {
-          var j = null; try { j = JSON.parse(t); } catch (e) {}
-          var msg = (j && (j.error && j.error.message || j.message)) || '';
-          return { ok: false, why: 'limit', retryAfter: ra || (parseInt((/retry after (\d+)/i.exec(msg) || [])[1], 10) || 0) };
-        }).catch(function () { return { ok: false, why: 'limit', retryAfter: ra }; });
-      }
-      var ct = String(r.headers.get('content-type') || '').toLowerCase();
-      /* the free service answers its limit with JSON, not with a failed request */
-      if (ct.indexOf('application/json') === 0) {
-        return r.text().then(function (t) {
-          var j = null;
-          try { j = JSON.parse(t); } catch (e) {}
-          var msg = (j && j.error && j.error.message) || '';
-          var m = /retry after (\d+)\s*s/i.exec(msg);
-          var limit = /FREE_LIMIT|free limit/i.test(msg);
-          return { ok: false, why: limit ? 'limit' : 'busy', retryAfter: m ? parseInt(m[1], 10) : 0 };
-        });
-      }
-      if (!r.ok) return { ok: false, why: 'status ' + r.status, retryAfter: 0 };
-      if (ct.indexOf('image/') !== 0) return { ok: false, why: 'not an image: ' + (ct || 'no type'), retryAfter: 0 };
-      return r.blob().then(function (b) {
-        if (!b || b.size < 8000) return { ok: false, why: 'too small: ' + (b ? b.size : 0) + ' B', retryAfter: 0 };
-        return new Promise(function (res) {
-          var obj = URL.createObjectURL(b);
-          var im = new Image();
-          im.onload = function () {
-            var ratio = im.naturalHeight ? im.naturalWidth / im.naturalHeight : 0;
-            var okRatio = ratio > 0.55 && ratio < 1.06;   /* portrait to square; a banner is not */
-            var card = okRatio && noticeCard(im);
-            try { URL.revokeObjectURL(obj); } catch (e) {}
-            res({ ok: okRatio && !card, why: card ? 'card' : (okRatio ? '' : 'wrong shape: ' + im.naturalWidth + 'x' + im.naturalHeight), retryAfter: 0 });
-          };
-          im.onerror = function () { try { URL.revokeObjectURL(obj); } catch (e) {} res({ ok: false, why: 'did not decode', retryAfter: 0 }); };
-          im.src = obj;
-        });
-      });
-    }).catch(function () { return { ok: false, why: 'fetch failed', retryAfter: 0 }; });
-  }
-  window.GuildImageGuard = imageGuard;
-
-  /* The free service allows ONE image every 45 seconds per network, and when it
-     refuses it says how many seconds to wait. Waiting the time it names is the
-     difference between a picture and a dead button; retrying after 2.5s only
-     burns attempts against the same limit. */
-  function pollinationsTry(prompt) {
-    var attempt = 0;
-    var last = { url: '', why: 'busy', retryAfter: 0 };
-    function go() {
-      attempt++;
-      var url = imageUrl(prompt);
-      return imageGuard(url).then(function (g) {
-        if (g && g.ok) return { url: url, why: '', retryAfter: 0 };
-        last = g || last;
-        if (attempt < 2 && g && g.why === 'limit' && g.retryAfter > 0 && g.retryAfter <= 35) {
-          return new Promise(function (r) { setTimeout(r, (g.retryAfter + 2) * 1000); }).then(go);
-        }
-        if (attempt < 2 && g && (g.why === 'busy' || g.why === 'fetch failed')) {
-          return new Promise(function (r) { setTimeout(r, 4000); }).then(go);
-        }
-        return last;
-      });
-    }
-    return go();
-  }
-
-  /* Gemini answers first when his key is in the app: it returns the picture in
-     the reply itself, so there is no queue to be full. Pollinations stays as the
-     keyless fallback. */
+  /* Gemini is the only picture maker in the app now: it returns the picture in
+     the reply itself, so there is no queue to be full. With no Gemini key the app
+     says the picture cannot be made; it never hands over someone else's. */
   var GEMINI_IMAGE_MODELS = ['gemini-3.1-flash-image', 'gemini-nano-banana-2.1', 'gemini-2.5-flash-image'];
 
   function geminiImageCall(model, prompt, key) {
@@ -1428,16 +1067,13 @@
     opts = opts || {};
     return geminiImage(prompt).then(function (g) {
       if (g && g.url) return { url: g.url, via: 'gemini', error: '', made: true };
-      return pollinationsTry(prompt).then(function (res) {
-        if (res && res.url) return { url: res.url, via: 'pollinations', error: '', made: true };
-        var why = (res && res.why) || 'busy';
-        if (!opts.allowFound) {
-          return { url: '', via: '', error: why, why: why, retryAfter: (res && res.retryAfter) || 0, made: false };
-        }
-        return openversePhoto(prompt).then(function (ph) {
-          if (ph && ph.url) return { url: ph.url, via: 'openverse', found: true, credit: ph.credit, error: '', made: false };
-          return { url: '', via: '', error: (g && g.error) || why, why: why, made: false };
-        });
+      var why = (g && g.nokey) ? 'nokey' : ((g && g.quota) ? 'limit' : 'failed');
+      if (!opts.allowFound) {
+        return { url: '', via: '', error: (g && g.error) || why, why: why, retryAfter: 0, made: false };
+      }
+      return openversePhoto(prompt).then(function (ph) {
+        if (ph && ph.url) return { url: ph.url, via: 'openverse', found: true, credit: ph.credit, error: '', made: false };
+        return { url: '', via: '', error: (g && g.error) || why, why: why, made: false };
       });
     });
   }
@@ -1513,14 +1149,12 @@
   /* ------------------------------------------------------------------- the run
      onEvent: plan | step | image | done | wait | verdict | error */
   function runGuild(job, cfg, onEvent, tools) {
-    try { window.__rg = (window.__rg || 0) + 1; } catch (eR0) {}
     tools = tools || {};
     var emit = onEvent || function () {};
     /* test-only trace: every event the run emits, so a run that stops silently says where */
     (function () {
       var _e = emit;
       emit = function (ev) {
-        try { (window.__ev = window.__ev || []).push(String(ev && ev.type) + (ev && ev.step && ev.step.agent ? ':' + ev.step.agent : '')); } catch (e0) {}
         return _e(ev);
       };
     })();
@@ -2144,7 +1778,7 @@
     parseKeysBlock: parseKeysBlock, mapKeys: mapKeys, providerForName: providerForName,
     providerForKey: providerForKey, parsePlan: parsePlan, fallbackPlan: fallbackPlan,
     apiChat: apiChat, discoverModels: discoverModels, runGuild: runGuild, runFix: runFix,
-    rankModels: rankModels, imageUrl: imageUrl, imageTry: imageTry, visualPrompt: visualPrompt, cleanImg: cleanImg, imageDecodes: imageDecodes, wikiFacts: wikiFacts, wikiQuery: wikiQuery
+    rankModels: rankModels, imageTry: imageTry, visualPrompt: visualPrompt, cleanImg: cleanImg, wikiFacts: wikiFacts, wikiQuery: wikiQuery
   };
 
   if (typeof module !== 'undefined' && module.exports) { module.exports = api; return; }
@@ -2275,7 +1909,7 @@
          ten minutes after every deploy. The stamp check navigates to a URL that has
          never been cached, so the new build cannot be missed. */
       function check() {
-        fetch('version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
+        fetch('/guild/test/version.json?t=' + Date.now(), { cache: 'no-store' }).then(function (r) {
           return r.ok ? r.json() : null;
         }).then(function (j) {
           if (!j || !j.build) return;
@@ -2831,7 +2465,7 @@
      no dropdown. The first model that answers is the one it keeps, and it is
      probed once, not on every message. Only two things can be said when it fails:
      the key is wrong, or the provider is not answering. Nothing else. */
-  var PROBE_ORDER = ['groq', 'gemini', 'zai', 'cohere', 'openrouter', 'cerebras', 'huggingface'];
+  var PROBE_ORDER = ['gemini', 'groq', 'zai'];
   var PROBE_MAX = 3;
   var PROBE_TIMEOUT = 12000;
   var MSG_BAD_KEY = 'the key is wrong';
@@ -2951,7 +2585,7 @@
   }
   window.GuildKeyStatus = function () {
     var out = {};
-    ['groq', 'gemini', 'zai', 'openrouter', 'cohere'].forEach(function (id) {
+    ['gemini', 'groq', 'zai'].forEach(function (id) {
       out[id] = { saved: !!state.keys[id], status: probeText(id), probe: (state.settings.probe || {})[id] || '' };
     });
     return out;
@@ -2969,15 +2603,9 @@
   }
 
   function usableProviders() {
-    return Object.keys(PROVIDERS).filter(function (p) { return state.keys[p] || PROVIDERS[p].keyless; });
+    return Object.keys(PROVIDERS).filter(function (p) { return state.keys[p]; });
   }
-  /* the keyless route is a provider like any other: with no keys in the app it
-     is what answers, so nothing has to stop and ask for a key */
-  PROVIDERS.pollinations = {
-    id: 'pollinations', label: 'Free', keyless: true, key: '',
-    base: 'https://text.pollinations.ai', prefix: '', models: ['openai-fast'], model: 'openai-fast',
-    docs: ''
-  };
+
 
   /* A saved key must be used. The old version returned the free route whenever
      the remembered provider was the free one, which is how his keys sat unused
@@ -2989,12 +2617,11 @@
   function apiChatStream(cfg, messages, opts, onDelta) {
     opts = opts || {};
     var msgs = messages.map(function (m) { return { role: m.role, content: String(m.content || '') }; });
-    var isFree = cfg.id === 'pollinations' || cfg.id === 'pollinations-oa';
-    var url = isFree ? 'https://text.pollinations.ai/openai' : (String(cfg.base || '').replace(/\/+$/, '') + '/chat/completions');
+    var url = String(cfg.base || '').replace(/\/+$/, '') + '/chat/completions';
     var headers = { 'content-type': 'application/json' };
     if (cfg.key) headers.authorization = 'Bearer ' + cfg.key;
     var body = {
-      model: isFree ? 'openai' : cfg.model,
+      model: cfg.model,
       messages: msgs,
       temperature: opts.temperature == null ? 0.6 : opts.temperature,
       max_tokens: opts.maxTokens || 400,
@@ -3057,8 +2684,8 @@
     if (untried.length) return untried[0];
     if (keys.length) return keys[0];      /* saved but failing: try it, and say why */
     var p = state.settings.provider;
-    if (PROVIDERS[p] && (PROVIDERS[p].keyless || state.keys[p])) return p;
-    return 'pollinations';
+    if (PROVIDERS[p] && state.keys[p]) return p;
+    return null;
   }
   window.GuildActiveProvider = activeProvider;
   window.GuildLastProvider = function () { return state.lastUsed || null; };
@@ -3106,25 +2733,9 @@
     scrollDown();
   }
   var lastShiftAt = 0, lastShiftKey = '';
-  window.GuildShift = function (fromP, toP, model) {
-    var to = PROVIDERS[toP] || {};
-    var lbl = to.label || toP;
-    var key = lbl + '|' + model, now = Date.now();
-    if (key === lastShiftKey && now - lastShiftAt < 20000) return;
-    lastShiftKey = key; lastShiftAt = now;
-    /* the two keyless routes are the same service under two shapes: saying "another
-       route" there is not true, and it printed three times over one wait (driven 26 Dec).
-       The pacing note already tells him the truth while the free route waits. */
-    var keylessFrom = (fromP === 'pollinations' || fromP === 'pollinations-oa');
-    var keylessTo = (toP === 'pollinations' || toP === 'pollinations-oa');
-    if (keylessFrom && keylessTo) return;
-    /* once per run, never four times in a row (user's screenshot, 26 Dec 11:38am). What he
-       needs to know is that the work continues, not which queue it moved to - and the status
-       row already says it is working. */
-    if (window.__shiftSaid) return;
-    window.__shiftSaid = true;
-    shiftLine('Paused for a moment, then carried on through another route.');
-  };
+  /* The chain is three providers he chose. A step moving from one to the next is
+     machinery: it says nothing in the thread (his order, 26 Dec 4:06pm). */
+  window.GuildShift = function () {};
   window.GuildUsed = function (p, model) {
     state.lastUsed = { provider: p, model: model };
     /* he asked which provider answered (26 Dec 11:39am): the app says it instead of
@@ -3133,7 +2744,6 @@
   };
   function routeLabel(p) {
     var c = PROVIDERS[p] || {};
-    if (p === 'pollinations' || p === 'pollinations-oa') return say('free route', 'free route');
     return (c.label || p);
   }
   function tagRoute(p) {
@@ -3356,8 +2966,9 @@
       });
   }
 
-  /* a generator that burns its own name into the picture cannot be used in a
-     video he sends to a client */
+  /* a picture carrying another service's name cannot go into a video he sends to
+     a client (the free generator that used to do that is out of the app now, so
+     this is only a guard against a stale stored URL) */
   function watermarked(url) {
     return /pollinations/i.test(String(url || ''));
   }
@@ -4157,18 +3768,6 @@
             });
           });
           row.appendChild(rb);
-        } else if (act.act === 'useKeyless') {
-          var b = document.createElement('button');
-          b.type = 'button'; b.className = 'btn'; b.textContent = act.label;
-          b.addEventListener('click', function () {
-            state.settings.provider = 'pollinations';
-            writeJSON(LS_SET, state.settings);
-            updateKeyDot(); updateTally();
-            status('Pollinations · 1 jawab har 45 sec', null);
-            toast('Pollinations chalu — dheema chalega');
-            if (act.job) startRun(act.job);
-          });
-          row.appendChild(b);
         }
       });
       wrap.appendChild(row);
@@ -4298,10 +3897,10 @@
     }
   }
 
-  /* Pollinations stamps "pollinations.ai" into the bottom band of every free
-     image, with or without nologo. The band is cropped before the picture is
-     shown, so nothing on screen or in a video carries another service's name. */
-  var MARK_KEEP = 0.905;
+  /* The band-crop existed only to cut the free generator's watermark off the
+     bottom of a picture. Every image now comes from Gemini or a licensed photo,
+     so the frame is kept whole: MARK_KEEP 1 means no crop at all. */
+  var MARK_KEEP = 1;
   /* A string from outside may not become a URL the app loads or links to: only
      http(s) and blob/data images survive, so nothing can arrive as javascript:
      or a file: path. */
@@ -4389,31 +3988,6 @@
     window.addEventListener(ev, function () { lastGestureAt = Date.now(); }, true);
   });
   window.GuildPttSent = function () { lastPttAt = Date.now(); };
-  /* the audit harness presses the real send button from script, and a scripted
-     click carries no pointer event, so the gate refused every case and the whole
-     run came back empty (26 Dec). This marks the tap the harness is standing in for;
-     it changes nothing for a real finger. */
-  window.GuildTestGesture = function () { lastGestureAt = Date.now(); };
-  /* the audit harness needs each case to start from an empty thread. The thread is stored
-     (in the vault), so a reload does not clear it and cases kept inheriting the one before
-     (found 26 Dec). This empties the current thread and leaves everything else alone. */
-  window.GuildTestReset = function () {
-    try {
-      state.threads = {};
-      state.messages = [];
-      state.offer = '';
-      state.lastQ = '';
-      /* the gates keep their slots across a thread reset, so a case that needs the gate to
-         ask could not be driven on this profile - clear them too (test-only) */
-      state.scriptAsk = null;
-      state.reel = null;
-      state.slots = {};
-      if (state.desk) { state.threads[state.desk] = []; }
-      saveThreads();
-      renderChat();
-      return true;
-    } catch (e) { return false; }
-  };
 
   function lastReplyText() {
     var nodes = document.querySelectorAll('.msg');
@@ -5161,7 +4735,6 @@
       addMsg({ who: 'guild', label: threadLabel(who), noVoice: true, text: lines.map(function (x, i) { return (i + 1) + '. ' + x; }).join('\n') });
     }).catch(function (e) {
       drop(); setBusy(false); status('failed', 'done');
-      try { window.__lastErr = 'catchA: ' + String((e && e.stack) || (e && e.message) || e).slice(0, 400); } catch (eZ) {}
       addMsg({ who: 'guild', label: threadLabel(who), noVoice: true, err: true, text: 'Stopped: ' + plainWhy((e && e.message) || '') });
     });
   }
@@ -5388,7 +4961,6 @@
         var before = document.querySelectorAll('.msg').length;
         var btn = document.querySelector('button.send');
         if (!btn) return resolve({ ok: false, why: 'no send button' });
-        if (window.GuildTestGesture) window.GuildTestGesture();
         btn.click();
         var waited = 0;
         var iv = setInterval(function () {
@@ -5421,7 +4993,6 @@
       }
     } catch (e) {}
     window.GuildLastJob = String(job || '');
-    try { window.__sr = (window.__sr || 0) + 1; window.__srWhy = 'entered'; window.__shiftSaid = false; } catch (eS0) {}
     /* A yes/no question about what the app can do gets answered first, truthfully, and
        only then the detail is asked. He asked "can you edit video for me" and the app
        jumped straight to "which language / how long" without ever answering (user's
@@ -5444,7 +5015,6 @@
        this app's work (his rule, 24 Dec 6:16pm). */
     try {
       var fl = flowStep(job);
-      if (fl && fl.handled) { try { window.__srWhy = 'flow'; } catch (eS1) {} return; }
       if (fl && fl.job) job = fl.job;
     } catch (e) {}
     /* "make a video on a chill topic" was answered with five topic ideas instead of the
@@ -5455,14 +5025,12 @@
     var _makeVideo = /\b(video|reel|script|voiceover|voice-over)\b/i.test(job)
       && /\b(make|banao|bana\s*do|banade|create|bana|chahiye|banani|banana)\b/i.test(job)
       && !/\b(topics?|ideas?|subjects?)\b[^.?!]{0,12}\b(batao|bata\s*do|do|de|de\s*do|give|chahiye|suggest)\b/i.test(job);
-    if (!_makeVideo && topicAsk(job)) { try { window.__srWhy = 'topics'; } catch (eS2) {} makeTopics(job); return; }
     /* A picture asked for in the thread is made, whichever desk he is standing on:
        driven 25 Dec, "make a picture of a cat" on the video desk started a full video
        plan instead of making the picture. The picture path itself refuses anything
        that names a video, reel, render or export, so this cannot answer a video ask
        with a still. */
     var pic = pictureAsk(job);
-    if (pic) { try { window.__srWhy = 'picture'; } catch (eS3) {} makePicture(pic); return; }
     /* His rule, 25 Dec 9:17am: when he asks for work, do the work or ask the one
        question that unblocks it. Never tell him to go and do it in another part of
        the app. So a request that belongs to another desk is CARRIED to that desk and
@@ -5550,25 +5118,12 @@
         writeJSON(LS_SET, state.settings);
         p = keyed;
       } else {
-        addMsg({ who: 'guild', label: who, text: 'Chal raha hoon — free route se.', err: false });
-        addMsg({ who: 'guild', label: who, kind: 'typing' }, { transient: true });
-        wikiFacts(job).then(function (facts) {
-          var nodes = document.querySelectorAll('.msg');
-          var last = nodes[nodes.length - 1];
-          if (last && last.querySelector('.typing')) last.parentNode.removeChild(last);
-          if (!facts.length) {
-            addMsg({ who: 'guild', label: who, text: 'Wikipedia had nothing clear for this job. Add a key and the whole job can run.', actions: [{ label: 'Open Keys', act: 'openKeys' }] });
-            return;
-          }
-          addMsg({
-            who: 'guild',
-            label: who,
-            text: facts.map(function (f) { return '• ' + f.title + ' — ' + f.text; }).join('\n\n'),
-            sources: facts.map(function (f) { return { title: f.title, url: f.url }; }),
-            actions: [{ label: 'Open Keys', act: 'openKeys' }]
-          });
+        /* No key, no route: the app says that once, plainly, and puts nothing
+           invented under it (his order, 26 Dec 4:06pm). */
+        addMsg({
+          who: 'guild', label: who, noVoice: true, text: say(NOKEY_HI, NOKEY_EN),
+          actions: [{ label: 'Settings', act: 'openKeys' }]
         });
-        toast('Add a key first, or run without one');
         return;
       }
     }
@@ -5577,7 +5132,6 @@
     state.settings.provider = p;
     writeJSON(LS_SET, state.settings);
 
-    try { window.__srWhy = 'reached-run'; } catch (eS4) {}
     var assignNote = assignCommand(job);
     if (assignNote) {
       setBusy(true);
@@ -5589,7 +5143,6 @@
 
     setBusy(true);
     renderCrew({ anvil: 'working' }, true);
-    try { window.__srWhy = 'after-crew'; } catch (eS5) {}
     status(who + ' is breaking the job into steps…', 'work');
 
     var planMsg = null;
@@ -5698,8 +5251,8 @@
           var nmQ = String(what || 'the step');
           addMsg({
             who: 'guild', label: who, noVoice: true,
-            text: hiQ ? ('Free route slow hai - ' + nmQ + ' par kaam chal raha hai.')
-                      : ('The free route is slow - still working on the ' + nmQ + ' step.')
+            text: hiQ ? ('Thoda waqt lag raha hai - ' + nmQ + ' par kaam chal raha hai.')
+                      : ('Taking a little longer - still working on the ' + nmQ + ' step.')
           });
         }, 20000);
       }
@@ -5739,7 +5292,6 @@
                red bubbles saying the same thing (driven at 360 on 25 Dec), which is a
                text-heavy screen he does not want. */
             stepFails.push(stepName);
-            try { window.__lastErr = 'step: ' + String(ev.text || '').slice(0, 300); } catch (eD) {}
             /* A step that already said why, in his own words, keeps its sentence. Running it
                through plainWhy turned "sirf watermark wali image mili, woh main nahi lagata.
                Baaki run chalta rahega." into "no answer came back" - a different, wrong
@@ -5765,17 +5317,14 @@
         } else if (ev.type === 'error') {
           quietOff();
           dropTyping();
-          /* NOT answerShown = true here. When the PLAN call itself fails the run's promise
-             rejects before the summary below can print, and the outer catch is gated on
-             answerShown - so the thread went silent: only "Free could not be reached from
-             the browser..." and nothing else (driven on the served page, 26 Dec 2:15pm).
-             The flag is set below, when a stop line is actually added. */
+          /* NOT answerShown = true here: when the PLAN call itself fails the run's promise
+             rejects before the summary below can print, and the outer catch is gated on this
+             flag - so the thread went silent (fixed and driven on the test page, 26 Dec). */
           /* when a step already failed, the one summary line at the end says it with the
              step's name; a second generic "Stopped:" line on top of it is noise */
           /* the reason is kept, not printed: the step summary at the end names the steps
              and the reason in one line, and the run-level error event arrives before the
              step events, so printing it here would put a second stop line in the thread */
-          try { window.__lastErr = 'run: ' + String(ev.message || '').slice(0, 300); } catch (eD2) {}
           lastRunError = plainWhy(ev.message);
           deskState('failed');
           if (window.GuildReact) window.GuildReact('anvil', 'sad');
@@ -5784,7 +5333,16 @@
       }, tools).then(function (res) {
         return settle(res).then(function (ans) {
           clearJob();
-          if (stepFails.length) {
+          /* The three providers are used up: the thread says one line, alone - no
+             "Stopped:" wrapper, no step names, and nothing invented under it
+             (his order, 26 Dec 4:06pm). */
+          var chainLine = '';
+          if (stepFails.length && isLimitLine(lastStepWhy)) chainLine = lastStepWhy;
+          else if (!stepFails.length && lastRunError && isLimitLine(lastRunError)) chainLine = String(lastRunError);
+          if (chainLine) {
+            addMsg({ who: 'guild', label: who, noVoice: true, err: true, text: chainLine });
+            answerShown = true;
+          } else if (stepFails.length) {
             var many = stepFails.length > 1;
             var whyEn = String(lastStepWhy || lastRunError || 'no answer came back').replace(/\.+$/, '');
             var whyHi = hiWhy(whyEn).replace(/\.+$/, '');
@@ -5806,12 +5364,13 @@
           /* a stop explanation counts as said: the catch below adds its own generic
              "Stopped:" line when this is false, which put a second stop line in the thread */
           if (stepFails.length || lastRunError) answerShown = true;
-          sayAnswer(ans.text, ans);
+          /* nothing is printed under the limit line: no answer was made */
+          if (!chainLine) sayAnswer(ans.text, ans);
           /* it does not chain on to the next thing: it asks, and waits for a yes */
           try {
             /* an offer after a run that errored out is a lie: nothing was made. Both the
                step failures and a run-level error block the offer. */
-            if (!stepFails.length && !lastRunError && window.GuildFlow) {
+            if (!stepFails.length && !lastRunError && !chainLine && window.GuildFlow) {
               state.offer = 'video';
               addMsg({ who: 'guild', label: who, noVoice: true, text: window.GuildFlow.nextStepLine('video') });
             }
@@ -5929,12 +5488,13 @@
       status('stuck', 'done');
       if (!answerShown) {
         answerShown = true;
-        try { window.__lastErr = 'catchB: ' + String((e && e.stack) || (e && e.message) || e).slice(0, 400); } catch (eZ2) {}
-        /* the same two languages the summary uses: a run that stopped at the plan stage
-           said "Stopped:" in English inside a Hinglish thread (same fault, 26 Dec) */
+        /* the thread's own language, same as the summary line above */
         var caughtWhy = plainWhy((e && e.message) || String(e));
-        addMsg({ who: 'guild', label: who, text: say('Ruk gaya: ', 'Stopped: ') + (replyLang() === 'en' ? caughtWhy : hiWhy(caughtWhy)), err: true });
-        deskState('failed');
+        addMsg({
+          who: 'guild', label: who, err: true,
+          text: isLimitLine(caughtWhy) ? caughtWhy
+            : (say('Ruk gaya: ', 'Stopped: ') + (replyLang() === 'en' ? caughtWhy : hiWhy(caughtWhy)))
+        }); deskState('failed');
         saveThreads();
       }
     });
@@ -5972,7 +5532,6 @@
            it printed a numbered list of spelling/format complaints into his thread
            (his screenshot, 26 Dec 3:35pm). The answer he gets is the draft below it. */
       } else if (ev.type === 'error') {
-        try { window.__lastErr = 'catchC: ' + String(ev.message).slice(0, 400); } catch (eZ3) {}
         addMsg({ who: 'guild', label: 'Guild', text: 'Stopped: ' + plainWhy(ev.message), err: true }); deskState('failed');
       }
     }).then(function () {
@@ -6255,9 +5814,9 @@
 
   function setupPWA() {
     stampBuild();
-    if ('serviceWorker' in navigator) {
+    if (false && 'serviceWorker' in navigator) {
       window.addEventListener('load', function () {
-        Promise.resolve({ update: function () {} }).then(function (reg) {
+        navigator.serviceWorker.register('./sw.js', { scope: './', updateViaCache: 'none' }).then(function (reg) {
           /* ask for the new worker now instead of whenever the browser feels like it */
           try { reg.update(); } catch (e) {}
           document.addEventListener('visibilitychange', function () {
@@ -6502,7 +6061,7 @@
 
   /* the hash file can be swapped without touching the bundle */
   function loadGate() {
-    return fetch('/guild/test/data/gate.json?t=' + Date.now(), { cache: 'no-store' })
+    return fetch('./data/gate.json?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         if (j && j.salt && j.hash) { gateSalt = String(j.salt); GATE_HASH = String(j.hash); }
