@@ -5141,7 +5141,7 @@
        (driven on the served page 26 Dec 1:52pm: "Hindi" -> "What kind - a documentary,
        an explainer, or something else?"). A line that only names a language or a
        length leaves the language where the last real sentence put it. */
-    var BARE = /^\s*(hindi|english|hinglish|roman|hi|en|hindi me|english me|hindi mein|english mein|\d{1,3}\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes)?|half a minute|a minute|one minute|two minutes|ek minute|do minute|aadha minute|dedh minute)\s*[.!]?\s*$/i;
+    var BARE = /^\s*(documentary|docu|explainer|tutorial|vlog|advert|advertisement|promo|trailer|podcast|talking-head|talking head|faceless|story|hindi|english|hinglish|roman|hi|en|hindi me|english me|hindi mein|english mein|\d{1,3}\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes)?|half a minute|a minute|one minute|two minutes|ek minute|do minute|aadha minute|dedh minute)\s*[.!]?\s*$/i;
     var last = '', real = '';
     try {
       for (var i = state.messages.length - 1; i >= 0; i--) {
