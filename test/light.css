@@ -1418,3 +1418,10 @@ body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-ev
 html.ed-open, body.ed-open{background:#0b0b0d !important}
 html.ed-open #edBody, body.ed-open #edBody{position:fixed;inset:0;z-index:60;background:#0b0b0d}
 .edark{position:absolute;inset:0}
+
+/* [hidden] must actually hide: .tltrack sets display:flex, which beats the attribute */
+.edark .tltrack[hidden]{display:none !important}
+@media (max-width:899px){
+  .edark .tlprev{justify-content:flex-start}
+  .edark .tlframe{height:100%;max-height:none;flex:1 1 auto}
+}
