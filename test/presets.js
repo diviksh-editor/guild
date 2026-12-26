@@ -13,7 +13,7 @@
   "source": "guild",
   "note": "Quiet Sentence",
   "cap": {
-   "size": 78,
+   "size": 96,
    "box": false,
    "upper": false,
    "title": false,
