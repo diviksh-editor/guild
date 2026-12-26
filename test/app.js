@@ -922,16 +922,16 @@
           state.settings.probe[c.id] = 'key';
           state.settings.probeMsg[c.id] = pm;
           window.__saidKey = window.__saidKey || {};
-          if (!window.__saidKey[c.id]) {
-            window.__saidKey[c.id] = 1;
+          if (!window.__saidKey[plain]) {
+            window.__saidKey[plain] = 1;
             shiftLine(say(
               plain + ' ki key kaam nahi kar rahi - ' + (sayWhy(pm) || 'provider ne accept nahi ki') + '. Agla route try kar raha hoon.',
               plain + ' key is not working: ' + (sayWhy(pm) || 'the provider did not accept it') + '. Trying the next route.'));
           }
         } else if (kind === 'net') {
           window.__saidNet = window.__saidNet || {};
-          if (!window.__saidNet[c.id]) {
-            window.__saidNet[c.id] = 1;
+          if (!window.__saidNet[plain]) {
+            window.__saidNet[plain] = 1;
             shiftLine(say(
               plain + ' tak nahi pahunch paya. Agla route try kar raha hoon.',
               plain + ' could not be reached from the browser. Trying the next route.'));
@@ -949,8 +949,8 @@
            He should never have to guess why the app moved (main, 26 Dec 11:39am). */
         if (kind === 'limit') {
           window.__saidLimit = window.__saidLimit || {};
-          if (!window.__saidLimit[c.id]) {
-            window.__saidLimit[c.id] = 1;
+          if (!window.__saidLimit[plain]) {
+            window.__saidLimit[plain] = 1;
             shiftLine(say(
               plain + (daily ? ' ka daily limit khatam ho gaya.' : ' ka limit bhar gaya.') + ' Agla route try kar raha hoon.',
               plain + (daily ? ' has used up its daily limit.' : ' hit its limit.') + ' Trying the next route.'));
