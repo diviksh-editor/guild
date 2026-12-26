@@ -4993,7 +4993,25 @@
     try { window.__flowText = text; window.__flowWords = text.split(/\s+/).length; window.__flowBranch = 'start'; } catch (eF) {}
     /* an offer of the next step: only a yes starts it, only a no clears it */
     if (state.offer) {
-      if (F.isYes(text)) { var what = state.offer; state.offer = ''; return { handled: false, job: what === 'thumbnail' ? 'make the thumbnail' : 'make the video for: ' + F.jobText(state.slots) }; }
+      if (F.isYes(text)) {
+        var what = state.offer; state.offer = '';
+        /* A yes to "Want me to make the video now?" must not become another script job.
+           It did: the job text carried "video", isScriptJob() said yes, the script gate
+           passed and a whole new script was written instead of a video (driven 26 Dec on
+           the served page). The video is made on the edit screen, from the script already
+           in the thread, so a yes goes straight there. */
+        if (what === 'video' && window.GuildEditOpen) {
+          var lastScript = '';
+          try { lastScript = lastScriptInThread() || ''; } catch (eL) {}
+          addMsg({
+            who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+            text: 'Theek hai - video bana raha hoon. Script timeline par hai; Export dabao to file ban jayegi.'
+          });
+          try { window.GuildEditOpen(lastScript || window.GuildLastJob || 'video'); } catch (eO) {}
+          return { handled: true };
+        }
+        return { handled: false, job: what === 'thumbnail' ? 'make the thumbnail' : 'make the video for: ' + F.jobText(state.slots) };
+      }
       if (F.isNo(text)) { state.offer = ''; addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true, text: 'Okay - nothing more for now. Say the word when you want it.' }); return { handled: true }; }
       state.offer = '';
     }
