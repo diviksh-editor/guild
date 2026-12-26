@@ -406,10 +406,21 @@
     TRACKS.forEach(function (tr) {
       var row = el('div', 'tltrack');
       row.dataset.track = tr.id;
-      var GL = { video: '\u25B6', image: '\u25A3', png: '\u25C6', line: '\u2726', caption: 'T', voice: '\u266A', music: '\u266B' };
       var tag = el('span', 'tltag');
-      tag.appendChild(el('i', 'tlgl', GL[tr.id] || '\u2022'));
-      tag.appendChild(document.createTextNode(' ' + tr.label));
+      var nm = el('i', 'tltag-n', tr.label);
+      tag.appendChild(nm);
+      var eye = el('button', 'tleye', '\u25C9');
+      eye.type = 'button';
+      eye.title = 'Hide this layer';
+      eye.setAttribute('aria-label', 'Hide ' + tr.label);
+      eye.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var anyOn = (state.tracks[tr.id].blocks || []).some(function (b) { return !b.hidden; });
+        (state.tracks[tr.id].blocks || []).forEach(function (b) { b.hidden = anyOn; });
+        eye.classList.toggle('off', anyOn);
+        persist(); layout(); draw();
+      });
+      tag.appendChild(eye);
       row.appendChild(tag);
       var lane = el('div', 'tllane');
       lane.id = 'lane-' + tr.id;
@@ -559,7 +570,10 @@
       lane.innerHTML = '';
       var blocks = (state.tracks[tr.id].blocks || []).slice().sort(byStart);
       blocks.forEach(function (b) {
-        var node = el('div', 'tlblk ' + tr.kind, (tr.kind === 'cap' ? (b.text || 'line') : (b.label || tr.label)));
+        var node = el('div', 'tlblk ' + tr.kind);
+        var cap = el('span', 'tlblk-n', (tr.kind === 'cap' ? (b.text || 'line') : (b.label || tr.label)));
+        node.appendChild(cap);
+        if (b.hidden) node.classList.add('hid');
         node.style.left = (b.start * pps + off) + 'px';
         node.style.width = Math.max(12, b.dur * pps - 1) + 'px';
         node.dataset.id = b.id;
