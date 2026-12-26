@@ -5146,7 +5146,12 @@
        run there, not refused. Only a request nobody can do gets a plain "not this". */
     var off = outOfScope(deskWho(), job);
     if (off) {
-      var owner = /Reel ka kaam/i.test(off) ? 'reel' : (/Echo ka kaam/i.test(off) ? 'echo' : '');
+      /* outOfScope() words the line "Video belongs to Reel - ask Reel." now, so the old
+         /Reel ka kaam/ test never matched and the carry below never ran: a video asked for
+         on the Anvil desk was refused with "ask Reel" instead of being carried there
+         (driven 26 Dec). Match the line the function actually returns. */
+      var owner = /Reel ka kaam|belongs to Reel/i.test(off) ? 'reel'
+        : (/Echo ka kaam|belongs to Echo/i.test(off) ? 'echo' : '');
       if (owner && !window.__routingJob) {
         window.__routingJob = true;
         try {
