@@ -112,7 +112,11 @@
     while (words.length && FILLER.test(words[0])) words.shift();
     /* a message that is only a length or a language is not a topic */
     var real = words.filter(function (w) { return !FILLER.test(w) && !TIME_WORD.test(w) && !LANGWORD.test(w) && !ASKWORD.test(w) && w.length > 2; });
-    if (real.length < 2) return '';
+    /* One real word is a subject: "tea" is what a video can be about, and asking
+       "What is the video about?" again after he answered "tea" is a loop (driven on
+       the served page 26 Dec 1:48pm). Two was the old floor, chosen to keep "ok"
+       and "yes" out; those are already dropped above as buttons and ask-words. */
+    if (!real.length) return '';
     return words.join(' ');
   }
 
