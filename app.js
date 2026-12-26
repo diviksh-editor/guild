@@ -67,6 +67,8 @@
   };
 
   /* the chain he asked for: top model first, drop down on a limit, climb back when the window passes */
+  /* Gemini leads again (he asked for it back, 26 Dec 11:14am); the rest of the chain is
+     unchanged, and the keyless route stays last so a step never dies with no key at all. */
   var CHAIN = ['gemini', 'zai', 'cohere', 'openrouter', 'groq'];
   var LS_COOL = 'guild.cool.v1';
   var coolUntil = {};
@@ -235,7 +237,9 @@
       finish();
       addMsg({
         who: 'guild', label: label, noVoice: true,
-        text: why === 'limit'
+        text: why === 'placeholder'
+          ? 'The image service sent back its own notice instead of a picture — it is limited right now. Nothing was made; try again in a minute.'
+          : why === 'limit'
           ? 'The image service is limited right now — it allows one image every 45 seconds. Nothing was made; try again in a moment.'
           : 'The image could not be made right now.',
         actions: [{ label: 'Dobara banao', act: 'retryImage', prompt: pic.prompt }]
@@ -250,6 +254,12 @@
           return imageTry(pic.prompt, { allowFound: false });
         });
     return work.then(function (res) {
+      /* The free image service answers a rate-limited request with a 200 and its own
+         notice picture (a bee and a robot, "Free limit reached"). It decodes, so the
+         old check passed it and the app said "Here it is." over a picture of nothing -
+         driven 26 Dec, a chocolate cake came back as that notice. A picture from that
+         service is not a picture it made. */
+      if (res && res.url && watermarked(res.url)) { fail('placeholder'); return; }
       if (res && res.url) {
         finish();
         addMsg(res.found
@@ -348,9 +358,23 @@
     + 'Never promise a route this app does not have: it does not send or post anywhere, and it does not upload. The video desk does build and export a real video file in his browser; sound inside that file is only ever stated if it was measured in the file. If a step needs something that is not connected, say plainly that it is not connected. '
     + 'Never talk about your own insides: no file names, no status or update times, no talk of what you can or cannot see internally. If you do not know something, say it in one plain line and ask for what you need.';
 
+  /* His biggest rule (26 Dec 11:40am voice note): the app asks, it never decides for him.
+     "Isko apne hisaab se kuch bhi add nahi karna... jo bhi required hai, isko khud se kuch
+     nahi karna." No topic, no style, no length, no language, no way of writing a script
+     is chosen by the app; every missing thing is asked, one at a time, and a reference
+     video is asked for before any style is assumed. */
+  var ASK_RULE = 'THE FIRST RULE, ABOVE EVERY OTHER: you do not decide anything for him. '
+    + 'Never pick the topic, the style, the length, the language, the way the script should read, the channel, or any other thing he did not give. '
+    + 'Never add a scene, a line, a beat, an idea or an extra question that he did not ask for. '
+    + 'Whatever you need and he has not given, ASK for it - one question at a time, in his own words - then stop and wait for his answer. '
+    + 'There is no fixed list of questions: ask what this particular job needs, and nothing more. '
+    + 'If the style is not given, ask for a reference video instead of choosing a style from your own taste. '
+    + 'Only when he says "you decide" do you choose, and then you say in one line what you chose. '
+    + 'Work only from what he gave. Nothing of your own. ';
+
   function identityFor(id) {
     var line = selfLine(id);
-    return (IDENT[id] || IDENT.anvil) + ' You work for him. '
+    return ASK_RULE + (IDENT[id] || IDENT.anvil) + ' You work for him. '
       + (line ? 'YOUR OWN JOB, say this if he asks what you do: ' + line + ' ' : '')
       + 'If he asks for work that is not yours, say in one line whose work it is and that that desk does it. Never describe yourself as doing another desk\'s job. '
       + 'Never say what you cannot do as a technology (never "main text-based AI hoon", never "mujhe image banane ki ability nahi hai"), and never hand him a workaround such as a prompt to paste into another app: this app makes the picture, the video and the voice itself. '
@@ -573,8 +597,14 @@
   function detectLangOf(text) {
     var t = String(text || '');
     if (/[\u0900-\u097F]/.test(t)) return 'hindi';
-    var roman = /\b(kya|hai|haan|nahi|nahin|kaise|kaisa|kyun|kyu|karo|kar|karna|mera|meri|mujhe|tum|aap|yaar|bhai|acha|accha|theek|thik|bahut|bohot|kitna|kitne|kaun|kahan|abhi|kal|aaj|bata|batao|chahiye|hoga|hogi|kuch|sab|par|mein|me)\b/i;
-    if (roman.test(t)) return 'hinglish';
+    /* A word that is Hinglish on its own: one of these is enough. */
+    var strong = /\b(kya|hai|haan|nahi|nahin|kaise|kaisa|kyun|kyu|karo|karna|mera|meri|mujhe|tum|aap|yaar|bhai|acha|accha|theek|thik|bahut|bohot|kitna|kitne|kaun|kahan|abhi|kal|aaj|batao|bata|chahiye|hoga|hogi|banao|bana|likho|likh|chuno|de|do)\b/i;
+    if (strong.test(t)) return 'hinglish';
+    /* Words that are also ordinary English: "for me" made an English message read as
+       Hinglish, so his English question got a Hinglish answer (driven 26 Dec). Two of
+       them together are needed. */
+    var weak = t.match(/\b(me|par|kuch|sab|mein|ho|ka|ki|ke|se|to|bhi|na|hi|ek|yeh|woh|jo|tha|thi|the)\b/gi) || [];
+    if (weak.length >= 2) return 'hinglish';
     return 'english';
   }
   var LANG_NAMES = ['Hindi','Marathi','Tamil','Telugu','Bengali','Gujarati','Punjabi','Kannada','Malayalam','Urdu','English','Chinese','Japanese','Korean','Spanish','French','German','Portuguese','Russian','Arabic','Indonesian','Nepali'];
@@ -598,6 +628,24 @@
     if (l === 'hinglish') return 'His last message is Hindi written in Roman letters. Reply in Hindi, in Roman letters, the way he writes.';
     if (/[^\x00-\x7F]/.test(t)) return 'His last message is not in English. Reply in the same language and script he used.';
     return 'His last message is in English. Reply in English.';
+  }
+  /* the language of the thread, for the worker prompts */
+  function threadLangText() {
+    try {
+      for (var i = state.messages.length - 1; i >= 0; i--) {
+        var m = state.messages[i];
+        if (m && m.who === 'me' && m.text) return String(m.text);
+      }
+    } catch (e) {}
+    return String(window.GuildLastJob || '');
+  }
+  function withStepLang(messages) {
+    var out = messages.slice();
+    var has = out.some(function (m) { return m && m.role === 'system' && /Reply in |language he used|language of his last message/i.test(String(m.content || '')); });
+    if (has) return out;
+    out.splice(0, 0, { role: 'system', content: ASK_RULE + langLineFor(threadLangText())
+      + ' Every sentence of your reply, including questions, must be in that language. Do not switch to Hindi or Hinglish when he is writing in English.' });
+    return out;
   }
   function withLang(messages, text) {
     var out = messages.slice();
@@ -728,7 +776,30 @@
       return t.lbl + ': ' + word;
     });
     if (!bits.length) return 'No provider is set. Open Settings, add a key, then ask again.';
-    return bits.join(' · ') + '. Check the key rows in Settings, or try again in a minute.';
+    /* With no key in the app the free route is the only thing that can answer, and when it
+       is busy the old line told him to check key rows in Settings - a dead end for someone
+       who has no key and is not going to add one (driven 26 Dec, phone). Say the true thing
+       in plain words instead. */
+    var hasKey = false;
+    try { hasKey = Object.keys(state.keys || {}).length > 0; } catch (e) {}
+    var onlyLimit = (tried || []).every(function (t) { return t.kind === 'limit'; });
+    /* a spent daily allowance is not "busy": telling him to try again in a minute sends him
+       back into a wall that stays up for hours (the route says "100 replies a day per
+       network. It resets at 00:00 UTC") - measured 26 Dec */
+    var allDaily = (tried || []).length > 0 && (tried || []).every(function (t) { return t.daily; });
+    if (!hasKey && onlyLimit && allDaily) {
+      var hrs = 3;
+      try { hrs = Math.max(1, Math.round((coolUntil['pollinations'] - Date.now()) / 3600000)); } catch (e4) {}
+      return 'The free route has used up its free replies for today. It comes back in about ' + hrs + ' hours.';
+    }
+    if (!hasKey && onlyLimit) return 'The free route is busy right now. Try again in a minute.';
+    /* every route was unreachable: that is the connection, not a queue. The old line
+       listed the internal route names twice ("Free: could not be reached ·
+       pollinations-oa: could not be reached"), which is machinery in his face
+       (driven on the served page, 26 Dec 2:04pm). */
+    var allNet = (tried || []).length > 0 && (tried || []).every(function (t) { return t.kind === 'net'; });
+    if (!hasKey && allNet) return 'The free route could not be reached. Check the connection, then try again.';
+    return bits.join(' · ') + (hasKey ? '. Check the key rows in Settings, or try again in a minute.' : '. Try again in a minute.');
   }
 
   function apiChat(cfg, messages, opts) {
@@ -759,6 +830,12 @@
     });
     var i = 0;
     var tried = [];
+    /* The keyless route answers one reply every 45 seconds per network. A job is several
+       steps, so the second step hit the limit and the whole run stopped with a red line,
+       even though the route was fine and only pacing itself (measured 26 Dec: the reply
+       body says "1 reply every 45 seconds per network"). On that route, and only when it is
+       the last one left, wait for the window and try again instead of stopping. */
+    var freeTries = 0;
     function finish(secs) {
       if (window.GuildLimit) window.GuildLimit(secs || 60);
       /* the leading ~ marks a line that is already his words: plainWhy passes it through */
@@ -768,9 +845,38 @@
       err.tried = tried.slice();
       throw err;
     }
+    /* Every route is cooling and they are all the keyless one: that is pacing, not a
+       failure. Wait out the window (45s per network) and try the chain again, twice.
+       With a real key in the app this never runs - a keyed provider is preferred. */
+    function freeRetry() {
+      if (freeTries >= 4) return null;
+      var onlyLimit = tried.length > 0 && tried.every(function (t) { return t.kind === 'limit'; });
+      if (!onlyLimit) return null;
+      if (tried.some(function (t) { return t.daily; })) return null;
+      var hasKeyed = order.some(function (o) { return o && o.id !== 'pollinations' && o.id !== 'pollinations-oa' && o.key; });
+      if (hasKeyed) return null;
+      freeTries++;
+      return new Promise(function (res, rej) {
+        try { shiftLine('Free route is pacing itself. Next try in 48 seconds.'); } catch (e2) {}
+        setTimeout(function () {
+          try {
+            delete coolUntil['pollinations'];
+            delete coolUntil['pollinations-oa'];
+            localStorage.setItem(LS_COOL, JSON.stringify(coolUntil));
+          } catch (e3) {}
+          i = 0;
+          step().then(res, rej);
+        }, 48000);
+      });
+    }
     function step() {
       var c = order[i];
-      if (!c) finish(60);
+      if (!c) {
+        var rp = freeRetry();
+        if (rp) return rp;
+        finish(60);
+        return;
+      }
       /* a provider with no key is not a route at all: go on to the next one */
       if (c.id !== 'pollinations' && c.id !== 'pollinations-oa' && !c.key) { i++; return step(); }
       if (i > 0 && !coolOpen(c.id)) { i++; return step(); }
@@ -797,10 +903,14 @@
            end the reply: a 400 or an empty answer on one provider used to kill the
            whole run with "jawab nahi aa paya" */
         if (!kind) kind = 'other';
-        var secs = kind === 'key' ? 900 : (retryAfterSeconds(msg) || 60);
+        var daily = /replies a day|per day|resets at/i.test(hay);
+        var dayHrs = 3;
+        var hm = hay.match(/in\s+(\d+)\s*hour/i);
+        if (hm) dayHrs = Math.max(1, parseInt(hm[1], 10) || 3);
+        var secs = kind === 'key' ? 900 : (daily ? dayHrs * 3600 : (retryAfterSeconds(msg) || 60));
         coolSet(c.id, secs);
         var lbl = (PROVIDERS[c.id] && PROVIDERS[c.id].label) || c.id;
-        tried.push({ lbl: lbl, kind: kind });
+        tried.push({ lbl: lbl, kind: kind, daily: daily });
         if (kind === 'key') {
           state.settings.probe = state.settings.probe || {};
           state.settings.probeMsg = state.settings.probeMsg || {};
@@ -820,8 +930,22 @@
         }
         var from = c, to = order[i + 1];
         i++;
-        if (!to) { finish(kind === 'limit' ? secs : 30); return; }
-        if (window.GuildShift && kind === 'limit') window.GuildShift(from.id, to.id, to.model);
+        if (!to) {
+          var retryP = freeRetry();
+          if (retryP) return retryP;
+          finish(kind === 'limit' ? secs : 30);
+          return;
+        }
+        /* one line, once per provider: which one failed and why, then the next try.
+           He should never have to guess why the app moved (main, 26 Dec 11:39am). */
+        if (kind === 'limit') {
+          window.__saidLimit = window.__saidLimit || {};
+          if (!window.__saidLimit[c.id]) {
+            window.__saidLimit[c.id] = 1;
+            shiftLine(lbl + (daily ? say(' ka daily limit khatam ho gaya', ' has used up its daily limit')
+              : say(' ka limit bhar gaya', ' hit its limit')) + say('. Agla route try kar raha hoon.', '. Trying the next route.'));
+          }
+        }
         return step();
       });
     }
@@ -831,15 +955,23 @@
   /* A long prompt in the query string of the plain route comes back 404: the
      URL is too long for it. The OpenAI-shaped route takes the same prompt in a
      POST body, so that is the one to use when the text is more than a line. */
-  function pllPost(messages, model) {
+  function pllPost(messages, model, opts) {
     var msgs = messages.map(function (x) { return { role: x.role, content: String(x.content || '') }; });
+    /* Without max_tokens this route stops after a couple of words: measured 26 Dec, the
+       reply body said completion_tokens 2 and 8 ("Script", "Ready to script this. Start?")
+       for a 1600-token prompt, so every job died on an answer that was one word long.
+       With max_tokens 300 the same route gave 53 tokens of real text. */
+    var cap = (opts && opts.maxTokens) ? Math.max(60, Math.min(1600, opts.maxTokens | 0)) : 700;
     return fetch('https://text.pollinations.ai/openai', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: model || 'openai', messages: msgs })
+      body: JSON.stringify({ model: model || 'openai', messages: msgs, max_tokens: cap })
     }).then(function (r) {
       return r.text().then(function (t) {
-        if (!r.ok) { var e = new Error('Pollinations: HTTP ' + r.status); e.status = r.status; throw e; }
+        /* keep the body: it is where the route says why, e.g. "100 replies a day per
+           network. It resets at 00:00 UTC". Without it every 402 looked the same and the
+           app told him to try again in a minute when the wall was hours long (26 Dec). */
+        if (!r.ok) { var e = new Error('Pollinations: HTTP ' + r.status + ' ' + String(t || '').slice(0, 160)); e.status = r.status; throw e; }
         var j = null;
         try { j = JSON.parse(t); } catch (e2) {}
         var c = j && j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content;
@@ -854,19 +986,22 @@
       /* the same free service, its OpenAI-shaped route: a separate queue from
          the plain one, so a 402 on one does not stop the app */
       var msgsO = messages.map(function (x) { return { role: x.role, content: x.content }; });
-      return pllPost(msgsO, 'openai-fast').catch(function () { return pllPost(msgsO, 'openai'); });
+      return pllPost(msgsO, 'openai-fast', opts).catch(function () { return pllPost(msgsO, 'openai', opts); });
     }
     if (cfg.id === 'pollinations') {
       var mergedP = messages.map(function (x) { return (x.role === 'system' ? 'INSTRUCTIONS: ' : '') + x.content; }).join('\n\n');
-      return pllPost(messages, 'openai').catch(function (eP) {
+      return pllPost(messages, 'openai', opts).catch(function (eP) {
         if (mergedP.length > 900) throw eP;
         return fetch('https://text.pollinations.ai/' + encodeURIComponent(mergedP.slice(0, 900)) + '?model=openai')
         .then(function (g) {
           if (!g.ok) {
-            /* 402 here is the free queue: one reply every 45s per network */
-            var e2 = new Error('Pollinations: HTTP ' + g.status);
-            e2.status = g.status;
-            throw e2;
+            /* 402 here is the free queue: one reply every 45s, or 100 a day, per network.
+               The body says which, so it goes into the message. */
+            return g.text().then(function (bt) {
+              var e2 = new Error('Pollinations: HTTP ' + g.status + ' ' + String(bt || '').slice(0, 160));
+              e2.status = g.status;
+              throw e2;
+            });
           }
           return g.text();
         })
@@ -1370,6 +1505,13 @@
   function runGuild(job, cfg, onEvent, tools) {
     tools = tools || {};
     var emit = onEvent || function () {};
+    /* test-only trace: every event the run emits, so a run that stops silently says where */
+    (function () {
+      var _e = emit;
+      emit = function (ev) {
+        return _e(ev);
+      };
+    })();
     var steps = null;
     var done = [];
 
@@ -1378,6 +1520,11 @@
     /* A step is allowed to fail only after one more try: a 429 on the free route
        used to kill a whole reel while the other route was still cooling. */
     function chatStep(cfg2, messages, opts2) {
+      /* Every worker's step goes through here. Quill's line came back in heavy Hindi
+         inside an English thread (user's voice note, 26 Dec 11:39am) because the step
+         prompt carried no language line: only the planner did. The line is added here,
+         once, for all eight agents, and never twice. */
+      messages = withStepLang(messages);
       return apiChat(cfg2, messages, opts2).catch(function (e) {
         var rl = e && (e.rateLimited || e.status === 429 || /limit: wait/i.test(String(e.message || '')));
         if (!rl) throw e;
@@ -1424,6 +1571,11 @@
             var ctx = contextFor(job, steps, done);
 
             if (w.kind === 'llm') {
+              /* the script must be in the language the slot says (flow.js) */
+              var wantLang = (state.slots && state.slots.lang) || '';
+              if (step.agent === 'quill' && wantLang && window.GuildFlow) {
+                step = Object.assign({}, step, { goal: String(step.goal || '') + ' ' + window.GuildFlow.languageLine(wantLang) });
+              }
               var temp = step.agent === 'assay' ? 0.2 : (step.agent === 'compass' ? 0.3 : 0.75);
               return chatStep(cfg, [
                 { role: 'system', content: identityFor(step.agent) + '\n' + SYSTEM[step.agent] },
@@ -1931,7 +2083,7 @@
         recent = ms.map(function (m) {
           var who = m.who === 'me' ? 'HE' : (m.label || 'Agent');
           var tx = String(m.text || '').replace(/\s+/g, ' ').slice(0, 180);
-          if (m.kind === 'steps' && m.steps) tx = 'plan: ' + m.steps.length + ' steps';
+          if (m.kind === 'steps' && m.steps) tx = 'plan: ' + m.steps.length + ' step' + (m.steps.length === 1 ? '' : 's');
           return tx ? who + ': ' + tx : '';
         }).filter(Boolean).join('\n');
       } catch (e) { recent = ''; }
@@ -2065,9 +2217,21 @@
       if (left && left.job && (Date.now() - (left.at || 0)) > 45000) {
         var d = left.desk || 'anvil';
         var arr = state.threads[d] || [];
+        /* Never quote a job whose fields are blank: driven on the test page 25 Dec, the
+           interrupted line read "Video: . Language: . Length: ." and looked broken. If the
+           saved job is empty, quote his own last line instead, and if there is none, say it
+           plainly without a quote. */
+        var quoted = String(left.job || '');
+        if (/:\s*\./.test(quoted) || quoted.replace(/[^a-z0-9]/gi, '').length < 8) {
+          var mine = [];
+          for (var qi = 0; qi < arr.length; qi++) if (arr[qi] && arr[qi].who === 'me' && arr[qi].text) mine.push(arr[qi].text);
+          quoted = mine.length ? String(mine[mine.length - 1]) : '';
+        }
         arr.push({
           who: 'guild', label: (left.who || 'Guild'), noVoice: true, err: true, ts: Date.now(),
-          text: 'That run stopped when the app was closed or reloaded, so nothing was finished: "' + String(left.job).slice(0, 90) + '". Say "continue" and I will run it again from the top.'
+          text: quoted
+            ? 'That run stopped when the app was closed or reloaded, so nothing was finished: "' + quoted.slice(0, 90) + '". Say "continue" and I will run it again from the top.'
+            : 'That run stopped when the app was closed or reloaded, so nothing was finished. Say "continue" and I will run it again from the top.'
         });
         state.threads[d] = arr;
         writeJSON(LS_THREADS, state.threads);
@@ -2458,7 +2622,26 @@
     if (/limit|402|429|wait \d+s|quota/.test(t)) return 'is at its limit for a while, so no answer came back. Try again in a minute.';
     if (/network|cors|failed to fetch|offline/.test(t)) return 'no connection. Check the network and ask again.';
     if (/key|401|403/.test(t)) return 'the key was refused, so no answer came back. Check the key in Settings.';
+    /* With no key in the app there is nothing in Settings to check: that line sent him to a
+       page he has no use for (driven 26 Dec on the free route). */
+    var anyKey = false;
+    try { anyKey = Object.keys(state.keys || {}).length > 0; } catch (eK) {}
+    if (!anyKey) return 'no answer came back. Try again in a minute.';
     return 'no answer came back. Try again, and if it repeats check the key in Settings.';
+  }
+
+  /* The reason a run stopped is written once, in English plain words (plainWhy/failLine).
+     Dropped into a Hinglish sentence it read half-and-half ("Ruk gaya: ... - The free route
+     could not be reached"). This says the same few reasons in the thread's own language;
+     anything it does not know is left exactly as it came. */
+  function hiWhy(t) {
+    var s = String(t || '');
+    if (/free route could not be reached/i.test(s)) return 'free route tak nahi pahunch paya - connection check karo, phir try karo.';
+    if (/free route is busy/i.test(s)) return 'free route abhi busy hai - ek minute baad try karo.';
+    if (/used up its free replies/i.test(s)) return 'free route ki aaj ki free replies khatam ho gayi hain.';
+    if (/no connection/i.test(s)) return 'connection nahi hai - network check karo, phir poochho.';
+    if (/the key was refused/i.test(s)) return 'key reject ho gayi - Settings me key check karo.';
+    return s;
   }
 
   function mmss(sec) {
@@ -2910,12 +3093,49 @@
     var key = lbl + '|' + model, now = Date.now();
     if (key === lastShiftKey && now - lastShiftAt < 20000) return;
     lastShiftKey = key; lastShiftAt = now;
-    /* what he needs to know is that the work continues, not which queue it moved to */
+    /* the two keyless routes are the same service under two shapes: saying "another
+       route" there is not true, and it printed three times over one wait (driven 26 Dec).
+       The pacing note already tells him the truth while the free route waits. */
+    var keylessFrom = (fromP === 'pollinations' || fromP === 'pollinations-oa');
+    var keylessTo = (toP === 'pollinations' || toP === 'pollinations-oa');
+    if (keylessFrom && keylessTo) return;
+    /* once per run, never four times in a row (user's screenshot, 26 Dec 11:38am). What he
+       needs to know is that the work continues, not which queue it moved to - and the status
+       row already says it is working. */
+    if (window.__shiftSaid) return;
+    window.__shiftSaid = true;
     shiftLine('Paused for a moment, then carried on through another route.');
   };
   window.GuildUsed = function (p, model) {
     state.lastUsed = { provider: p, model: model };
+    /* he asked which provider answered (26 Dec 11:39am): the app says it instead of
+       leaving him to guess. One small tag under the reply, never a badge on the desk. */
+    try { tagRoute(p); } catch (e) {}
   };
+  function routeLabel(p) {
+    var c = PROVIDERS[p] || {};
+    if (p === 'pollinations' || p === 'pollinations-oa') return say('free route', 'free route');
+    return (c.label || p);
+  }
+  function tagRoute(p) {
+    var talk = $('talk');
+    if (!talk || !p) return;
+    var nodes = talk.querySelectorAll('.msg.in');
+    var last = null;
+    for (var i = nodes.length - 1; i >= 0; i--) {
+      if (nodes[i].querySelector('.via')) continue;
+      last = nodes[i]; break;
+    }
+    if (!last) return;
+    var tag = last.querySelector('.via');
+    if (!tag) {
+      tag = document.createElement('div');
+      tag.className = 'via';
+      last.appendChild(tag);
+    }
+    tag.textContent = (replyLang() === 'en' ? 'via ' : 'via ') + routeLabel(p);
+  }
+  window.GuildRouteLabel = routeLabel;
 
   function status(text, mode) {
     var row = $('status'), st = $('stext');
@@ -2987,7 +3207,9 @@
       };
       img.src = w.id + '-512.webp?v=3';
       face.appendChild(img);
-      if (on && w.wired) { var dot = document.createElement('i'); dot.className = 'rdot'; face.appendChild(dot); }
+      /* His rule, 25 Dec 10:22am: no dot, no icon and no other status indicator in a
+         roster row. The dot that used to sit on the face here was that indicator, so it
+         is gone and nothing takes its place. */
 
       /* the "ready" label is gone from every row (25 Dec 10:22am). Nothing takes its
          place: the row is the robot, the name, the last line and the time. An agent that
@@ -3218,6 +3440,13 @@
 
   function addMsg(rec, opts) {
     opts = opts || {};
+    /* A line with no words is not a line. A bubble carrying only the desk name reads
+       as the app going quiet at the end of a run (driven on the test page, 25 Dec), so
+       an empty guild line with no picture, audio or kind is never added. */
+    var hasBody = !!rec && (rec.image || rec.audio
+      || (rec.kind === 'steps' && rec.steps && rec.steps.length)
+      || String(rec.text == null ? '' : rec.text).trim() !== '');
+    if (rec && rec.who !== 'me' && !hasBody) return null;
     /* every exchange feeds the cross-chat memory, so the next chat starts knowing
        what this one decided (25 Dec) */
     if (!opts.transient && rec && rec.text && !rec.image && (rec.who === 'me' || rec.who === 'guild')) {
@@ -3668,7 +3897,9 @@
       plan.className = 'plan';
       var ph = document.createElement('div');
       ph.className = 'plan-h';
-      ph.textContent = 'plan · ' + rec.steps.length + ' steps';
+      /* the card label speaks his language too (main, 26 Dec 10:53am: every question, plan
+         card label and refusal line) */
+      ph.textContent = say('plan · ' + rec.steps.length + ' step', 'plan · ' + rec.steps.length + ' step' + (rec.steps.length === 1 ? '' : 's'));
       plan.appendChild(ph);
       var list = document.createElement('ul');
       list.className = 'steps';
@@ -4020,9 +4251,14 @@
   function setBusy(on) {
     deskState(on ? 'run' : null);
     state.busy = on;
-    $('send').disabled = on;
+    /* The composer stays usable while a run goes. It used to be disabled, which meant a
+       line he typed mid-run could not be sent at all and nothing said why (driven 25 Dec).
+       The submit handler already queues a line that arrives while a run is going, so the
+       button and the field stay live and the queue does its job. */
+    $('send').disabled = false;
     $('send').classList.toggle('busy', on);
-    $('job').disabled = on;
+    $('send').setAttribute('aria-disabled', on ? 'true' : 'false');
+    $('job').disabled = false;
     /* a line he typed while this run was going waits here, and goes the moment the
        run is done instead of sitting in the queue until he types again */
     if (!on) { try { setTimeout(function () { if (window.GuildQueueDrain) window.GuildQueueDrain(); }, 140); } catch (e) {} }
@@ -4108,6 +4344,16 @@
   }
 
   function deskWho() {
+    /* state.desk first: it is what the app has just switched to. The header element
+       updates on the next render, so during a carried job (video asked on the Anvil desk
+       and moved to Reel) deskWho() still said "Anvil" and the questions came out under
+       ANVIL's name inside Reel's thread (user's screenshot, 26 Dec). */
+    try {
+      if (state && state.desk) {
+        var w = (typeof wname === 'function') ? wname(state.desk) : '';
+        if (w) return w;
+      }
+    } catch (e) {}
     var n = document.getElementById('deskName');
     var t = n && n.textContent ? n.textContent.trim() : '';
     return t || 'Anvil';
@@ -4388,6 +4634,11 @@
     var lang = '';
     if (/\bhindi\b|hinglish|roman/i.test(t)) lang = 'Hindi (Roman Hinglish)';
     else if (/\benglish\b/i.test(t)) lang = 'English';
+    /* the kind of video is its own slot: "documentary" with no kind named was written
+       anyway (user's voice note, 26 Dec 11:38am) */
+    var kind = '';
+    var km = t.match(/\b(documentary|documentry|explainer|tutorial|vlog|promo|advert|skit|podcast|story|kahani|faceless)\b/i);
+    if (km) kind = km[1].toLowerCase();
     var secs = 0;
     var m = t.match(/(\d{1,3})\s*(s\b|sec|secs|second|seconds)/i);
     if (m) secs = parseInt(m[1], 10);
@@ -4419,7 +4670,7 @@
     for (var g = 0; g < 4; g++) topic = topic.replace(filler, '').replace(/\s+/g, ' ').trim();
     var words = topic ? topic.split(' ').filter(function (w) { return w.length > 1; }) : [];
     if (!words.length) topic = '';
-    return { topic: topic, lang: lang, secs: secs };
+    return { topic: topic, lang: lang, secs: secs, kind: kind };
   }
 
   /* He hands the choice over in his own words, in either language. When he does,
@@ -4432,7 +4683,7 @@
   function askScript() {
     var s = state.scriptAsk || {};
     s.asked = (s.asked || 0) + 1;
-    s.need = !s.topic ? 'topic' : (!s.lang ? 'lang' : 'secs');
+    s.need = !s.topic ? 'topic' : (!s.lang ? 'lang' : (!s.secs ? 'secs' : 'kind'));
     state.scriptAsk = s;
     /* the question speaks the language he wrote in: an English message was
        answered with "kaunsi bhasha - Hindi ya English" (25 Dec) */
@@ -4441,12 +4692,17 @@
     if (!s.topic) missing.push(hi ? 'topic kya hai' : 'what the topic is');
     if (!s.lang) missing.push(hi ? 'kaunsi bhasha - Hindi ya English' : 'which language - Hindi or English');
     if (!s.secs) missing.push(hi ? 'kitne second ka' : 'how many seconds');
+    if (!s.kind) missing.push(hi ? 'kis type ka - documentary, explainer, ya kuch aur' : 'what kind - documentary, explainer, or something else');
     /* His rule, 25 Dec 9:21am: a question the app asks carries NO option buttons.
        He answers by typing in the field, in his own words ("aisi-aisi edit kar").
        Any structure belongs in the wording of the question, not in tappable chips. */
     addMsg({
       who: 'guild', label: deskWho(), noVoice: true,
-      text: (hi ? 'Script likhne se pehle teen cheezein bata do - ' : 'Before I write the script, tell me - ')
+      /* the count has to match what is asked: it said "teen cheezein" and then asked two
+         (language and length) when the topic was already known (user's screenshot, 26 Dec) */
+      text: (hi
+        ? 'Script likhne se pehle ' + (missing.length === 1 ? 'ek cheez bata do - ' : (missing.length === 2 ? 'do cheezein bata do - ' : 'teen cheezein bata do - '))
+        : 'Before I write the script, tell me - ')
         + missing.join(', ') + '?'
     });
   }
@@ -4456,6 +4712,30 @@
     state.scriptAsk = state.scriptAsk || {};
     var s = state.scriptAsk;
     var typed = String(job || '').trim();
+    /* The question belongs before the work, never after it (his 12:53pm voice note,
+       26 Dec: "Script likh di, phir bhi pooch raha hai kis language me likhu, kitne
+       minute ka ho"). Once a script is in the thread, its language and its length are
+       settled facts - the script itself is the answer - so the app reads them from it
+       and asks nothing. A new subject is a new video and still gets asked. */
+    var wrote = lastScriptInThread();
+    if (wrote && !isScriptCritique(typed)) {
+      var pw0 = scriptAskParts(typed);
+      if (!pw0.topic) {
+        if (!s.topic) {
+          var pl0 = scriptAskParts(window.GuildLastJob || '');
+          s.topic = pl0.topic || 'the video already in this thread';
+        }
+        if (!s.lang) s.lang = detectLangOf(wrote) === 'english' ? 'English' : 'Hindi';
+        if (!s.kind) {
+          var pk0 = scriptAskParts(window.GuildLastJob || '');
+          s.kind = pk0.kind || (/documentary/i.test(typed) ? 'documentary' : 'reel');
+        }
+        if (!s.secs) {
+          var wc0 = wrote.split(/\s+/).filter(Boolean).length || 60;
+          s.secs = Math.max(15, Math.min(180, Math.round((wc0 / 2.6) / 5) * 5));
+        }
+      }
+    }
     /* Before asking anything, read the thread. He told the app the topic and the
        length a few messages ago; asking again is the loop he sat in for fifteen
        minutes. What he already said in this thread is the answer. */
@@ -4469,6 +4749,7 @@
         if (!s.topic && hp.topic) s.topic = hp.topic;
         if (!s.lang && hp.lang) s.lang = hp.lang;
         if (!s.secs && hp.secs) s.secs = hp.secs;
+        if (!s.kind && hp.kind) s.kind = hp.kind;
       }
       try {
         var f = window.GuildMemory ? window.GuildMemory.facts() : null;
@@ -4506,6 +4787,7 @@
         if (p.topic) s.topic = p.topic;
         if (p.lang && !s.lang) s.lang = p.lang;
         if (p.secs && !s.secs) s.secs = p.secs;
+        if (p.kind && !s.kind) s.kind = p.kind;
       }
     }
     /* A gate that swallows everything is a trap: he asked "what makes a good first
@@ -4523,10 +4805,19 @@
       state.scriptAsk = null;
       return 'Script for: ' + (s.topic || 'the topics you pick yourself - choose four or five that fit his channel') + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds. He left the choice to you: pick it, do not ask him again.';
     }
-    if (!s.topic || !s.lang || !s.secs) { askScript(); return true; }
+    if (!s.topic || !s.lang || !s.secs || !s.kind) { askScript(); return true; }
     /* (the guard above keeps the question open; the slot rules below stop a later
        answer from overwriting a slot that is already settled) */
-    var built = 'Script for: ' + s.topic + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds.';
+    /* A script that already exists is the work, not the next thing to make: a line
+       that asks for the video goes to the video with that script, and nothing is
+       written a second time (his 12:53pm voice note, 26 Dec). */
+    if (wrote && /\b(video|reel|export|render|caption|captions)\b/i.test(typed) && !/\bscript\b/i.test(typed)) {
+      state.scriptAsk = null;
+      return 'make the video for: Video: ' + s.topic + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds. Type: ' + s.kind + '.'
+        + ' The script is already written in this thread - use it exactly as it is, do not write a new one, and do not ask for the language or the length again.';
+    }
+    var built = 'Script for: ' + s.topic + '. Language: ' + s.lang + '. Length: ' + s.secs + ' seconds. Type: ' + s.kind + '.'
+      + (wrote ? ' The script for this video is already in this thread: use it as it is, do not write a new one, and do not ask for the language or the length again.' : '');
     state.scriptAsk = null;          /* used up: the next job asks again */
     return built;
   }
@@ -4659,6 +4950,9 @@
 
   /* true = the message was the answer to a question and the build must wait */
   function reelGate(job) {
+    /* flow.js owns the questions when it is loaded: two gates asking at once is how
+       he got asked the same thing twice (26 Dec) */
+    if (window.GuildFlow) return false;
     var st = reelState();
     var typed = String(job || '').trim();
     if (!typed) return false;
@@ -4763,11 +5057,33 @@
     var t = String(text || '');
     if (/\b(script|scripts|likho|likh do|write the script)\b/i.test(t)) return false;
     var wants = /\b(topics?|ideas?|subjects?|what should i (make|do|post))\b/i.test(t);
-    var verb = /\b(select|choose|pick|give|suggest|de|do|banao|chuno|list|need|want)\b/i.test(t);
+    /* "mujhe ideas chahiye videos ke liye" asked for topics and got a two-step script plan,
+       because "chahiye" was not in the verb list (driven 26 Dec on the served page). Asking
+       for ideas is asking for topics in his own words, so the verb list carries them. */
+    var verb = /\b(select|choose|pick|give|suggest|de|do|banao|chuno|list|need|want|chahiye|chaahiye|chaiye)\b/i.test(t);
     return !!(wants && verb);
   }
 
   function makeTopics(text) {
+    /* "topics chahiye" with no subject got five invented subjects (Newton, Atlantis, black
+       holes) that had nothing to do with him - driven 26 Dec on the served page. With
+       nothing to hang them on, ask which subject instead of inventing one. */
+    var subj = '';
+    try { subj = String((scriptAskParts(text) || {}).topic || '').trim(); } catch (eS) { subj = ''; }
+    /* scriptAskParts() hands back the whole line when every word is an instruction word
+       ("topics chahiye" -> "topics chahiye"), so the subject is judged on what is left
+       once the asking words are taken out. */
+    var bare = String(text || '').toLowerCase()
+      .replace(/\b(topics?|ideas?|subjects?|chahiye|chaahiye|chaiye|mujhe|me|do|de|give|video|videos|reel|reels|ke|ka|ki|liye|about|par|for|some|kuch|bhi|please|five|5)\b/g, ' ')
+      .replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!bare) subj = '';
+    if (!subj) {
+      addMsg({
+        who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+        text: say('Kis cheez par topics chahiye? Bolo - jaise bakery, cycle repair, ya koi aur.', 'Topics about what? Tell me - a bakery, a cycle repair shop, anything.')
+      });
+      return;
+    }
     var p = activeProvider();
     var cfg = providerCfg(p);
     var who = String(deskWho() || 'Reel');
@@ -4781,7 +5097,19 @@
       { role: 'user', content: String(text || '').slice(0, 400) }
     ], { temperature: 0.9, maxTokens: 220 }).then(function (out) {
       drop(); setBusy(false); status('ready', 'done');
-      var lines = String(out || '').split(/\n/).map(function (x) { return x.replace(/^[\s\-*\d.]+/, '').trim(); }).filter(function (x) { return x.length > 2; }).slice(0, 6);
+      var lines = String(out || '').split(/\n/).map(function (x) { return x.replace(/^[\s\-*\d.]+/, '').trim(); })
+        .filter(function (x) {
+          if (x.length <= 2) return false;
+          /* never a label or an echo of the request as the first topic: driven 25 Dec,
+             one list began "1. Subject: 5 topic ideas". */
+          if (/^(subject|topic|topics|title|heading|list)\s*[:\-]/i.test(x)) return false;
+          if (/\btopics? ideas?\b/i.test(x) && x.length < 44) return false;
+          /* a preamble is not a topic either: driven 25 Dec, a list began
+             "1. Five topics for your channel:" */
+          if (/[:：]\s*$/.test(x)) return false;
+          if (/^(here('| i)?s? (are|is)|sure|certainly|five|5|okay|of course)\b/i.test(x)) return false;
+          return true;
+        }).slice(0, 6);
       if (!lines.length) {
         addMsg({ who: 'guild', label: threadLabel(who), noVoice: true, text: 'No topics came back. Try again in a moment.' });
         return;
@@ -4793,6 +5121,241 @@
     });
   }
 
+  /* The decision layer (flow.js): intent from his words only, slots filled from his
+     message, a run only when the required slots are filled, and the job built from
+     the slots. This sits in front of every older gate. */
+  /* the language his last message was in: 'en' or 'hi'. Every line the app says on its
+     own (questions, refusals, offers) is written twice and picked with this, so an English
+     message gets English back and a Hinglish one gets Hinglish (main, 26 Dec 10:53am). */
+  function replyLang() {
+    /* The answer "Hindi" is a language NAME, not English prose: reading it as the
+       thread's language flipped a Hinglish thread to English at the next question
+       (driven on the served page 26 Dec 1:52pm: "Hindi" -> "What kind - a documentary,
+       an explainer, or something else?"). A line that only names a language or a
+       length leaves the language where the last real sentence put it. */
+    var BARE = /^\s*(documentary|docu|explainer|tutorial|vlog|advert|advertisement|promo|trailer|podcast|talking-head|talking head|faceless|story|hindi|english|hinglish|roman|hi|en|hindi me|english me|hindi mein|english mein|\d{1,3}\s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes)?|half a minute|a minute|one minute|two minutes|ek minute|do minute|aadha minute|dedh minute)\s*[.!]?\s*$/i;
+    var last = '', real = '';
+    try {
+      for (var i = state.messages.length - 1; i >= 0; i--) {
+        var m = state.messages[i];
+        if (!m || m.who !== 'me' || !m.text) continue;
+        var t = String(m.text);
+        if (!last) last = t;
+        if (!BARE.test(t)) { real = t; break; }
+      }
+    } catch (e) {}
+    var src = real || String(window.GuildLastJob || '') || last;
+    return detectLangOf(src) === 'english' ? 'en' : 'hi';
+  }
+  function say(hiText, enText) { return replyLang() === 'en' ? enText : hiText; }
+  window.GuildReplyLang = replyLang;
+
+  /* the format word he used, when nothing else about it was given */
+  function formatAskUnused(text) {
+    var t = String(text || '');
+    if (!t || t.length > 200) return '';
+    var m = t.match(/\b(documentary|docu|explainer|tutorial|vlog|advert|advertisement|promo|trailer|podcast)\b/i);
+    if (!m) return '';
+    /* already told us the shape: a length, a tone, or a style */
+    if (/\b(\d+\s*(second|sec|minute|min|hour)|short|long|funny|serious|calm|fast|slow|cinematic|tone|style|hinglish|hindi|english)\b/i.test(t)) return '';
+    return m[1].toLowerCase();
+  }
+
+  function capabilityAsk(text) {
+    var t = String(text || '');
+    if (t.length > 200) return false;
+    var ask = /\b(can|could|do|will)\s+(you|u)\b/i.test(t) || /\b(kar sakte|kar sakta|sakte ho|sakta hai|sakti hai)\b/i.test(t) || /^\s*kya\s+(tum|aap|app)\b/i.test(t);
+    if (!ask) return false;
+    return /\b(video|videos|reel|reels|edit|editing|footage|clips)\b/i.test(t);
+  }
+
+  function flowStep(job) {
+    var F = window.GuildFlow;
+    if (!F) return { handled: false };
+    if (F.setLang) { try { F.setLang(replyLang()); } catch (eSL) {} }
+    state.slots = state.slots || {};
+    var text = String(job || '').trim();
+    try { window.__flowText = text; window.__flowWords = text.split(/\s+/).length; window.__flowBranch = 'start'; } catch (eF) {}
+    /* an offer of the next step: only a yes starts it, only a no clears it */
+    if (state.offer) {
+      if (F.isYes(text)) {
+        var what = state.offer; state.offer = '';
+        /* A yes to "Want me to make the video now?" must not become another script job.
+           It did: the job text carried "video", isScriptJob() said yes, the script gate
+           passed and a whole new script was written instead of a video (driven 26 Dec on
+           the served page). The video is made on the edit screen, from the script already
+           in the thread, so a yes goes straight there. */
+        if (what === 'video' && window.GuildEditOpen) {
+          var lastScript = '';
+          try { lastScript = lastScriptInThread() || ''; } catch (eL) {}
+          addMsg({
+            who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+            text: say('Theek hai - video bana raha hoon. Script timeline par hai; Export dabao to file ban jayegi.', 'Okay - making the video. The script is on the timeline; tap Export and the file is made.')
+          });
+          try { window.GuildEditOpen(lastScript || window.GuildLastJob || 'video'); } catch (eO) {}
+          return { handled: true };
+        }
+        return { handled: false, job: what === 'thumbnail' ? 'make the thumbnail' : 'make the video for: ' + F.jobText(state.slots) };
+      }
+      if (F.isNo(text)) { state.offer = ''; addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true, text: say('Okay - abhi ke liye kuch nahi. Jab chaho bol do.', 'Okay - nothing more for now. Say the word when you want it.') }); return { handled: true }; }
+      state.offer = '';
+    }
+    /* A plain no, or a stop, while a question is open gets one short answer instead of
+       silence. Driven 25 Dec: "no thanks", "stop", "band karo", "ruk jao" all got no reply
+       at all, which reads as the app ignoring him. */
+    var STOPW = /\b(stop|cancel|band karo|band|ruk|ruk jao|chhodo|chhod do|enough|bas)\b/i;
+    if (state.lastQ && ((F.isNo(text) && text.split(/\s+/).length <= 2) || (STOPW.test(text) && text.split(/\s+/).length <= 3))) {
+      state.lastQ = '';
+      state.pendingJob = '';
+      addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+        text: 'Okay - stopped. Say the word when you want to pick this up again.' });
+      return { handled: true };
+    }
+    /* A no that carries a subject is a change of mind, not a refusal: "no, about coffee
+       instead" was answered by the chat model with "Okay - nothing is running" and his new
+       subject was thrown away (driven 26 Dec; flowStep's own branches never ran, so this is
+       decided here in code, with the model kept out of it). */
+    var chg = String(text || '').match(/^\s*(?:no|nope|nahi|nahin)\b[\s,.:;\-]*(.*)$/i);
+    if (chg) {
+      var rest = String(chg[1] || '').replace(/\b(actually|instead|but|please|about|on|regarding|for|make it|banao|banau)\b/gi, ' ')
+        .replace(/\s+/g, ' ').trim();
+      var ack = /^(thanks|thank you|ok|okay|thik|theek|fine|later|not now|abhi nahi|abhi|now)$/i.test(rest);
+      if (rest && ack) {
+        /* "no thanks", "no, not now": a refusal with nothing behind it */
+        addMsg({
+          who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+          text: say('Okay - kuch nahi chal raha. Bolo kya banana hai, main shuru karta hoon.', 'Okay - nothing is running. Tell me what to make when you are ready.')
+        });
+        return { handled: true };
+      }
+      if (rest && !ack && rest.split(/\s+/).length <= 6) {
+        addMsg({
+          who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+          text: say('Theek hai - ' + rest + ' ke baare me kya banana hai? Script, video ya thumbnail.',
+            'Okay - what should I make about ' + rest + '? A script, a video, or a thumbnail?')
+        });
+        return { handled: true };
+      }
+    }
+    /* A bare no with nothing pending is not a job: answer it, never run it. Driven 25 Dec:
+       "no" on a fresh page started a run ("Fine - style clean aur simple..."). */
+    /* a message that only starts with "no" is not a bare no: "no, about coffee instead" is a
+       new request and it was answered with "Okay - nothing is running", which threw his change
+       of mind away (driven 26 Dec). A bare no is a few words at most. */
+    if (!state.lastQ && !state.offer && ((F.isNo(text) && text.split(/\s+/).length <= 2) || (STOPW.test(text) && text.split(/\s+/).length <= 3))) {
+      addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+        text: say('Okay - kuch nahi chal raha. Bolo kya banana hai, main shuru karta hoon.', 'Okay - nothing is running. Tell me what to make when you are ready.') });
+      try { window.__flowBranch = 'bare-no:' + text.split(/\s+/).length; } catch (eF2) {}
+      return { handled: true };
+    }
+    /* A greeting is not a job. Driven 25 Dec: "hello" started a three-step plan. */
+    var GREET = /^\s*(hi|hii+|hello|hey|namaste|namaskar|salaam|good morning|good afternoon|good evening|yo)\b[!.\s]*$/i;
+    if (!state.lastQ && GREET.test(text)) {
+      addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+        text: say('Hi. Bolo kya banana hai - script, video ya thumbnail - wahin se shuru karta hoon.', 'Hi. Tell me what you want to make - a script, a video, a thumbnail - and I will start there.') });
+      return { handled: true };
+    }
+    var intent = F.detectIntent(text);
+    /* A new job typed while a question is open is a NEW request, never the answer to
+       the question. Driven 25 Dec: "make the video now" became the script's topic.
+       The job is held, the question is asked again, and the held job runs once the
+       answer lands. */
+    if (state.lastQ && intent !== 'script' && intent !== 'topics' && F.isNewRequest && F.isNewRequest(text)) {
+      state.pendingJob = text;
+      addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+        text: 'Got it - one thing first. ' + F.question(state.lastQ) });
+      return { handled: true };
+    }
+    if (intent === 'topics') { makeTopics(text); return { handled: true }; }
+    /* An answer to the open question is filled here, in the decision layer, and the next
+       missing slot is asked - the run only starts when every slot is filled. Driven
+       25 Dec: a bare "English" started a run while the topic was still missing, because
+       the answer fell through to the older path. */
+    if (state.lastQ && intent !== 'script') {
+      var beforeSlots = JSON.stringify(state.slots || {});
+      state.slots = F.fill(state.slots, text);
+      /* If the line filled nothing it was not an answer. Repeating the same question at
+         every unrelated line is a loop (driven 25 Dec: "thanks", "kya kar sakte ho" and
+         even "make a picture of a cat" all got "Which language - Hindi or English?").
+         A question or a courtesy gets one helpful line instead. */
+      /* A question or a courtesy is answered, even if a word in it happened to land in a
+         slot: driven 25 Dec, "kya kar sakte ho" was taken as a slot answer and the app just
+         repeated the language question. Anything a question line filled is undone. */
+      /* A question mark, a short meta question, or a courtesy. It must NOT be "starts with
+         why/how/what": driven 25 Dec, the topic "why sleep matters" was treated as a question
+         and its own subject was thrown away. */
+      var isQorThanks = /\?\s*$/.test(text)
+        || /^(kya kar sakte ho|what can you do|who are you|what is this|what is guild|kaise kaam karta hai|help me)\b/i.test(text)
+        || /^(thanks|thank you|thx|ok|okay|cool|hmm|nice)\b/i.test(text);
+      if (isQorThanks) {
+        state.slots = JSON.parse(beforeSlots || '{}');
+        addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+          text: 'I can make a script, a video, a thumbnail or captions. ' + F.question(state.lastQ) });
+        return { handled: true };
+      }
+      var missA = F.missing(state.slots);
+      if (missA) {
+        state.lastQ = missA;
+        addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true, text: F.question(missA) });
+        return { handled: true };
+      }
+      state.lastQ = '';
+      return { handled: false, job: F.jobText(state.slots) };
+    }
+    if (intent !== 'script') return { handled: false };
+    state.slots = F.fill(state.slots, text);
+    var miss = F.missing(state.slots);
+    if (miss) {
+      var who2 = threadLabel(String(deskWho() || 'reel'));
+      /* The question is asked again whenever his line came after it, even if it is the
+         same question: a repeated "script banao" that got no reply at all read as the
+         app going quiet (driven 25 Dec). */
+      var lastRec = (state.messages && state.messages.length) ? state.messages[state.messages.length - 1] : null;
+      if (state.lastQ !== miss || !lastRec || lastRec.who === 'me') {
+        state.lastQ = miss;
+        addMsg({ who: 'guild', label: who2, noVoice: true, text: F.question(miss) });
+      }
+      return { handled: true };
+    }
+    state.lastQ = '';
+    /* the held job runs now that the answer has landed: a video request goes to the
+       video, not back to the script it was typed over */
+    if (state.pendingJob) {
+      var held = state.pendingJob;
+      state.pendingJob = '';
+      if (/\b(video|reel)\b/i.test(held) && !/\bscript\b/i.test(held)) {
+        return { handled: false, job: 'make the video for: ' + F.jobText(state.slots) };
+      }
+    }
+    return { handled: false, job: F.jobText(state.slots) };
+  }
+
+  /* The harness drives the page through this: it types into the real composer and
+     presses the real send button, so what it tests is the app's own path, not a
+     shortcut. It resolves when a new agent line lands, or after a timeout. */
+  window.GuildHarnessSend = function (text) {
+    return new Promise(function (resolve) {
+      try {
+        var box = document.getElementById('job');
+        if (!box) return resolve({ ok: false, why: 'no composer' });
+        Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(box, String(text || ''));
+        box.dispatchEvent(new Event('input', { bubbles: true }));
+        var before = document.querySelectorAll('.msg').length;
+        var btn = document.querySelector('button.send');
+        if (!btn) return resolve({ ok: false, why: 'no send button' });
+        btn.click();
+        var waited = 0;
+        var iv = setInterval(function () {
+          waited += 250;
+          if (document.querySelectorAll('.msg').length > before || waited > 15000) {
+            clearInterval(iv);
+            resolve({ ok: true, waited: waited });
+          }
+        }, 250);
+      } catch (e) { resolve({ ok: false, why: String(e && e.message) }); }
+    });
+  };
+
   function startRun(job) {
     /* "continue" runs the last job again, because that is exactly what the app
        tells him to say after a run was interrupted */
@@ -4801,33 +5364,83 @@
         var lj = readJSON('guild.lastjob.v1', null);
         if (lj && lj.job && (Date.now() - (lj.at || 0)) < 3600000) {
           job = lj.job;
-          addMsg({ who: 'guild', label: wname(state.desk || 'anvil'), noVoice: true, text: 'Running it again from the top: ' + String(job).slice(0, 120) });
+          /* never quote a job whose slots were blank (same fault as the interrupted line) */
+          if (!/:\s*\./.test(String(job)) && String(job).replace(/[^a-z0-9]/gi, '').length >= 8) {
+            addMsg({ who: 'guild', label: wname(state.desk || 'anvil'), noVoice: true, text: 'Running it again from the top: ' + String(job).slice(0, 120) });
+          } else {
+            addMsg({ who: 'guild', label: wname(state.desk || 'anvil'), noVoice: true, text: 'There is nothing saved to run again. Tell me what to make and I will start.' });
+            return;
+          }
         }
       }
     } catch (e) {}
     window.GuildLastJob = String(job || '');
+    /* A yes/no question about what the app can do gets answered first, truthfully, and
+       only then the detail is asked. He asked "can you edit video for me" and the app
+       jumped straight to "which language / how long" without ever answering (user's
+       screenshot, main 26 Dec 10:54am). */
+    if (capabilityAsk(job)) {
+      addMsg({
+        who: 'guild', label: deskWho(), noVoice: true,
+        text: say('Haan, us video ke liye jo main banata hoon: script likhta hoon, timeline par captions ke saath chadhata hoon, aur mp4 file export karta hoon. Nahi, aapki apni footage ke liye: aapki clips lekar unhe edit nahi kar sakta.',
+          'Yes for the video I build myself: I write the script, lay it on a timeline with captions, and export an mp4 file. No for your own footage: I cannot take your clips and edit them.')
+      });
+      state.scriptAsk = {};
+      addMsg({
+        who: 'guild', label: deskWho(), noVoice: true,
+        text: (window.GuildFlow && window.GuildFlow.setLang) ? (window.GuildFlow.setLang(replyLang()), window.GuildFlow.question('topic')) : 'Video kis baare me hai?'
+      });
+      return;
+    }
     /* A picture asked for in the thread is MADE, by the image desk, and the
        picture itself is what he gets. A prompt to paste into another site is not
        this app's work (his rule, 24 Dec 6:16pm). */
-    if (topicAsk(job)) { makeTopics(job); return; }
+    try {
+      var fl = flowStep(job);
+      if (fl && fl.job) job = fl.job;
+    } catch (e) {}
+    /* "make a video on a chill topic" was answered with five topic ideas instead of the
+       question the video gate asks (driven on the served page, 26 Dec 11:43am): the word
+       "topic" in a make-a-video line sent it to the topics desk. A line that asks to MAKE
+       a video or a script is a video job, and the gate asks what is missing. Topics are
+       only for a line that asks FOR topics. */
+    var _makeVideo = /\b(video|reel|script|voiceover|voice-over)\b/i.test(job)
+      && /\b(make|banao|bana\s*do|banade|create|bana|chahiye|banani|banana)\b/i.test(job)
+      && !/\b(topics?|ideas?|subjects?)\b[^.?!]{0,12}\b(batao|bata\s*do|do|de|de\s*do|give|chahiye|suggest)\b/i.test(job);
+    /* A picture asked for in the thread is made, whichever desk he is standing on:
+       driven 25 Dec, "make a picture of a cat" on the video desk started a full video
+       plan instead of making the picture. The picture path itself refuses anything
+       that names a video, reel, render or export, so this cannot answer a video ask
+       with a still. */
     var pic = pictureAsk(job);
-    if (pic && String(deskWho()).toLowerCase() !== 'reel') { makePicture(pic); return; }
     /* His rule, 25 Dec 9:17am: when he asks for work, do the work or ask the one
        question that unblocks it. Never tell him to go and do it in another part of
        the app. So a request that belongs to another desk is CARRIED to that desk and
        run there, not refused. Only a request nobody can do gets a plain "not this". */
-    var off = outOfScope(deskWho(), job);
+    /* on the carried pass the desk has already been switched in the thread, but deskWho()
+       has not caught up yet, so outOfScope() still answered for the old desk and the app
+       said "ask Reel" right after saying it would do the work itself (driven 26 Dec).
+       The carried job runs; it is not asked again whose work it is. */
+    var off = window.__routingJob ? '' : outOfScope(deskWho(), job);
     if (off) {
-      var owner = /Reel ka kaam/i.test(off) ? 'reel' : (/Echo ka kaam/i.test(off) ? 'echo' : '');
+      /* outOfScope() words the line "Video belongs to Reel - ask Reel." now, so the old
+         /Reel ka kaam/ test never matched and the carry below never ran: a video asked for
+         on the Anvil desk was refused with "ask Reel" instead of being carried there
+         (driven 26 Dec). Match the line the function actually returns. */
+      var owner = /Reel ka kaam|belongs to Reel/i.test(off) ? 'reel'
+        : (/Echo ka kaam|belongs to Echo/i.test(off) ? 'echo' : '');
       if (owner && !window.__routingJob) {
+        /* the flag has to stay up DURING the recursive call: clearing it first let the
+           carried job take the same branch again, and the app looped forever adding
+           "Yeh Reel ka kaam hai, yahin kar raha hoon." (driven 26 Dec on the served page) */
+        /* Main's design (26 Dec 10:29am, after the user said the answer must NOT land in
+           another agent's chat): the carry is INTERNAL. The work belongs to Reel, but his
+           chat stays where he sent the message and the reply comes there, under that
+           agent's name. No thread switch, no carry note in another thread, and never a
+           second copy of his own message. */
         window.__routingJob = true;
-        try {
-          addMsg({ who: 'me', text: job });
-          openThread(owner);
-          addMsg({ who: 'guild', label: wname(owner), noVoice: true, text: 'Yeh ' + wname(owner) + ' ka kaam hai, yahin kar raha hoon.' });
-        } catch (e) {}
-        window.__routingJob = false;
-        return startRun(job);          /* now standing in the desk that owns it */
+        try { return startRun(job); }
+        finally { window.__routingJob = false; }
       }
       addMsg({ who: 'guild', label: deskWho(), text: off, noVoice: true });
       return;
@@ -4931,6 +5544,10 @@
     var typingNode = null;
     var waited = false;
     var lastWriter = '';
+    /* sayAnswer() reads this to avoid printing the script twice, and it was declared only
+       inside the run callback, so every script job died on ReferenceError: lastScript is
+       not defined - caught 26 Dec on the served page. One scope, one variable. */
+    var lastScript = '';
 
     var tools = { waitImage: waitImage, speak: function (t) { return speak(t, null, { full: true }); } };
 
@@ -5012,7 +5629,28 @@
     }
 
     function runTeam() {
-      var stepFails = [], lastScript = '';
+      var stepFails = [], lastStepWhy = '', lastRunError = '';
+      /* A slow free-route step used to leave the thread completely silent for two or
+         three minutes: the plan card sat there and the app looked dead (main, 26 Dec
+         1:47pm: "app mar gaya" ka bada hissa yahi hai). One short line after 20
+         seconds of silence, once per step, in his language. */
+      var quietTimer = 0;
+      function quietOff() { try { clearTimeout(quietTimer); } catch (eQ) {} quietTimer = 0; }
+      function quietArm(what) {
+        quietOff();
+        quietTimer = setTimeout(function () {
+          /* GuildLastJob is written when a run ENDS, so during this run it still held the
+             previous job: an English job got a Hinglish progress line (driven on the served
+             page, 26 Dec 2:05pm). The job in hand is the one to read. */
+          var hiQ = detectLangOf(String(job || window.GuildLastJob || '')) !== 'english';
+          var nmQ = String(what || 'the step');
+          addMsg({
+            who: 'guild', label: who, noVoice: true,
+            text: hiQ ? ('Free route slow hai - ' + nmQ + ' par kaam chal raha hai.')
+                      : ('The free route is slow - still working on the ' + nmQ + ' step.')
+          });
+        }, 20000);
+      }
       /* A run lives in this page, so a reload or a closed tab killed it silently and
          the thread looked like it was still working. The job is written down while
          it runs, and cleared when it ends, so the app can tell the truth on the next
@@ -5030,24 +5668,35 @@
           if (ev.steps && !planMsg) planMsg = addMsg({ who: 'guild', label: who, kind: 'steps', steps: ev.steps });
           status(who + ' is working…', 'work');
           if (!typingNode) typingNode = addMsg({ who: 'guild', label: who, kind: 'typing' }, { transient: true });
+          quietArm('the plan');
         } else if (ev.type === 'step') {
           renderCrew(withState(ev.step.agent, 'working'));
           status(who + ' is working…', 'work');
+          quietArm((ev.step && ev.step.agent) ? wname(ev.step.agent) : 'current');
         } else if (ev.type === 'wait') {
           status(PROVIDERS[p].label + ' limit: waiting ' + ev.seconds + 's…', 'work');
           if (!waited) { waited = true; toast('Free limit: waiting ' + ev.seconds + 's'); }
         } else if (ev.type === 'done') {
+          quietOff();
           /* A step that failed is said out loud, in one line, with the reason.
              This used to be dropped, which is how a run went idle after Finder
              with nothing in the thread about the step that did not happen. */
           var stepName = (ev.step && ev.step.agent) ? wname(ev.step.agent) : 'Step';
           if (ev.err) {
+            /* One line at the end, not one per step: a stopped run used to leave three
+               red bubbles saying the same thing (driven at 360 on 25 Dec), which is a
+               text-heavy screen he does not want. */
             stepFails.push(stepName);
-            addMsg({
-              who: 'guild', label: who, noVoice: true, err: true,
-              text: stepName + ' step did not run: '
-                + plainWhy(String(ev.text || '').replace(/^.*?step failed:\s*/i, '') || 'route ne jawab nahi diya')
-            });
+            /* A step that already said why, in his own words, keeps its sentence. Running it
+               through plainWhy turned "sirf watermark wali image mili, woh main nahi lagata.
+               Baaki run chalta rahega." into "no answer came back" - a different, wrong
+               reason (driven 26 Dec on the served page). */
+            /* apiChat marks a line it wrote itself with a leading ~ ("already his words").
+               That marker is internal; it was printed in the stop line as "~Free: could not
+               be reached" (driven on the served page, 26 Dec 2:05pm). Strip it here. */
+            var rawStep = String(ev.text || '').replace(/^.*?step failed:\s*/i, '').replace(/^\s*[A-Za-z ]+ step fail:\s*/i, '').replace(/^~\s*/, '').trim();
+            var looksMachinery = /no answer came back|empty reply|HTTP \d|stream:|Pollinations|jawab nahi/i.test(rawStep);
+            lastStepWhy = (!rawStep || looksMachinery) ? plainWhy(rawStep || 'no answer came back') : rawStep;
           } else if (ev.step && ev.step.agent === 'quill' && ev.text && String(ev.text).length > 80) {
             /* the script is the deliverable: it belongs in the thread, under the
                writer's own name, not only inside the plan card. A retry after a
@@ -5055,26 +5704,60 @@
             var scriptNow = String(ev.text).trim();
             if (scriptNow !== lastScript) {
               lastScript = scriptNow;
-              addMsg({ who: 'guild', label: stepName, noVoice: true, text: ev.text });
+              /* his thread, the agent he is talking to - not the worker's name on a bubble in
+                 someone else's chat (user's screenshot 11:38am: QUILL's script in ANVIL's chat) */
+              addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'anvil')), noVoice: true, text: ev.text });
             }
           }
         } else if (ev.type === 'error') {
+          quietOff();
           dropTyping();
           answerShown = true;
-          addMsg({ who: 'guild', label: who, text: 'Stopped: ' + plainWhy(ev.message), err: true }); deskState('failed');
+          /* when a step already failed, the one summary line at the end says it with the
+             step's name; a second generic "Stopped:" line on top of it is noise */
+          /* the reason is kept, not printed: the step summary at the end names the steps
+             and the reason in one line, and the run-level error event arrives before the
+             step events, so printing it here would put a second stop line in the thread */
+          lastRunError = plainWhy(ev.message);
+          deskState('failed');
           if (window.GuildReact) window.GuildReact('anvil', 'sad');
           toast('Stopped: ' + plainWhy(ev.message));
         }
       }, tools).then(function (res) {
         return settle(res).then(function (ans) {
           clearJob();
-          if (stepFails.length && !(ans && ans.text)) {
+          if (stepFails.length) {
+            var many = stepFails.length > 1;
+            var whyEn = String(lastStepWhy || lastRunError || 'no answer came back').replace(/\.+$/, '');
+            var whyHi = hiWhy(whyEn).replace(/\.+$/, '');
             addMsg({
               who: 'guild', label: who, noVoice: true, err: true,
-              text: 'Stopped here: the ' + stepFails.join(', ') + ' step did not run, so nothing after it ran either. Nothing below it was made.'
+              text: say(
+                'Ruk gaya: ' + stepFails.join(' aur ') + ' ka kaam pura nahi hua - ' + whyHi + '.'
+                  + ((ans && ans.text) ? '' : ' Iske neeche kuch nahi bana.'),
+                'Stopped' + ((ans && ans.text) ? '' : ' here') + ': the ' + stepFails.join(' and ') + ' step'
+                  + (many ? 's' : '') + ' did not finish - ' + whyEn + '.'
+                  + ((ans && ans.text) ? '' : ' Nothing below ' + (many ? 'them' : 'it') + ' was made.'))
             });
+          } else if (lastRunError) {
+            /* the run-level reason is English plain words too; said in the thread's own
+               language on the Hinglish side, or the sentence ends in English */
+            var runWhy = (replyLang() === 'en') ? String(lastRunError) : hiWhy(lastRunError);
+            addMsg({ who: 'guild', label: who, noVoice: true, err: true, text: say('Ruk gaya: ', 'Stopped: ') + runWhy });
           }
+          /* a stop explanation counts as said: the catch below adds its own generic
+             "Stopped:" line when this is false, which put a second stop line in the thread */
+          if (stepFails.length || lastRunError) answerShown = true;
           sayAnswer(ans.text, ans);
+          /* it does not chain on to the next thing: it asks, and waits for a yes */
+          try {
+            /* an offer after a run that errored out is a lie: nothing was made. Both the
+               step failures and a run-level error block the offer. */
+            if (!stepFails.length && !lastRunError && window.GuildFlow) {
+              state.offer = 'video';
+              addMsg({ who: 'guild', label: who, noVoice: true, text: window.GuildFlow.nextStepLine('video') });
+            }
+          } catch (e) {}
         });
       }, function (e) { clearJob(); throw e; });
     }
@@ -5098,7 +5781,10 @@
         }).then(function (r) { sayAnswer(String((r && r.answer) || '')); });
       }
       var hist = threadHistory(14);
-      var sys = identityFor(whoId) + ' He is talking to you directly. Answer in one or two short sentences. No preamble, no lists, no mention of steps, plans, workers or checking. '
+      /* The generic language rule inside identityFor was not enough: he wrote Hinglish and the
+         reply came back "Do you want it in Hinglish or full Hindi? And how long-45 seconds ya
+         kuch aur?" (driven 26 Dec). Say which language THIS message is in, in one line. */
+      var sys = identityFor(whoId) + ' ' + langLineFor(job) + ' He is talking to you directly. Answer in one or two short sentences. No preamble, no lists, no mention of steps, plans, workers or checking. '
         + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '')
         + (hist ? (' This is the thread so far, oldest first. Use it: never ask again for something he already said here, and when he told you to choose, choose.\n' + hist) : '')
         + (window.GuildMemory ? ('\n' + window.GuildMemory.digest(whoId ? deskWho() : '')) : '')
@@ -5120,6 +5806,12 @@
      produces one. Deliberately narrow - a question about a script is not a script. */
   function wantsWork(text) {
     var t = String(text || '');
+    /* scriptGate() rewrites the job into its slots ("Script for: ... Language: ...
+       Length: 45 seconds."), which carries no verb, so wantsWork said no, the
+       classifier said "assistant", and the app answered a script job with a chat
+       reply that never ran - on the Anvil desk, the desk the app opens on. Found
+       26 Dec on the served page. A built slot sentence is work by definition. */
+    if (/^\s*Script for:/i.test(t)) return true;
     if (/\b(how (do|to|can|should)|what (is|are|makes)|why|kya hota|kaise bana\w*)\b/i.test(t) && !/\b(banao|likho|write|make me|bana do|chahiye)\b/i.test(t)) return false;
     var deliverable = /\b(script|scripts|reel|video|topics?|captions?|subtitles|voiceover|voice-over|thumbnail|research|facts|outline|beats)\b/i.test(t);
     var verb = /\b(banao|bana do|banade|likho|likh do|chahiye|write|make|create|generate|give me|select|choose|research|find)\b/i.test(t);
@@ -5294,7 +5986,10 @@
     /* opening Settings is the moment he expects the key rows to be true: if one
        is saved and never checked, check it now (guarded, so this cannot loop) */
     setTimeout(function () { try { probeSaved(); } catch (e) {} }, 60);
-    /* Gemini first, then Groq, then the rest */
+    /* Gemini first, then Groq, then the rest.
+       24 Dec he said stop using Gemini; on 26 Dec 11:14am he reversed it himself ("are yrr
+       wapis lana"). So the row is back at the top, and a saved Gemini key shows there with
+       its status like every other provider. */
     var order = ['gemini', 'groq'].concat(Object.keys(PROVIDERS).filter(function (id) {
       return id !== 'gemini' && id !== 'groq';
     }));
@@ -5751,7 +6446,7 @@
 
   /* the hash file can be swapped without touching the bundle */
   function loadGate() {
-    return fetch('data/gate.json?t=' + Date.now(), { cache: 'no-store' })
+    return fetch('./data/gate.json?t=' + Date.now(), { cache: 'no-store' })
       .then(function (r) { return r.ok ? r.json() : null; })
       .then(function (j) {
         if (j && j.salt && j.hash) { gateSalt = String(j.salt); GATE_HASH = String(j.hash); }
@@ -5812,6 +6507,26 @@
        button is the worst failure this app has */
     var job0 = $('job');
     var form0 = $('form');
+    /* The search box on the agent list had no handler at all: typing in it did nothing
+       (driven 25 Dec). It filters the rows by name and by their last line now, and says
+       how many match; clearing it puts the tally back. */
+    var as0 = document.getElementById('agentSearch');
+    if (as0) as0.addEventListener('input', function () {
+      var q = String(as0.value || '').toLowerCase().trim();
+      var rows = document.querySelectorAll('.grid2 .arow');
+      var shown = 0;
+      for (var ri = 0; ri < rows.length; ri++) {
+        var rt = String(rows[ri].textContent || '').toLowerCase();
+        var hit = !q || rt.indexOf(q) > -1;
+        rows[ri].style.display = hit ? '' : 'none';
+        if (hit) shown++;
+      }
+      var tl = document.getElementById('tally');
+      if (tl) {
+        if (q) tl.textContent = shown + (shown === 1 ? ' agent matches' : ' agents match');
+        else updateTally();
+      }
+    });
     if (form0 && job0) {
       form0.addEventListener('submit', function (e) {
         e.preventDefault();
@@ -5831,7 +6546,26 @@
             return;
           }
           job0.value = text;
-          toast('One second — the previous answer is still running. The line is still there; press send again.');
+          /* Say the true reason and keep it visible: the toast alone can be replaced by a
+             run status line within a second, and the old copy blamed a running answer even
+             when the gate had refused for another reason (25 Dec). */
+          var stuck = (state.busy || window.GuildRendering)
+            ? 'The previous answer is still running. Your line is still here; press send again.'
+            : 'That line did not go. Your line is still here; press send again.';
+          /* one line, in one place: the row sits where his words are, the toast floats
+             over the composer. Saying it in both put the same sentence on screen twice
+             and the toast covered the row (driven 26 Dec). */
+          var said = false;
+          try {
+            var stx = $('stext'), rowx = $('status');
+            if (stx && rowx) {
+              stx.textContent = stuck;
+              rowx.hidden = false;
+              said = true;
+              setTimeout(function () { try { if (stx.textContent === stuck) rowx.hidden = true; } catch (e) {} }, 8000);
+            }
+          } catch (e) {}
+          if (!said) toast(stuck);
           setTimeout(function () {
             try { if (!state.busy && job0.value.trim() === text) form0.requestSubmit(); } catch (e) {}
           }, 6000);
@@ -6047,7 +6781,14 @@
       }
       function open() {
         var v = window.GuildVault;
-        return !v || !v.isUnlocked || v.isUnlocked();
+        if (!v || !v.isUnlocked) return true;
+        if (v.isUnlocked()) return true;
+        /* No vault blob yet means this device has never had a passcode, so there is
+           nothing to unlock and the three questions must not wait for one. Driven 26 Dec:
+           on a cleared profile the wizard never appeared because isUnlocked() stayed
+           false with no vault to open. */
+        try { if (!localStorage.getItem('guild.vault.v1')) return true; } catch (e) { return true; }
+        return false;
       }
       function val(id) { var e = document.getElementById(id); return (e && e.value || '').trim(); }
       /* Reference videos: the file itself, kept on this phone in IndexedDB so the agents
