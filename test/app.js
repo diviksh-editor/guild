@@ -4959,7 +4959,7 @@
     if (!subj) {
       addMsg({
         who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
-        text: 'Kis cheez par topics chahiye? Bolo - jaise bakery, cycle repair, ya koi aur.'
+        text: say('Kis cheez par topics chahiye? Bolo - jaise bakery, cycle repair, ya koi aur.', 'Topics about what? Tell me - a bakery, a cycle repair shop, anything.')
       });
       return;
     }
@@ -5004,9 +5004,35 @@
   /* The decision layer (flow.js): intent from his words only, slots filled from his
      message, a run only when the required slots are filled, and the job built from
      the slots. This sits in front of every older gate. */
+  /* the language his last message was in: 'en' or 'hi'. Every line the app says on its
+     own (questions, refusals, offers) is written twice and picked with this, so an English
+     message gets English back and a Hinglish one gets Hinglish (main, 26 Dec 10:53am). */
+  function replyLang() {
+    var last = '';
+    try {
+      for (var i = state.messages.length - 1; i >= 0; i--) {
+        var m = state.messages[i];
+        if (m && m.who === 'me' && m.text) { last = String(m.text); break; }
+      }
+    } catch (e) {}
+    if (!last) last = String(window.GuildLastJob || '');
+    return detectLangOf(last) === 'english' ? 'en' : 'hi';
+  }
+  function say(hiText, enText) { return replyLang() === 'en' ? enText : hiText; }
+  window.GuildReplyLang = replyLang;
+
+  function capabilityAsk(text) {
+    var t = String(text || '');
+    if (t.length > 200) return false;
+    var ask = /\b(can|could|do|will)\s+(you|u)\b/i.test(t) || /\b(kar sakte|kar sakta|sakte ho|sakta hai|sakti hai)\b/i.test(t) || /^\s*kya\s+(tum|aap|app)\b/i.test(t);
+    if (!ask) return false;
+    return /\b(video|videos|reel|reels|edit|editing|footage|clips)\b/i.test(t);
+  }
+
   function flowStep(job) {
     var F = window.GuildFlow;
     if (!F) return { handled: false };
+    if (F.setLang) { try { F.setLang(replyLang()); } catch (eSL) {} }
     state.slots = state.slots || {};
     var text = String(job || '').trim();
     try { window.__flowText = text; window.__flowWords = text.split(/\s+/).length; window.__flowBranch = 'start'; } catch (eF) {}
@@ -5024,14 +5050,14 @@
           try { lastScript = lastScriptInThread() || ''; } catch (eL) {}
           addMsg({
             who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
-            text: 'Theek hai - video bana raha hoon. Script timeline par hai; Export dabao to file ban jayegi.'
+            text: say('Theek hai - video bana raha hoon. Script timeline par hai; Export dabao to file ban jayegi.', 'Okay - making the video. The script is on the timeline; tap Export and the file is made.')
           });
           try { window.GuildEditOpen(lastScript || window.GuildLastJob || 'video'); } catch (eO) {}
           return { handled: true };
         }
         return { handled: false, job: what === 'thumbnail' ? 'make the thumbnail' : 'make the video for: ' + F.jobText(state.slots) };
       }
-      if (F.isNo(text)) { state.offer = ''; addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true, text: 'Okay - nothing more for now. Say the word when you want it.' }); return { handled: true }; }
+      if (F.isNo(text)) { state.offer = ''; addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true, text: say('Okay - abhi ke liye kuch nahi. Jab chaho bol do.', 'Okay - nothing more for now. Say the word when you want it.') }); return { handled: true }; }
       state.offer = '';
     }
     /* A plain no, or a stop, while a question is open gets one short answer instead of
@@ -5058,14 +5084,15 @@
         /* "no thanks", "no, not now": a refusal with nothing behind it */
         addMsg({
           who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
-          text: 'Okay - nothing is running. Tell me what to make when you are ready.'
+          text: say('Okay - kuch nahi chal raha. Bolo kya banana hai, main shuru karta hoon.', 'Okay - nothing is running. Tell me what to make when you are ready.')
         });
         return { handled: true };
       }
       if (rest && !ack && rest.split(/\s+/).length <= 6) {
         addMsg({
           who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
-          text: 'Theek hai - ' + rest + ' ke baare me kya banana hai? Script, video ya thumbnail.'
+          text: say('Theek hai - ' + rest + ' ke baare me kya banana hai? Script, video ya thumbnail.',
+            'Okay - what should I make about ' + rest + '? A script, a video, or a thumbnail?')
         });
         return { handled: true };
       }
@@ -5077,7 +5104,7 @@
        of mind away (driven 26 Dec). A bare no is a few words at most. */
     if (!state.lastQ && !state.offer && ((F.isNo(text) && text.split(/\s+/).length <= 2) || (STOPW.test(text) && text.split(/\s+/).length <= 3))) {
       addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
-        text: 'Okay - nothing is running. Tell me what to make when you are ready.' });
+        text: say('Okay - kuch nahi chal raha. Bolo kya banana hai, main shuru karta hoon.', 'Okay - nothing is running. Tell me what to make when you are ready.') });
       try { window.__flowBranch = 'bare-no:' + text.split(/\s+/).length; } catch (eF2) {}
       return { handled: true };
     }
@@ -5085,7 +5112,7 @@
     var GREET = /^\s*(hi|hii+|hello|hey|namaste|namaskar|salaam|good morning|good afternoon|good evening|yo)\b[!.\s]*$/i;
     if (!state.lastQ && GREET.test(text)) {
       addMsg({ who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
-        text: 'Hi. Tell me what you want to make - a script, a video, a thumbnail - and I will start there.' });
+        text: say('Hi. Bolo kya banana hai - script, video ya thumbnail - wahin se shuru karta hoon.', 'Hi. Tell me what you want to make - a script, a video, a thumbnail - and I will start there.') });
       return { handled: true };
     }
     var intent = F.detectIntent(text);
@@ -5210,6 +5237,23 @@
     } catch (e) {}
     window.GuildLastJob = String(job || '');
     try { window.__sr = (window.__sr || 0) + 1; window.__srWhy = 'entered'; } catch (eS0) {}
+    /* A yes/no question about what the app can do gets answered first, truthfully, and
+       only then the detail is asked. He asked "can you edit video for me" and the app
+       jumped straight to "which language / how long" without ever answering (user's
+       screenshot, main 26 Dec 10:54am). */
+    if (capabilityAsk(job)) {
+      addMsg({
+        who: 'guild', label: deskWho(), noVoice: true,
+        text: say('Haan, us video ke liye jo main banata hoon: script likhta hoon, timeline par captions ke saath chadhata hoon, aur mp4 file export karta hoon. Nahi, aapki apni footage ke liye: aapki clips lekar unhe edit nahi kar sakta.',
+          'Yes for the video I build myself: I write the script, lay it on a timeline with captions, and export an mp4 file. No for your own footage: I cannot take your clips and edit them.')
+      });
+      state.scriptAsk = {};
+      addMsg({
+        who: 'guild', label: deskWho(), noVoice: true,
+        text: (window.GuildFlow && window.GuildFlow.setLang) ? (window.GuildFlow.setLang(replyLang()), window.GuildFlow.question('topic')) : 'Video kis baare me hai?'
+      });
+      return;
+    }
     /* A picture asked for in the thread is MADE, by the image desk, and the
        picture itself is what he gets. A prompt to paste into another site is not
        this app's work (his rule, 24 Dec 6:16pm). */
