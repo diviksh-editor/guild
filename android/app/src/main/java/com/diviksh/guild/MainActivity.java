@@ -19,14 +19,14 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.Toast;
 
-import androidx.appcompat.app.AppCompatActivity;
+import android.app.Activity;
 
 /**
  * Guild, as an app: one WebView pointed at the live site.
  * Everything the app does (agents, keys, editor) stays in the web page; this shell only
  * gives it a home screen icon, a full screen, a file picker, downloads and a back button.
  */
-public class MainActivity extends AppCompatActivity {
+public class MainActivity extends Activity {
 
     private static final String START_URL = "https://diviksh-editor.github.io/guild/";
     private WebView web;
@@ -106,7 +106,7 @@ public class MainActivity extends AppCompatActivity {
                             android.webkit.URLUtil.guessFileName(url, contentDisposition, mimeType));
                     DownloadManager dm = (DownloadManager) getSystemService(Context.DOWNLOAD_SERVICE);
                     if (dm != null) dm.enqueue(r);
-                    Toast.makeText(MainActivity.this, "Downloading…", Toast.LENGTH_SHORT).show();
+                    Toast.makeText(MainActivity.this, "Downloading...", Toast.LENGTH_SHORT).show();
                 } catch (Exception e) {
                     Toast.makeText(MainActivity.this, "Download could not start", Toast.LENGTH_SHORT).show();
                 }
