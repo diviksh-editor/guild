@@ -546,12 +546,16 @@
     var t = String(text || '');
     if (/[\u0900-\u097F]/.test(t)) return 'hindi';
     /* A word that is Hinglish on its own: one of these is enough. */
-    var strong = /\b(kya|hai|haan|nahi|nahin|kaise|kaisa|kyun|kyu|karo|karna|mera|meri|mujhe|tum|aap|yaar|bhai|acha|accha|theek|thik|bahut|bohot|kitna|kitne|kaun|kahan|abhi|kal|aaj|batao|bata|chahiye|hoga|hogi|banao|bana|likho|likh|chuno|de|do)\b/i;
+    /* "do" and "de" are ordinary English words ("How do I write a hook") and Hindi words
+       ("ek script do") at the same time: on their own they flipped an English thread to
+       Hinglish, which is why an English question got a Hinglish limit line on root v580
+       (driven 26 Dec 4:20pm). They count as the second signal now, never the first. */
+    var strong = /\b(kya|hai|haan|nahi|nahin|kaise|kaisa|kyun|kyu|karo|karna|mera|meri|mujhe|tum|aap|yaar|bhai|acha|accha|theek|thik|bahut|bohot|kitna|kitne|kaun|kahan|abhi|kal|aaj|batao|bata|chahiye|hoga|hogi|banao|bana|likho|likh|chuno)\b/i;
     if (strong.test(t)) return 'hinglish';
     /* Words that are also ordinary English: "for me" made an English message read as
        Hinglish, so his English question got a Hinglish answer (driven 26 Dec). Two of
        them together are needed. */
-    var weak = t.match(/\b(me|par|kuch|sab|mein|ho|ka|ki|ke|se|to|bhi|na|hi|ek|yeh|woh|jo|tha|thi|the)\b/gi) || [];
+    var weak = t.match(/\b(me|par|kuch|sab|mein|ho|ka|ki|ke|se|to|bhi|na|hi|ek|yeh|woh|jo|tha|thi|the|do|de)\b/gi) || [];
     if (weak.length >= 2) return 'hinglish';
     return 'english';
   }
@@ -1603,7 +1607,7 @@
   function groundedAnswer(cfg, who, q, retry) {
     return sourceFor(q, cfg).then(function (src) {
       if (!src.sentences.length) {
-        return { answer: 'I could not find a solid source for this, so I will not guess. Sharpen the question a little and I will go and find it.', source: '', title: '', url: '', ok: false };
+        return { answer: say('Iska koi pakka source nahi mila, isliye main andaaza nahi lagaunga. Sawal thoda saaf karke poochho, main dhoondh kar laata hoon.', 'I could not find a solid source for this, so I will not guess. Sharpen the question a little and I will go and find it.'), source: '', title: '', url: '', ok: false };
       }
       var srcText = src.sentences.join(' ');
       var sys = identityFor(who)
@@ -1629,7 +1633,7 @@
           return { answer: ans, source: srcText, title: src.title, url: src.url, ok: true };
         }).catch(function () { return { answer: ans, source: srcText, title: src.title, url: src.url, ok: true }; });
       }).catch(function () {
-        return { answer: 'I could not find a solid source for this, so I will not guess.', source: srcText, title: src.title, url: src.url, ok: false };
+        return { answer: say('Iska pakka source nahi mila, isliye main andaaza nahi lagaunga.', 'I could not find a solid source for this, so I will not guess.'), source: srcText, title: src.title, url: src.url, ok: false };
       });
     });
   }
@@ -1695,7 +1699,7 @@
        law case is just a different way of choosing the source */
     if (askedLawNumber(q) > 0 || FACTUAL_ANY.test(q)) {
       return groundedAnswer(cfg, who, q, null).then(function (r) {
-        return r.answer || 'I could not find a solid source for this, so I will not guess.';
+        return r.answer || say('Iska pakka source nahi mila, isliye main andaaza nahi lagaunga.', 'I could not find a solid source for this, so I will not guess.');
       });
     }
     var lawNo = askedLawNumber(q);
@@ -1703,7 +1707,7 @@
       return numberedLaws(q).then(function (items) {
         var stmt = items && items[lawNo - 1];
         if (!stmt) {
-          return 'I could not find a solid source for this, so I will not guess. The number of the law you asked about is not in the source.';
+          return say('Iska pakka source nahi mila, isliye main andaaza nahi lagaunga. Jis law number ke baare me poochha, wo source me nahi hai.', 'I could not find a solid source for this, so I will not guess. The number of the law you asked about is not in the source.');
         }
         var sysT = identityFor(who) + ' Turn ONE sentence into the language he asked in, in the same script. Keep the meaning exactly. Do not add another law, number or formula. One short sentence, no lists, no headings.\n'
           + 'Example of the voice: "The second law says net force equals mass times acceleration."\n'
@@ -2585,6 +2589,10 @@
     var st = (state.settings.probe || {})[id];
     var msg = String(((state.settings.probeMsg || {})[id]) || '').slice(0, 120);
     if (!state.keys[id]) return 'No key';
+    /* the status belongs to the key that was checked: a saved key whose probe has not
+       finished (or belongs to an older key) is not "Working" (main, 26 Dec 4:21pm) */
+    var sigNow = probeSigOf(id);
+    if (((state.settings.probeSig || {})[id] || '') !== sigNow) return 'Saved, not checked yet';
     if (st === 'ok') return 'Working';
     if (st === 'limit') return 'Limit reached - it will not work until the limit resets';
     if (st === 'key') return 'The provider rejected this key: ' + (sayWhy(msg) || 'it did not accept it');
@@ -4769,9 +4777,14 @@
       return parts.every(function (x) { return PART.test(x); });
     }
     var last = '', real = '';
+    /* the thread's own list, not the mirror: state.messages can lag one message behind,
+       which made an English question come back in Hinglish (root v580, 26 Dec 4:20pm) */
+    var arr = null;
+    try { arr = (state.threads && state.desk && state.threads[state.desk]) || null; } catch (eT) {}
+    if (!arr || !arr.length) arr = state.messages || [];
     try {
-      for (var i = state.messages.length - 1; i >= 0; i--) {
-        var m = state.messages[i];
+      for (var i = arr.length - 1; i >= 0; i--) {
+        var m = arr[i];
         if (!m || m.who !== 'me' || !m.text) continue;
         var t = String(m.text);
         if (!last) last = t;
