@@ -1589,7 +1589,8 @@
               var temp = step.agent === 'assay' ? 0.2 : (step.agent === 'compass' ? 0.3 : 0.75);
               return chatStep(cfg, [
                 { role: 'system', content: identityFor(step.agent) + '\n' + SYSTEM[step.agent] },
-                { role: 'user', content: ctx + '\n\nTERA KAAM AB: ' + step.goal }
+                { role: 'user', content: ctx + '\n\nTERA KAAM AB: ' + step.goal
+              + '\n\nKoi sawaal mat poochho. Jo cheez nahi di gayi hai, usme sabse obvious cheez maan lo aur kaam pura karo. Sawal sirf tab jab kaam bilkul shuru hi na ho sake, aur wo bhi kaam se pehle - kaam ke beech me kabhi nahi.' }
               ], {
                 temperature: temp,
                 maxTokens: step.agent === 'quill' ? 1400 : 700,
@@ -3087,9 +3088,15 @@
   }
 
   /* limit fallback: what he sees when a provider's limit hits */
+  var lastShiftText = '', lastShiftTextAt = 0;
   function shiftLine(text) {
     var talk = $('talk');
     if (!talk) return;
+    /* the same line four times in one reply (his screenshot, 26 Dec): whatever calls it,
+       one identical sentence is not printed twice inside half a minute */
+    var nowS = Date.now();
+    if (text === lastShiftText && nowS - lastShiftTextAt < 30000) return;
+    lastShiftText = text; lastShiftTextAt = nowS;
     var d = document.createElement('div');
     d.className = 'shiftnote';
     d.textContent = text;
@@ -5798,7 +5805,8 @@
          kuch aur?" (driven 26 Dec). Say which language THIS message is in, in one line. */
       var sys = identityFor(whoId) + ' ' + langLineFor(job) + ' He is talking to you directly. Answer in one or two short sentences. No preamble, no lists, no mention of steps, plans, workers or checking. '
         + (STATUS_AGENTS[whoId] ? ' ' + statusFacts(statusCache.data) : '')
-        + (hist ? (' This is the thread so far, oldest first. Use it: never ask again for something he already said here, and when he told you to choose, choose.\n' + hist) : '')
+        + (hist ? (' This is the thread so far, oldest first. Use it: never ask again for something he already said here, and when he told you to choose, choose.'
+            + ' The thread already has messages: do NOT greet him, do NOT introduce yourself, and do NOT ask what he needs. Answer his last message directly.\n' + hist) : '')
         + (window.GuildMemory ? ('\n' + window.GuildMemory.digest(whoId ? deskWho() : '')) : '')
         + (window.GuildMemory ? ('\n' + window.GuildMemory.recall(job)) : '');
       var wantLib = STATUS_AGENTS[whoId] && videoAsk(job);
@@ -5811,7 +5819,17 @@
           temperature: 0.7, maxTokens: 240,
           onRetry: function (sec) { status(PROVIDERS[p].label + ' limit: waiting ' + sec + 's…', 'work'); }
         });
-      }).then(function (t) { sayAnswer(trim(String(t || '').trim(), 900)); });
+      }).then(function (t) {
+        var reply = String(t || '').trim();
+        /* "Can you edit" was answered with "Hey Diviksh! What can I help you with today?"
+           (his screenshot, 26 Dec 3:35pm): the model greeted instead of answering, even
+           with the thread in front of it. With history, a greeting opener is dropped. */
+        if (hist) {
+          reply = reply.replace(/^(?:hey|hi|hello|yo|namaste|namaskar|hii+)\b[^.!?\n]*[.!?]?\s*/i, '');
+          if (!reply) reply = String(t || '').trim();
+        }
+        sayAnswer(trim(reply, 900));
+      });
     }
 
     /* What counts as asking for the work itself: a deliverable named, or a verb that
@@ -5908,7 +5926,9 @@
         var card = document.querySelector('.card[data-agent="quill"]');
         if (card) { card.classList.remove('working'); card.classList.add('done'); }
         status(ev.clean ? 'fixed now' : 'something is still off', 'done');
-        addMsg({ who: 'guild', label: who, text: ev.text });
+        /* the checker's review is the app's own QC, not something he asked to read:
+           it printed a numbered list of spelling/format complaints into his thread
+           (his screenshot, 26 Dec 3:35pm). The answer he gets is the draft below it. */
       } else if (ev.type === 'error') {
         addMsg({ who: 'guild', label: 'Guild', text: 'Stopped: ' + plainWhy(ev.message), err: true }); deskState('failed');
       }
@@ -5953,28 +5973,7 @@
     document.body.classList.remove('sheet-open');
   }
 
-  /* a lock he can use on purpose: forgets the device key, so the passcode is
-     needed again next time the app opens */
-  (function lockRow() {
-    function add() {
-      var body = document.querySelector('#sheet .sheet-body') || document.getElementById('sheet');
-      if (!body || document.getElementById('lockNow')) return;
-      var row = document.createElement('div');
-      row.className = 'khint';
-      row.style.marginTop = '14px';
-      var b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn ghost wide'; b.id = 'lockNow';
-      b.textContent = 'Lock now';
-      b.addEventListener('click', function () {
-        if (window.GuildVault && window.GuildVault.lock) window.GuildVault.lock();
-        else toast('The lock did not load');
-      });
-      row.appendChild(b);
-      body.appendChild(row);
-    }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add);
-    else add();
-  })();
+  /* the Lock now row is gone with the passcode: locking would leave no way back in. */
 
   var showAllProviders = false;
   setTimeout(updateOnDot, 1200);
@@ -6516,7 +6515,8 @@
   }
 
   function boot() {
-    if (!unlockedAlready()) { showGate(); return; }
+    /* the gate and the passcode are gone: the app opens straight into the desk
+       (Diviksh's call, 26 Dec). The vault unlocks itself on this device. */
     /* the composer is wired first, before anything else can throw: a dead send
        button is the worst failure this app has */
     var job0 = $('job');
