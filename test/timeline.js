@@ -587,6 +587,9 @@
           else if (tr.kind === 'audio') paintWave(node, b);
         }
       });
+      /* an empty layer is not shown: CapCut lists only the lanes that hold something,
+         and six empty rows made the panel look broken (main, 26 Dec 12:05pm) */
+      row.hidden = !blocks.length;
       /* no "+" inside an empty lane: clips come from the bin now, and a lone dashed
          square on every empty row read like a broken control (26 Dec 12:00pm) */
     });
