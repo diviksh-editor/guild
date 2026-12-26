@@ -474,3 +474,6 @@ body.selmode .selbox.on::after {
 
 /* the voiceover control shows it is working, and cannot be pressed twice */
 body.vo-running .vbtn, body.vo-running [data-vo] { opacity: 0.55; pointer-events: none; }
+
+/* the provider that answered, under the reply (26 Dec 11:39am) */
+.via{margin:6px 2px 0;font-size:10.5px;line-height:1.2;color:#8a8378;letter-spacing:.02em}
