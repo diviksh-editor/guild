@@ -6016,28 +6016,7 @@
     document.body.classList.remove('sheet-open');
   }
 
-  /* a lock he can use on purpose: forgets the device key, so the passcode is
-     needed again next time the app opens */
-  (function lockRow() {
-    function add() {
-      var body = document.querySelector('#sheet .sheet-body') || document.getElementById('sheet');
-      if (!body || document.getElementById('lockNow')) return;
-      var row = document.createElement('div');
-      row.className = 'khint';
-      row.style.marginTop = '14px';
-      var b = document.createElement('button');
-      b.type = 'button'; b.className = 'btn ghost wide'; b.id = 'lockNow';
-      b.textContent = 'Lock now';
-      b.addEventListener('click', function () {
-        if (window.GuildVault && window.GuildVault.lock) window.GuildVault.lock();
-        else toast('The lock did not load');
-      });
-      row.appendChild(b);
-      body.appendChild(row);
-    }
-    if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', add);
-    else add();
-  })();
+  /* the Lock now row is gone with the passcode: locking would leave no way back in. */
 
   var showAllProviders = false;
   setTimeout(updateOnDot, 1200);
@@ -6579,7 +6558,8 @@
   }
 
   function boot() {
-    if (!unlockedAlready()) { showGate(); return; }
+    /* the gate and the passcode are gone: the app opens straight into the desk
+       (Diviksh's call, 26 Dec). The vault unlocks itself on this device. */
     /* the composer is wired first, before anything else can throw: a dead send
        button is the worst failure this app has */
     var job0 = $('job');
