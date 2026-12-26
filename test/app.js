@@ -581,8 +581,14 @@
   function detectLangOf(text) {
     var t = String(text || '');
     if (/[\u0900-\u097F]/.test(t)) return 'hindi';
-    var roman = /\b(kya|hai|haan|nahi|nahin|kaise|kaisa|kyun|kyu|karo|kar|karna|mera|meri|mujhe|tum|aap|yaar|bhai|acha|accha|theek|thik|bahut|bohot|kitna|kitne|kaun|kahan|abhi|kal|aaj|bata|batao|chahiye|hoga|hogi|kuch|sab|par|mein|me)\b/i;
-    if (roman.test(t)) return 'hinglish';
+    /* A word that is Hinglish on its own: one of these is enough. */
+    var strong = /\b(kya|hai|haan|nahi|nahin|kaise|kaisa|kyun|kyu|karo|karna|mera|meri|mujhe|tum|aap|yaar|bhai|acha|accha|theek|thik|bahut|bohot|kitna|kitne|kaun|kahan|abhi|kal|aaj|batao|bata|chahiye|hoga|hogi|banao|bana|likho|likh|chuno|de|do)\b/i;
+    if (strong.test(t)) return 'hinglish';
+    /* Words that are also ordinary English: "for me" made an English message read as
+       Hinglish, so his English question got a Hinglish answer (driven 26 Dec). Two of
+       them together are needed. */
+    var weak = t.match(/\b(me|par|kuch|sab|mein|ho|ka|ki|ke|se|to|bhi|na|hi|ek|yeh|woh|jo|tha|thi|the)\b/gi) || [];
+    if (weak.length >= 2) return 'hinglish';
     return 'english';
   }
   var LANG_NAMES = ['Hindi','Marathi','Tamil','Telugu','Bengali','Gujarati','Punjabi','Kannada','Malayalam','Urdu','English','Chinese','Japanese','Korean','Spanish','French','German','Portuguese','Russian','Arabic','Indonesian','Nepali'];
