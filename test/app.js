@@ -5017,6 +5017,14 @@
       var rest = String(chg[1] || '').replace(/\b(actually|instead|but|please|about|on|regarding|for|make it|banao|banau)\b/gi, ' ')
         .replace(/\s+/g, ' ').trim();
       var ack = /^(thanks|thank you|ok|okay|thik|theek|fine|later|not now|abhi nahi|abhi|now)$/i.test(rest);
+      if (rest && ack) {
+        /* "no thanks", "no, not now": a refusal with nothing behind it */
+        addMsg({
+          who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
+          text: 'Okay - nothing is running. Tell me what to make when you are ready.'
+        });
+        return { handled: true };
+      }
       if (rest && !ack && rest.split(/\s+/).length <= 6) {
         addMsg({
           who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
