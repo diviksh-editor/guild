@@ -1371,3 +1371,45 @@ body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-ev
   .edark .tltag{flex:0 0 76px;font-size:8.5px}
   .edark .tlblk{height:22px}
 }
+
+/* ================= CapCut MOBILE (he opens it on a phone) =================
+   Reference: a real CapCut mobile editor capture - preview edge to edge, a row of small
+   controls under it (fit / play / undo), a timecode row, filmstrip clips with white trim
+   handles, yellow caption bars with the words inside, a white playhead, and an icon
+   toolbar with labels at the bottom. No track-name column on a phone. */
+@media (max-width:899px){
+  .edark .edtop{height:52px;padding:0 10px;background:#000}
+  .edark .edtitle{font:600 12px/1.2 Inter,sans-serif;color:#f2f2f4}
+  .edark .edexp{background:var(--edacc);color:#04201d;font:600 12px/1 Inter,sans-serif;padding:8px 14px;border-radius:4px}
+  .edark .edmain{padding:0;align-items:flex-start}
+  .edark .tlprev{gap:0;justify-content:flex-start}
+  .edark .tlframe{max-width:100vw;width:auto;height:min(46vh,400px);border:0;border-radius:0;background:#000}
+  .edark .tlbar{width:100%;justify-content:space-between;padding:6px 14px 2px;background:#0b0b0d}
+  .edark .tlplay{width:26px;height:26px;border:0;background:transparent;color:#fff;font-size:14px}
+  .edark .tlstep{width:26px;color:#cfcfd6}
+  .edark .tltime{order:-1;font:500 10.5px/1 Inter,sans-serif;color:#cfcfd6}
+  .edark .edratio{font:500 10px/1 Inter,sans-serif;border:0;color:#8a8a93;padding:0}
+
+  .edark .edtlbar{padding:5px 8px;background:#141416;border-top:0}
+  .edark .edtlbtn{background:transparent;border:0;color:#d6d6dc;font:500 11px/1 Inter,sans-serif;padding:6px 8px}
+  .edark .edtlbtn.on{background:transparent;color:var(--edacc)}
+  .edark #tlZoomR{max-width:96px}
+
+  .edark .tlstage{height:32vh}
+  .edark .tltag{display:none}
+  .edark .tltrack{border-bottom:1px solid #1e1e23}
+  .edark .tllane{min-height:26px}
+  .edark .tlruler{height:18px;background:#0f0f11}
+  .edark .tlruler b{font-size:8px;color:#8a8a93}
+  .edark .tlblk{height:22px;top:2px;border-radius:3px;background:#2a2a30;border:1px solid #3a3a42;color:#f0f0f3;font:600 9.5px/1 Inter,sans-serif}
+  .edark .tlblk.cap{background:#f0c020;border-color:#f5cf4a;color:#241d00}
+  .edark .tlblk.audio{background:#2b5a3c;border-color:#3a7350}
+  .edark .tlblk.pick{outline:2px solid #fff;outline-offset:0}
+  .edark .tlhead{background:#fff}
+  .edark .tlhead::after{background:#fff;left:-6px;width:13px;height:10px;border-radius:0 0 2px 2px}
+
+  .edark .tltools{padding:8px 4px calc(8px + env(safe-area-inset-bottom));background:#0b0b0d;border-top:1px solid #1e1e23}
+  .edark .edtool{color:#e6e6ea;font:500 9.5px/1 Inter,sans-serif;gap:5px}
+  .edark .edti{font-size:17px}
+  .edark .ednote{display:none}
+}
