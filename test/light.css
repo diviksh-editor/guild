@@ -1436,3 +1436,11 @@ html.ed-open #edBody, body.ed-open #edBody{position:fixed;inset:0;z-index:60;bac
   .edark #tlTime{order:0;margin-right:auto}
   .edark .tlfit{order:-1}
 }
+
+/* the timecode is one token: it wrapped onto two lines in the timeline bar */
+.edark #tlTime{white-space:nowrap;flex:0 0 auto;font-variant-numeric:tabular-nums}
+@media (max-width:899px){
+  .edark .edtlbar{gap:4px}
+  .edark #tlZoomR{max-width:72px;min-width:52px}
+  .edark .edtlbtn{padding:5px 6px;font-size:10.5px}
+}
