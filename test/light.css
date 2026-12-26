@@ -1168,7 +1168,7 @@ body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-ev
 .edark .tlzoomrow{display:flex;align-items:center;gap:8px;width:min(320px,78vw)}
 .edark .tlzlbl{font:600 10px/1 Inter,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--eddim)}
 .edark #tlZoomR{flex:1;accent-color:var(--edacc);height:18px}
-.edark .tlstage{flex:0 0 auto;height:32vh;min-height:180px;position:relative;background:#0e0e13;border-top:1px solid var(--edline);overflow:hidden}
+.edark .tlstage{flex:0 0 auto;height:27vh;min-height:170px;position:relative;background:#0e0e13;border-top:1px solid var(--edline);overflow:hidden}
 .edark .tlscroll{height:100%;overflow-x:auto;overflow-y:hidden}
 .edark .tlscroll::-webkit-scrollbar{height:0}
 .edark .tltrack{border-bottom:1px solid var(--edline);background:transparent}
@@ -1181,8 +1181,8 @@ body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-ev
 .edark .tlblk.on{box-shadow:0 0 0 1px var(--edacc) inset}
 .edark .tlblk.pick{outline:2px solid var(--edacc);outline-offset:1px}
 .edark .tlhead{background:var(--edacc)}
-.edark .tltools{flex:0 0 auto;display:flex;align-items:stretch;gap:2px;padding:6px 6px 8px;background:var(--edpanel);border-top:1px solid var(--edline);overflow-x:auto}
-.edark .edtool{flex:1 1 0;min-width:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;background:transparent;color:var(--edink);font:600 10.5px/1 Inter,sans-serif;padding:7px 2px;border-radius:10px;cursor:pointer}
+.edark .tltools{flex:0 0 auto;display:flex;align-items:stretch;gap:2px;padding:4px 6px 6px;background:var(--edpanel);border-top:1px solid var(--edline);overflow-x:auto}
+.edark .edtool{flex:1 1 0;min-width:58px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;color:var(--edink);font:600 10.5px/1 Inter,sans-serif;padding:5px 2px;border-radius:10px;cursor:pointer}
 .edark .edtool:active{background:#1d1d26}
 .edark .edti{font:400 17px/1 Inter,sans-serif;color:#fff}
 .edark .ednote{flex:0 0 auto;margin:0;padding:0 12px 8px;font:400 10.5px/1.35 Inter,sans-serif;color:var(--eddim);background:var(--edpanel);text-align:center}
