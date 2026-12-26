@@ -892,12 +892,17 @@
   /* A long prompt in the query string of the plain route comes back 404: the
      URL is too long for it. The OpenAI-shaped route takes the same prompt in a
      POST body, so that is the one to use when the text is more than a line. */
-  function pllPost(messages, model) {
+  function pllPost(messages, model, opts) {
     var msgs = messages.map(function (x) { return { role: x.role, content: String(x.content || '') }; });
+    /* Without max_tokens this route stops after a couple of words: measured 26 Dec, the
+       reply body said completion_tokens 2 and 8 ("Script", "Ready to script this. Start?")
+       for a 1600-token prompt, so every job died on an answer that was one word long.
+       With max_tokens 300 the same route gave 53 tokens of real text. */
+    var cap = (opts && opts.maxTokens) ? Math.max(60, Math.min(1600, opts.maxTokens | 0)) : 700;
     return fetch('https://text.pollinations.ai/openai', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ model: model || 'openai', messages: msgs })
+      body: JSON.stringify({ model: model || 'openai', messages: msgs, max_tokens: cap })
     }).then(function (r) {
       return r.text().then(function (t) {
         /* keep the body: it is where the route says why, e.g. "100 replies a day per
@@ -918,11 +923,11 @@
       /* the same free service, its OpenAI-shaped route: a separate queue from
          the plain one, so a 402 on one does not stop the app */
       var msgsO = messages.map(function (x) { return { role: x.role, content: x.content }; });
-      return pllPost(msgsO, 'openai-fast').catch(function () { return pllPost(msgsO, 'openai'); });
+      return pllPost(msgsO, 'openai-fast', opts).catch(function () { return pllPost(msgsO, 'openai', opts); });
     }
     if (cfg.id === 'pollinations') {
       var mergedP = messages.map(function (x) { return (x.role === 'system' ? 'INSTRUCTIONS: ' : '') + x.content; }).join('\n\n');
-      return pllPost(messages, 'openai').catch(function (eP) {
+      return pllPost(messages, 'openai', opts).catch(function (eP) {
         if (mergedP.length > 900) throw eP;
         return fetch('https://text.pollinations.ai/' + encodeURIComponent(mergedP.slice(0, 900)) + '?model=openai')
         .then(function (g) {
