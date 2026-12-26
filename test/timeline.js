@@ -342,6 +342,9 @@
 
     /* ---------- zone 4: the inspector, top right ---------- */
     var side = el('aside', 'edinsp');
+    /* on a phone the inspector is a bottom sheet: it stays out of the way until a
+       block is selected, then it opens over the timeline */
+    side.dataset.empty = '1';
     var sh = el('div', 'edinsp-h', 'Inspector');
     side.appendChild(sh);
     var selBox = el('div', 'tlsel');
@@ -722,6 +725,8 @@
     if (!b) return;
     var proj = $('edProj');
     if (proj) proj.hidden = true;
+    var ins = document.querySelector('.edark .edinsp');
+    if (ins) ins.dataset.empty = '0';
     var tr = TRACKS.filter(function (x) { return x.id === trackId; })[0] || { label: trackId, kind: 'clip' };
     box.innerHTML = '';
     box.hidden = false;
@@ -1066,8 +1071,8 @@
     if (list.length <= keep) { if (window.GuildToast) window.GuildToast('That is the only block on this layer'); return; }
     tr.blocks = list.filter(function (b) { return b.id !== sel.id; });
     sel = null;
-    var sheet = $('tlSheet');
-    if (sheet) sheet.hidden = true;
+    var ins = document.querySelector('.edark .edinsp');
+    if (ins) ins.dataset.empty = '1';
     persist(); layout(); draw();
   }
 
