@@ -5712,7 +5712,9 @@
         } else if (ev.type === 'error') {
           quietOff();
           dropTyping();
-          answerShown = true;
+          /* NOT answerShown = true here: when the PLAN call itself fails the run's promise
+             rejects before the summary below can print, and the outer catch is gated on this
+             flag - so the thread went silent (fixed and driven on the test page, 26 Dec). */
           /* when a step already failed, the one summary line at the end says it with the
              step's name; a second generic "Stopped:" line on top of it is noise */
           /* the reason is kept, not printed: the step summary at the end names the steps
@@ -5860,7 +5862,9 @@
       status('stuck', 'done');
       if (!answerShown) {
         answerShown = true;
-        addMsg({ who: 'guild', label: who, text: 'Stopped: ' + plainWhy((e && e.message) || String(e)), err: true }); deskState('failed');
+        /* the thread's own language, same as the summary line above */
+        var caughtWhy = plainWhy((e && e.message) || String(e));
+        addMsg({ who: 'guild', label: who, text: say('Ruk gaya: ', 'Stopped: ') + (replyLang() === 'en' ? caughtWhy : hiWhy(caughtWhy)), err: true }); deskState('failed');
         saveThreads();
       }
     });
