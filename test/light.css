@@ -1159,7 +1159,8 @@ body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-ev
 .edark .edexp{flex:0 0 auto;border:0;border-radius:999px;background:#fff;color:#111;font:600 13px/1 Inter,sans-serif;padding:9px 16px;cursor:pointer}
 .edark .edmain{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;padding:10px 10px 4px}
 .edark .tlprev{display:flex;flex-direction:column;align-items:center;gap:10px;width:100%;height:100%;justify-content:center}
-.edark .tlframe{height:min(46vh,420px);aspect-ratio:var(--edaspect,9/16);width:auto;max-width:92vw;border-radius:12px;background:linear-gradient(160deg,#23232c,#101014);overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.55)}
+.edark .tlprev>.tlframe{flex:1 1 auto;min-height:0}
+.edark .tlframe{height:100%;max-height:min(62vh,560px);aspect-ratio:var(--edaspect,9/16);width:auto;max-width:92vw;border-radius:12px;background:linear-gradient(160deg,#23232c,#101014);overflow:hidden;box-shadow:0 18px 40px rgba(0,0,0,.55)}
 .edark .tlbar{display:flex;align-items:center;gap:16px;padding:0}
 .edark .tlplay{width:40px;height:40px;border-radius:50%;border:0;background:#fff;color:#111;font:600 15px/1 Inter,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center}
 .edark .tlstep{width:30px;height:30px;border:0;background:transparent;color:var(--eddim);font:400 18px/1 Inter,sans-serif;cursor:pointer}
