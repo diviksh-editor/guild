@@ -149,7 +149,9 @@
     var tr = emptyTracks();
     tr.video.blocks = [{ id: uid('v'), start: 0, dur: dur, label: 'Cut', src: '' }];
     tr.caption.blocks = caps;
-    if (p.music_gain_db != null || (p.music && p.music.on)) tr.music.blocks = [{ id: uid('m'), start: 0, dur: dur, label: 'Bed', src: '' }];
+    /* a music block with no file is a block that cannot sound: it is only added when
+       there is a real track behind it (driven on the served page, 26 Dec 11:43am) */
+    if (p.music && p.music.src) tr.music.blocks = [{ id: uid('m'), start: 0, dur: dur, label: p.music.name || 'Music', src: p.music.src }];
     if (p.image && p.image.data) tr.image.blocks = [{ id: uid('i'), start: 0, dur: dur, label: p.image.name || 'Image', src: p.image.data }];
 
     var st = { key: key, dur: dur, pps: 0, tracks: tr, capStyle: 's1', colors: { text: '#FFFFFF', hi: '#FFD400' } };
@@ -158,8 +160,72 @@
   }
 
   /* ---------- screen ---------- */
+  /* ---------- screen ----------
+     Redesigned (main, 26 Dec 11:45am, his "koi professional editor app jaisa nahi lag
+     raha"): a dark shell that uses the whole screen - top bar, a big centred 9:16
+     preview, a transport with frame step, a zoom slider, the timeline across the
+     bottom, tools in a row, and an inspector on the side that shows only what is
+     selected. On a phone the same pieces stack instead of shrinking. */
+  function doExport() {
+    if (!window.GuildRender) { if (window.GuildToast) window.GuildToast('Export is not loaded'); return; }
+    var hasMedia = false;
+    try {
+      var vt = (state && state.tracks && state.tracks.video && state.tracks.video.blocks) || [];
+      var it = (state && state.tracks && state.tracks.image && state.tracks.image.blocks) || [];
+      var ct = (state && state.tracks && state.tracks.caption && state.tracks.caption.blocks) || [];
+      hasMedia = (vt.length + it.length + ct.length) > 0;
+    } catch (e) { hasMedia = false; }
+    if (!hasMedia) { if (window.GuildToast) window.GuildToast('The timeline is empty - add a video or an image first'); return; }
+    try {
+      var job = (window.GuildTimelineJob ? window.GuildTimelineJob() : {});
+      var h = Number(state.outH) || 1080;
+      job.size = [Math.round(h * 9 / 16), h];
+      window.GuildRender.open({ job: job, tracks: state.tracks, preset: preset(), duration: state.dur });
+    } catch (e) {
+      if (window.GuildToast) window.GuildToast('Export did not open: ' + String((e && e.message) || e).slice(0, 60));
+      if (window.GuildDbg) window.GuildDbg('export open: ' + String((e && e.message) || e).slice(0, 120));
+    }
+  }
+
+  /* the caption size follows the preview's real width, so the same line looks the
+     same whether the preview is 220px on a phone or 380px on a desktop */
+  function syncPreview() {
+    var f = document.querySelector('.tlframe');
+    var cap = $('tlCap');
+    if (!f || !cap) return;
+    var pc = ((preset() || {}).cap) || (prof().captions) || { size: 64 };
+    var w = f.clientWidth || 220;
+    /* CapCut's caption is big and heavy against the frame width, not a small subtitle
+       (main, 26 Dec 12:47pm) */
+    cap.style.fontSize = Math.max(10, Math.round((pc.size || 64) / 1080 * w * 1.1)) + 'px';
+    cap.style.fontWeight = '800';
+    cap.style.letterSpacing = '-0.01em';
+  }
+
+  /* The app's own editor panel paints into #edBody, and it repaints after we do - which
+     wiped the whole timeline (the editor opened and showed the old panel; found 26 Dec
+     12:18pm). The editor now mounts into its own full-screen host on <body>, so nothing
+     the app repaints can take it away. */
+  function edHost() {
+    var h = document.getElementById('guildEdHost');
+    if (!h) {
+      h = document.createElement('div');
+      h.id = 'guildEdHost';
+      document.body.appendChild(h);
+    }
+    h.style.display = 'block';
+    return h;
+  }
+  function closeEd() {
+    var h = document.getElementById('guildEdHost');
+    if (h) h.style.display = 'none';
+    var b = document.getElementById('edBack') || document.querySelector('#editScreen .back, .edhead .back');
+    if (b) b.click();
+  }
+  window.GuildEdClose = closeEd;
+
   function paint() {
-    var wrap = $('edBody');
+    var wrap = edHost();
     if (!wrap) return;
     wrap.innerHTML = '';
     nodes = {}; capSig = '';
@@ -168,19 +234,160 @@
     var caps = p.captions || { size: 64, color: '#FFFFFF', box: true, position: 'bottom', upper: false };
     var aspect = p.size || [1080, 1920];
 
-    var box = el('div', 'tlwrap');
+    /* an audio layer with no file behind it cannot sound, so it is not shown */
+    ['music', 'voice'].forEach(function (k) {
+      try { state.tracks[k].blocks = (state.tracks[k].blocks || []).filter(function (b) { return !!b.src; }); } catch (e) {}
+    });
+
+    var box = el('div', 'tlwrap edark');
+    box.style.setProperty('--edaspect', String(aspect[0]) + '/' + String(aspect[1]));
     var au = document.createElement('audio');
     au.id = 'tlAudio';
     au.preload = 'auto';
     au.style.display = 'none';
     box.appendChild(au);
 
-    /* preview */
+    /* ---------- zone 1: the top bar ----------
+       CapCut mobile: close and search on the left, the export quality and a teal Export on
+       the right. Every one of them does something. */
+    var top = el('div', 'edtop');
+    var back = el('button', 'edback', '\u2715');
+    back.type = 'button';
+    back.setAttribute('aria-label', 'Close the editor');
+    back.addEventListener('click', closeEd);
+    var srch = el('button', 'edsearch', '\u2315');
+    srch.type = 'button';
+    srch.setAttribute('aria-label', 'Search the bin');
+    var proj = '';
+    try { proj = String((state.tracks.caption.blocks[0] || {}).text || window.GuildLastJob || ''); } catch (eP) { proj = String(window.GuildLastJob || ''); }
+    proj = proj.replace(/\s+/g, ' ').trim();
+    if (proj.length > 34) proj = proj.slice(0, 33) + '\u2026';
+    var title = el('div', 'edtitle', proj || 'Untitled cut');
+    /* the quality the file is exported at: the renderer reads job.size, so this is real */
+    var qual = document.createElement('select');
+    qual.id = 'edQual';
+    qual.className = 'edqual';
+    qual.setAttribute('aria-label', 'Export quality');
+    [['1080', '1080p'], ['720', '720p']].forEach(function (o) {
+      var op = document.createElement('option');
+      op.value = o[0]; op.textContent = o[1];
+      qual.appendChild(op);
+    });
+    qual.addEventListener('change', function () { state.outH = Number(qual.value) || 1080; persist(); });
+    var expTop = el('button', 'edexp', 'Export');
+    expTop.type = 'button';
+    expTop.addEventListener('click', doExport);
+    top.appendChild(back); top.appendChild(srch); top.appendChild(title); top.appendChild(qual); top.appendChild(expTop);
+    box.appendChild(top);
+    srch.addEventListener('click', function () {
+      var f = document.getElementById('edBinSearch');
+      if (!f) return;
+      f.hidden = !f.hidden;
+      if (!f.hidden) f.focus();
+    });
+
+    /* ---------- zone 2: the bin, top left ---------- */
+    var bin = el('div', 'edbin');
+    var tabs = el('div', 'edtabs');
+    var binBody = el('div', 'edbinbody');
+    var TABS = [
+      { id: 'media', label: 'Media' },
+      { id: 'audio', label: 'Audio' },
+      { id: 'text', label: 'Text' }
+    ];
+    function renderBin(which) {
+      binBody.innerHTML = '';
+      var add = el('div', 'edbinrow');
+      function addBtn(label, track) {
+        var b = el('button', 'edbinadd', '+ ' + label);
+        b.type = 'button';
+        b.addEventListener('click', function () {
+          addBlock(track);
+          layout(); draw(); renderBin(which);
+        });
+        add.appendChild(b);
+      }
+      if (which === 'media') { addBtn('Video', 'video'); addBtn('Image', 'image'); addBtn('PNG', 'png'); }
+      else if (which === 'audio') { addBtn('Voice', 'voice'); addBtn('Music', 'music'); }
+      else { addBtn('Caption', 'caption'); }
+      binBody.appendChild(add);
+      var list = el('div', 'edbinlist');
+      var tracks = which === 'media' ? ['video', 'image', 'png'] : (which === 'audio' ? ['voice', 'music'] : ['caption']);
+      tracks.forEach(function (tk) {
+        (state.tracks[tk].blocks || []).forEach(function (b) {
+          var row = el('button', 'edbinitem' + (sel && sel.id === b.id ? ' on' : ''));
+          row.type = 'button';
+          var nm = (tk === 'caption' ? (b.text || 'line') : (b.label || tk));
+          row.textContent = nm.length > 26 ? nm.slice(0, 25) + '\u2026' : nm;
+          row.addEventListener('click', function () { pick(tk, b.id); seekTo(b.start); });
+          list.appendChild(row);
+        });
+      });
+      if (!list.children.length) list.appendChild(el('p', 'edbinempty', 'Nothing here yet.'));
+      binBody.appendChild(list);
+    }
+    TABS.forEach(function (tb, i) {
+      var t2 = el('button', 'edtab' + (i === 0 ? ' on' : ''), tb.label);
+      t2.type = 'button';
+      t2.dataset.tab = tb.id;
+      t2.addEventListener('click', function () {
+        [].forEach.call(tabs.children, function (c) { c.classList.remove('on'); });
+        t2.classList.add('on');
+        renderBin(tb.id);
+      });
+      tabs.appendChild(t2);
+    });
+    /* CapCut's web editor has a far-left icon rail beside the panel; the four zones
+       read as five with it, and the panel switches section from there (26 Dec,
+       desktop pass). Phone keeps the tabs inside the panel - no room for a rail. */
+    var rail = el('div', 'edrail');
+    [['\u25A6', 'Media', 'media'], ['\u266A', 'Audio', 'audio'], ['T', 'Text', 'text'],
+     ['\u2261', 'Captions', 'cap'], ['\u270E', 'Effects', 'fx']].forEach(function (r, ri) {
+      var rb = el('button', 'edrailbtn' + (ri === 0 ? ' on' : ''));
+      rb.type = 'button';
+      var ri2 = el('i', '', r[0]);
+      var rl = el('span', '', r[1]);
+      rb.appendChild(ri2); rb.appendChild(rl);
+      rb.addEventListener('click', function () {
+        [].forEach.call(rail.children, function (c) { c.classList.remove('on'); });
+        rb.classList.add('on');
+        if (r[2] === 'cap' || r[2] === 'fx') { openPicker(); return; }
+        var tb2 = tabs.querySelector('.edtab[data-tab="' + r[2] + '"]');
+        if (tb2) tb2.click();
+      });
+      rail.appendChild(rb);
+    });
+    box.appendChild(rail);
+    var binSearch = document.createElement('input');
+    binSearch.type = 'text';
+    binSearch.id = 'edBinSearch';
+    binSearch.className = 'edbinsearch';
+    binSearch.placeholder = 'Search this project';
+    binSearch.hidden = true;
+    binSearch.addEventListener('input', function () {
+      var q = binSearch.value.toLowerCase();
+      [].forEach.call(binBody.querySelectorAll('.edbinitem'), function (row) {
+        row.style.display = (!q || row.textContent.toLowerCase().indexOf(q) >= 0) ? '' : 'none';
+      });
+    });
+    bin.appendChild(tabs);
+    bin.appendChild(binSearch);
+    bin.appendChild(binBody);
+    box.appendChild(bin);
+
+    /* ---------- zone 3: the player, top centre ---------- */
+    var main = el('div', 'edmain');
     var prev = el('div', 'tlprev');
     var frame = el('div', 'tlframe');
-    var pw = 116, ph = Math.round(pw * aspect[1] / aspect[0]);
-    frame.style.width = pw + 'px';
-    frame.style.height = ph + 'px';
+    /* the frame shows the actual footage at the playhead: without it the preview was a
+       black card and the editor did not read as a video editor at all (main, 26 Dec 12:44pm) */
+    var vidEl = document.createElement('video');
+    vidEl.id = 'tlVid';
+    vidEl.className = 'tlvid';
+    vidEl.muted = true;
+    vidEl.playsInline = true;
+    vidEl.preload = 'auto';
+    frame.appendChild(vidEl);
     var ov = el('div', 'tlov');
     ov.id = 'tlOv';
     frame.appendChild(ov);
@@ -189,41 +396,155 @@
     var pr0 = preset();
     var lk = (pr0 && pr0.look) || {};
     var pc = (pr0 && pr0.cap) || caps;
-    var fs = Math.max(9, Math.round((pc.size || 64) / 1080 * pw * 1.9));
-    capEl.style.fontSize = fs + 'px';
     capEl.style.color = pc.color || '#fff';
     capEl.style.fontFamily = lk.font || 'Inter, sans-serif';
     capEl.style.fontWeight = lk.weight || 700;
     capEl.style.fontStyle = lk.italic ? 'italic' : 'normal';
-    capEl.style.textShadow = [lk.glow && lk.glow !== 'none' ? lk.glow : '', lk.shadow && lk.shadow !== 'none' ? lk.shadow : ''].filter(Boolean).join(', ') || 'none';
+    capEl.style.textShadow = '0 2px 10px rgba(0,0,0,.65), 0 1px 2px rgba(0,0,0,.85)';
+    capEl.style.fontWeight = '800';
     capEl.style.textTransform = pc.upper ? 'uppercase' : 'none';
     capEl.style.background = pc.box ? '#000' : 'transparent';
     capEl.style.padding = pc.box ? '3px 5px' : '0';
     if (caps.position === 'center') { capEl.style.top = '50%'; capEl.style.transform = 'translateY(-50%)'; }
     else if (caps.position === 'top') { capEl.style.top = '12%'; }
-    else { capEl.style.bottom = '14%'; }
+    else { capEl.style.bottom = '22%'; }
     frame.appendChild(capEl);
     prev.appendChild(frame);
-    box.appendChild(prev);
 
-    /* transport */
     var bar = el('div', 'tlbar');
-    var play = el('button', 'tlplay', '▶');
+    var fBack = el('button', 'tlstep', '\u2039');
+    fBack.type = 'button';
+    fBack.setAttribute('aria-label', 'One frame back');
+    fBack.addEventListener('click', function () { stop(); seekTo(t - 1 / 30); });
+    var play = el('button', 'tlplay', '\u25B6');
     play.id = 'tlPlay'; play.type = 'button';
     play.setAttribute('aria-label', 'Play');
     play.addEventListener('click', toggle);
+    var fFwd = el('button', 'tlstep', '\u203A');
+    fFwd.type = 'button';
+    fFwd.setAttribute('aria-label', 'One frame forward');
+    fFwd.addEventListener('click', function () { stop(); seekTo(t + 1 / 30); });
     var time = el('span', 'tltime', '0:00 / ' + fmt(state.dur));
     time.id = 'tlTime';
-    var zoom = el('div', 'tlzoom');
-    var zo = el('button', '', '−'); zo.type = 'button'; zo.setAttribute('aria-label', 'Zoom out');
-    zo.addEventListener('click', function () { setPps(state.pps - 12); });
-    var zi = el('button', '', '+'); zi.type = 'button'; zi.setAttribute('aria-label', 'Zoom in');
-    zi.addEventListener('click', function () { setPps(state.pps + 12); });
-    zoom.appendChild(zo); zoom.appendChild(zi);
-    bar.appendChild(play); bar.appendChild(time); bar.appendChild(zoom);
-    box.appendChild(bar);
+    var ratio = el('span', 'edratio', '9:16');
+    /* Fit and Fill are two different things, and Fit is the default: Fit shows the whole
+       frame with letterboxing and never crops the words; Fill zooms the canvas until it
+       fills the width, which does crop (main, 26 Dec 12:29pm: "fit ka matlab frame poora
+       dikhe, crop nahi"). */
+    var fitSeg = el('span', 'tlfitseg');
+    function setView(mode) {
+      var pv = document.querySelector('.edark .tlprev');
+      if (pv) pv.classList.toggle('zoom', mode === 'fill');
+      fitSeg.setAttribute('data-mode', mode);
+      syncPreview();
+    }
+    var fitBtn = el('button', 'tlfit on', 'Fit');
+    fitBtn.type = 'button';
+    fitBtn.id = 'tlFit';
+    fitBtn.addEventListener('click', function () { fitBtn.classList.add('on'); fillBtn.classList.remove('on'); setView('fit'); });
+    var fillBtn = el('button', 'tlfit', 'Fill');
+    fillBtn.type = 'button';
+    fillBtn.id = 'tlFill';
+    fillBtn.addEventListener('click', function () { fillBtn.classList.add('on'); fitBtn.classList.remove('on'); setView('fill'); });
+    fitSeg.appendChild(fitBtn); fitSeg.appendChild(fillBtn);
+    var undoBtn = el('button', 'tlstep tlundo', '\u21B6');
+    undoBtn.type = 'button';
+    undoBtn.id = 'tlUndo';
+    undoBtn.setAttribute('aria-label', 'Undo');
+    undoBtn.disabled = true;
+    undoBtn.addEventListener('click', undo);
+    var redoBtn = el('button', 'tlstep tlundo', '\u21B7');
+    redoBtn.type = 'button';
+    redoBtn.id = 'tlRedo';
+    redoBtn.setAttribute('aria-label', 'Redo');
+    redoBtn.disabled = true;
+    redoBtn.addEventListener('click', redo);
+    /* CapCut's transport row: fullscreen on the left, play in the middle, captions
+       and undo/redo on the right. Fit and Fill are a view control, not a transport
+       control, so they sit on the frame's corner (main, 26 Dec 1:00pm). */
+    var fsBtn = el('button', 'tlstep tlfs', '\u26F6');
+    fsBtn.type = 'button';
+    fsBtn.id = 'tlFs';
+    fsBtn.setAttribute('aria-label', 'Full screen');
+    fsBtn.addEventListener('click', function () {
+      try {
+        if (document.fullscreenElement) { document.exitFullscreen(); return; }
+        if (frame.requestFullscreen) frame.requestFullscreen();
+      } catch (e) { if (window.GuildToast) window.GuildToast('Full screen is not available here'); }
+    });
+    var capBtn = el('button', 'tlstep', '\u25A4');
+    capBtn.type = 'button';
+    capBtn.id = 'tlCaps';
+    capBtn.setAttribute('aria-label', 'Captions');
+    capBtn.addEventListener('click', function () { openPicker(); });
+    var barL = el('span', 'tlgrp tlgrp-l'); barL.appendChild(fsBtn);
+    var barM = el('span', 'tlgrp tlgrp-m'); barM.appendChild(fBack); barM.appendChild(play); barM.appendChild(fFwd);
+    var barR = el('span', 'tlgrp tlgrp-r'); barR.appendChild(capBtn); barR.appendChild(undoBtn); barR.appendChild(redoBtn);
+    bar.appendChild(barL); bar.appendChild(barM); bar.appendChild(barR);
+    fBack.classList.add('fb'); fFwd.classList.add('fb');
+    fitSeg.className = 'tlfitseg tlfitov';
+    frame.appendChild(fitSeg);
+    prev.appendChild(bar);
+    main.appendChild(prev);
+    box.appendChild(main);
 
-    /* timeline */
+    /* ---------- zone 4: the inspector, top right ---------- */
+    var side = el('aside', 'edinsp');
+    /* on a phone the inspector is a bottom sheet: it stays out of the way until a
+       block is selected, then it opens over the timeline */
+    side.dataset.empty = '1';
+    var sh = el('div', 'edinsp-h', 'Inspector');
+    side.appendChild(sh);
+    var selBox = el('div', 'tlsel');
+    selBox.id = 'tlSel';
+    selBox.hidden = true;
+    side.appendChild(selBox);
+    var projBox = el('div', 'edproj');
+    projBox.id = 'edProj';
+    projBox.appendChild(el('div', 'edproj-k', 'Duration'));
+    projBox.appendChild(el('div', 'edproj-v', fmt(state.dur)));
+    projBox.appendChild(el('div', 'edproj-k', 'Ratio'));
+    projBox.appendChild(el('div', 'edproj-v', '9:16'));
+    var stBtn = el('button', 'edproj-btn', 'Caption style');
+    stBtn.type = 'button';
+    stBtn.addEventListener('click', openPicker);
+    projBox.appendChild(stBtn);
+    side.appendChild(projBox);
+    box.appendChild(side);
+
+    /* ---------- zone 5: the timeline, full width, bottom ---------- */
+    var tlbar2 = el('div', 'edtlbar');
+    function tbtn(icon, label, fn, id) {
+      var b = el('button', 'edtlbtn');
+      b.type = 'button';
+      if (id) b.id = id;
+      b.textContent = icon + ' ' + label;
+      b.addEventListener('click', fn);
+      return b;
+    }
+    tlbar2.appendChild(tbtn('\u2702', 'Split', splitBlock, 'tlSplit'));
+    var snapBtn = el('button', 'edtlbtn on', '\u25A3 Snap');
+    snapBtn.type = 'button';
+    snapBtn.id = 'tlSnap';
+    snapBtn.addEventListener('click', function () {
+      state.snap = !state.snap;
+      snapBtn.classList.toggle('on', !!state.snap);
+      persist();
+    });
+    tlbar2.appendChild(snapBtn);
+    tlbar2.appendChild(tbtn('T', 'Text', function () { addBlock('caption'); openPicker(); }));
+    tlbar2.appendChild(tbtn('\u2715', 'Delete', deleteBlock, 'tlDelete'));
+    tlbar2.appendChild(time);
+    var zr = document.createElement('input');
+    zr.type = 'range';
+    zr.id = 'tlZoomR';
+    zr.min = String(MINPPS); zr.max = String(MAXPPS); zr.step = '1';
+    zr.value = String(state.pps || MINPPS);
+    zr.setAttribute('aria-label', 'Timeline zoom');
+    zr.addEventListener('input', function () { setPps(Number(zr.value)); });
+    tlbar2.appendChild(zr);
+    box.appendChild(tlbar2);
+
     var scroll = el('div', 'tlscroll');
     scroll.id = 'tlScroll';
     var inner = el('div', 'tlinner');
@@ -231,82 +552,106 @@
     var ruler = el('div', 'tlruler');
     ruler.id = 'tlRuler';
     inner.appendChild(ruler);
-
     TRACKS.forEach(function (tr) {
       var row = el('div', 'tltrack');
       row.dataset.track = tr.id;
-      var GL = { video: '\u25B6', image: '\u25A3', png: '\u25C6', line: '\u2726', caption: 'T', voice: '\u266A', music: '\u266B' };
       var tag = el('span', 'tltag');
-      tag.appendChild(el('i', 'tlgl', GL[tr.id] || '\u2022'));
-      tag.appendChild(document.createTextNode(' ' + tr.label));
+      var nm = el('i', 'tltag-n', tr.label);
+      tag.appendChild(nm);
+      var eye = el('button', 'tleye', '\u25C9');
+      eye.type = 'button';
+      eye.title = 'Hide this layer';
+      eye.setAttribute('aria-label', 'Hide ' + tr.label);
+      eye.addEventListener('click', function (ev) {
+        ev.stopPropagation();
+        var anyOn = (state.tracks[tr.id].blocks || []).some(function (b) { return !b.hidden; });
+        (state.tracks[tr.id].blocks || []).forEach(function (b) { b.hidden = anyOn; });
+        eye.classList.toggle('off', anyOn);
+        persist(); layout(); draw();
+      });
+      tag.appendChild(eye);
       row.appendChild(tag);
       var lane = el('div', 'tllane');
       lane.id = 'lane-' + tr.id;
       row.appendChild(lane);
       inner.appendChild(row);
     });
-
     var head = el('div', 'tlhead');
     head.id = 'tlHead';
-
     scroll.appendChild(inner);
     var stage = el('div', 'tlstage');
     stage.appendChild(scroll);
     stage.appendChild(head);
     box.appendChild(stage);
 
-    var selBox = el('div', 'tlsel');
-    selBox.id = 'tlSel';
-    selBox.hidden = true;
-    box.appendChild(selBox);
-
+    /* ---------- the mobile toolbar ----------
+       CapCut mobile: a round action at the left, then icon+label items. Anything that cannot
+       act is shown disabled rather than left out, so the row is never half empty. */
     var tools = el('div', 'tltools');
-    var split = el('button', '', 'Split'); split.type = 'button';
-    split.addEventListener('click', splitBlock);
-    var addc = el('button', '', 'Add caption'); addc.type = 'button';
-    addc.addEventListener('click', function () { addBlock('caption'); openPicker(); });
-    var styleBtn = el('button', '', 'Caption style'); styleBtn.type = 'button';
-    styleBtn.addEventListener('click', openPicker);
-    var job = el('button', '', 'Copy job'); job.type = 'button';
-    job.addEventListener('click', copyJob);
-    var expB = el('button', '', 'Export'); expB.type = 'button';
-    expB.addEventListener('click', function () {
-      if (!window.GuildRender) { if (window.GuildToast) window.GuildToast('Export is not loaded'); return; }
-      /* nothing to render is not an export: no video and no pictures on the
-         timeline means there is no video to make */
-      var hasMedia = false;
-      try {
-        var vt = (state && state.tracks && state.tracks.video && state.tracks.video.blocks) || [];
-        var it = (state && state.tracks && state.tracks.image && state.tracks.image.blocks) || [];
-        var ct = (state && state.tracks && state.tracks.caption && state.tracks.caption.blocks) || [];
-        /* a caption-only cut is a real video (words on a card), so it can export */
-        hasMedia = (vt.length + it.length + ct.length) > 0;
-      } catch (e) { hasMedia = false; }
-      if (!hasMedia) { if (window.GuildToast) window.GuildToast('The timeline is empty — add a video or an image first'); return; }
-      /* a button that does nothing is worse than one that says what broke */
-      try {
-        /* `job` in this scope is the Copy-job button; the project object comes from window.GuildTimelineJob */
-        window.GuildRender.open({ job: (window.GuildTimelineJob ? window.GuildTimelineJob() : {}), tracks: state.tracks, preset: preset(), duration: state.dur });
-      } catch (e) {
-        if (window.GuildToast) window.GuildToast('Export did not open: ' + String((e && e.message) || e).slice(0, 60));
-        if (window.GuildDbg) window.GuildDbg('export open: ' + String((e && e.message) || e).slice(0, 120));
-      }
+    var roundBtn = el('button', 'edround', '+');
+    roundBtn.type = 'button';
+    roundBtn.id = 'edRound';
+    roundBtn.setAttribute('aria-label', 'Add a clip');
+    roundBtn.addEventListener('click', function () {
+      var b = document.querySelector('.edark .edbin');
+      if (!b) return;
+      b.classList.toggle('open');
+      if (b.classList.contains('open')) b.style.display = 'flex';
+      else b.style.display = '';
     });
-    var headExp = document.getElementById('edExport');
-    if (headExp) headExp.onclick = function () { expB.click(); };
-    var sett = el('button', '', 'Settings'); sett.type = 'button';
-    sett.addEventListener('click', showPanel);
-    tools.appendChild(split); tools.appendChild(addc); tools.appendChild(styleBtn); tools.appendChild(expB); tools.appendChild(job); tools.appendChild(sett);
+    tools.appendChild(roundBtn);
+    function toolBtn(icon, label, fn, id, off) {
+      var b = el('button', 'edtool' + (off ? ' off' : ''));
+      b.type = 'button';
+      if (id) b.id = id;
+      if (off) { b.disabled = true; b.title = label + ' is not built yet'; }
+      var i = el('i', 'edti');
+      i.textContent = icon;
+      var l = el('span', 'edtl');
+      l.textContent = label;
+      b.appendChild(i); b.appendChild(l);
+      if (!off) b.addEventListener('click', fn);
+      return b;
+    }
+    tools.appendChild(toolBtn('T', 'Add text', function () { addBlock('caption'); openPicker(); }, 'tlTextM'));
+    tools.appendChild(toolBtn('\u2261', 'Auto captions', function () { autoCaptions(); }, 'tlAutoCap'));
+    /* Split and Delete live here, the way CapCut mobile has them: the separate
+       timeline row above the ruler is gone (main, 26 Dec 1:16pm). Stickers and Draw
+       were placeholders that did nothing, and a control that cannot act is not shown. */
+    tools.appendChild(toolBtn('\u2702', 'Split', splitBlock, 'tlSplitM'));
+    tools.appendChild(toolBtn('\u2715', 'Delete', deleteBlock, 'tlDeleteM'));
+    tools.appendChild(toolBtn('\u25A6', 'Template', openPicker, 'tlTpl'));
     box.appendChild(tools);
 
-    box.appendChild(el('p', 'ednote', 'One playhead runs every layer. Tap the timeline to scrub, tap a block to trim it. Effects are asked for in the chat with Reel.'));
+    /* Snap is a small toggle in the top bar now, not a whole row */
+    try {
+      var _top = top;   /* the top bar is not in the document yet at this point */
+      if (_top) {
+        var snapPill = el('button', 'edsnap' + (snapBtn.classList.contains('on') ? ' on' : ''), '\u25A3');
+        snapPill.type = 'button';
+        snapPill.id = 'tlSnapM';
+        snapPill.setAttribute('aria-label', 'Snap');
+        snapPill.addEventListener('click', function () {
+          snapBtn.click();
+          snapPill.classList.toggle('on', !!state.snap);
+        });
+        /* right after the search button: a small icon, not a third control that
+           squeezes Export off the bar */
+        if (_top.children.length > 2) _top.insertBefore(snapPill, _top.children[2]);
+        else _top.appendChild(snapPill);
+      }
+    } catch (eSnap) {}
+
+    box.appendChild(el('p', 'ednote', 'Tap the timeline to scrub, drag a clip to move it, drag its edge to trim. Effects are asked for in the chat with Reel.'));
 
     wrap.appendChild(box);
 
+    renderBin('media');
     if (!state.pps) setPps(Math.max(MINPPS, Math.min(MAXPPS, Math.floor((scroll.clientWidth || 350) / state.dur))), true);
     layout();
     bindScrub(scroll);
     draw();
+    syncPreview();
   }
 
   function setPps(v, quiet) {
@@ -321,13 +666,13 @@
   var stripCache = {}, waveCache = {};
 
   function paintFilmstrip(node, b) {
-    var key = 'v|' + String(b.src).slice(0, 80) + '|' + Math.round(b.dur * 10);
+    var key = 'v|' + String(b.src).slice(0, 80) + '|' + Math.round(b.dur * 10) + '|44';
     if (stripCache[key]) { node.style.backgroundImage = stripCache[key]; return; }
     var v = document.createElement('video');
     v.muted = true; v.preload = 'auto'; v.playsInline = true; v.src = b.src;
     v.addEventListener('loadeddata', function () {
       var frames = Math.max(2, Math.min(8, Math.round((node.offsetWidth || 60) / 34) || 3));
-      var fh = 26, fw = Math.round(fh * 9 / 16);
+      var fh = 44, fw = Math.round(fh * 9 / 16);
       var c = document.createElement('canvas');
       c.width = fw * frames; c.height = fh;
       var cx = c.getContext('2d'), i = 0;
@@ -402,7 +747,8 @@
     var step = pps >= 60 ? 1 : (pps >= 34 ? 2 : 4);
     for (var s2 = 0; s2 <= state.dur; s2 += step) {
       var tick = el('i'); tick.style.left = (s2 * pps + off) + 'px'; ruler.appendChild(tick);
-      var lab = el('b', '', s2 + 's'); lab.style.left = (s2 * pps + off + 2) + 'px'; ruler.appendChild(lab);
+      var lab = el('b', '', (s2 >= 60 ? Math.floor(s2 / 60) + ':' + String(s2 % 60).padStart(2, '0') : '00:' + String(s2).padStart(2, '0')));
+      lab.style.left = (s2 * pps + off + 2) + 'px'; ruler.appendChild(lab);
     }
 
     nodes = {};
@@ -412,18 +758,20 @@
       lane.innerHTML = '';
       var blocks = (state.tracks[tr.id].blocks || []).slice().sort(byStart);
       blocks.forEach(function (b) {
-        var node = el('div', 'tlblk ' + tr.kind, (tr.kind === 'cap' ? (b.text || 'line') : (b.label || tr.label)));
+        var node = el('div', 'tlblk ' + tr.kind);
+        var cap = el('span', 'tlblk-n', (tr.kind === 'cap' ? (b.text || 'line') : (b.label || tr.label)));
+        node.appendChild(cap);
+        /* the clip carries its own name and its length, the way CapCut's does
+           (main, 26 Dec 12:54pm) */
+        if (tr.kind !== 'cap') {
+          node.appendChild(el('span', 'tlblk-t', fmt(b.start) + ' - ' + fmt(b.start + b.dur)));
+        }
+        if (b.hidden) node.classList.add('hid');
         node.style.left = (b.start * pps + off) + 'px';
         node.style.width = Math.max(12, b.dur * pps - 1) + 'px';
         node.dataset.id = b.id;
         node.dataset.track = tr.id;
-        node.addEventListener('click', function (ev) {
-          ev.stopPropagation();
-          var r = sc.getBoundingClientRect();
-          var want = (ev.clientX - r.left - off + sc.scrollLeft) / pps;
-          seekTo(want);
-          pick(tr.id, b.id);
-        });
+        bindBlockDrag(node, b, tr.id);
         lane.appendChild(node);
         nodes[b.id] = node;
         if (b.src) {
@@ -431,13 +779,46 @@
           else if (tr.kind === 'audio') paintWave(node, b);
         }
       });
-      if (!blocks.length) {
-        var add = el('button', 'tladd', '+');
-        add.type = 'button';
-        add.title = tr.label;
-        add.addEventListener('click', function (ev) { ev.stopPropagation(); addBlock(tr.id); });
-        lane.appendChild(add);
+      /* an empty layer is not shown: CapCut lists only the lanes that hold something,
+         and six empty rows made the panel look broken (main, 26 Dec 12:05pm) */
+      /* CapCut keeps a big "+" at the end of the clip row: it adds the next clip
+         right there (main, 26 Dec 1:00pm) */
+      if (tr.id === 'video') {
+        var plus = el('button', 'tlplus', '+');
+        plus.type = 'button';
+        plus.setAttribute('aria-label', 'Add a clip');
+        /* it sits at the end of the row; when the clips already fill the view it
+           stays at the visible right edge so the add is always reachable */
+        var _sc = document.querySelector('.tlscroll');
+        var _vis = (_sc ? _sc.clientWidth : 300) - 46;
+        plus.style.left = Math.min(state.dur * pps + off + 12, _vis) + 'px';
+        plus.addEventListener('click', function () {
+          var pin = document.createElement('input');
+          pin.type = 'file';
+          pin.accept = 'video/*,image/*';
+          pin.addEventListener('change', function () {
+            var f = pin.files && pin.files[0];
+            if (!f) return;
+            var nid = uid('v');
+            var nb = { id: nid, start: state.dur, dur: 2, label: f.name, src: '' };
+            state.tracks.video.blocks.push(nb);
+            if (/^image\//.test(f.type || '')) {
+              var rd2 = new FileReader();
+              rd2.onload = function () { nb.src = String(rd2.result); nb.dur = 3; state.dur = r2(state.dur + 3); persist(); layout(); pick('video', nid); draw(); };
+              rd2.readAsDataURL(f);
+              return;
+            }
+            addVideoFile('video', nid, nb, f);
+            layout(); draw();
+          });
+          pin.click();
+        });
+        lane.appendChild(plus);
       }
+      var rowEl = document.querySelector('.tltrack[data-track="' + tr.id + '"]');
+      if (rowEl) rowEl.hidden = !blocks.length;
+      /* no "+" inside an empty lane: clips come from the bin now, and a lone dashed
+         square on every empty row read like a broken control (26 Dec 12:00pm) */
     });
   }
 
@@ -520,6 +901,29 @@
         }
       }
     }
+    /* the footage follows the playhead */
+    var vid = document.getElementById('tlVid');
+    if (vid) {
+      var vb = activeIn('video');
+      if (vb && vb.src) {
+        if (vid.dataset.blk !== vb.id) {
+          vid.dataset.blk = vb.id;
+          vid.src = vb.src;
+        }
+        var want = Math.max(0, Math.min((vb.dur || 1) - 0.05, t - vb.start));
+        if (playing) {
+          if (vid.paused) { try { vid.play(); } catch (e) {} }
+          if (Math.abs(vid.currentTime - want) > 0.35) { try { vid.currentTime = want; } catch (e) {} }
+        } else {
+          if (!vid.paused) { try { vid.pause(); } catch (e) {} }
+          if (Math.abs(vid.currentTime - want) > 0.08) { try { vid.currentTime = want; } catch (e) {} }
+        }
+      } else {
+        vid.dataset.blk = '';
+        if (vid.getAttribute('src')) vid.removeAttribute('src');
+        if (!vid.paused) { try { vid.pause(); } catch (e) {} }
+      }
+    }
     if (playing) { syncAudio(false); keepVisible(); }
   }
 
@@ -582,6 +986,10 @@
     if (!box) return;
     var b = blockOf(trackId, id);
     if (!b) return;
+    var proj = $('edProj');
+    if (proj) proj.hidden = true;
+    var ins = document.querySelector('.edark .edinsp');
+    if (ins) ins.dataset.empty = '0';
     var tr = TRACKS.filter(function (x) { return x.id === trackId; })[0] || { label: trackId, kind: 'clip' };
     box.innerHTML = '';
     box.hidden = false;
@@ -909,11 +1317,166 @@
     var b = { id: uid(trackId[0]), start: r2(t), dur: 2, label: tr.label, src: '' };
     if (tr.kind === 'cap') { b.text = 'new line'; b.words = ['new', 'line']; b.dur = 1.2; }
     if (tr.kind === 'fx') b.fx = 'pop';
+    pushUndo();
     state.tracks[trackId].blocks.push(b);
     state.tracks[trackId].blocks.sort(byStart);
     if (b.start + b.dur > state.dur) state.dur = r2(b.start + b.dur + 0.2);
     persist(); layout(); pick(trackId, b.id); draw();
   }
+
+  /* delete the selected block; the last caption or the scene is never deleted,
+     because a cut with nothing on it is not a cut */
+  function deleteBlock() {
+    if (!sel) { if (window.GuildToast) window.GuildToast('Tap a block first'); return; }
+    var tr = state.tracks[sel.track];
+    if (!tr) return;
+    var list = tr.blocks || [];
+    var keep = (sel.track === 'video') ? 1 : 0;
+    if (list.length <= keep) { if (window.GuildToast) window.GuildToast('That is the only block on this layer'); return; }
+    pushUndo();
+    tr.blocks = list.filter(function (b) { return b.id !== sel.id; });
+    sel = null;
+    var ins = document.querySelector('.edark .edinsp');
+    if (ins) ins.dataset.empty = '1';
+    persist(); layout(); draw();
+  }
+
+
+  /* ---------- undo / redo ----------
+     CapCut has them under the player, so a real one is here: every edit pushes a snapshot of
+     the tracks and the undo button restores it. No snapshot, no button (it is disabled). */
+  var undoStack = [], redoStack = [];
+  function snapNow() {
+    try { return JSON.stringify({ dur: state.dur, tracks: state.tracks }); } catch (e) { return ''; }
+  }
+  function pushUndo() {
+    var s2 = snapNow();
+    if (!s2) return;
+    if (undoStack[undoStack.length - 1] === s2) return;
+    undoStack.push(s2);
+    if (undoStack.length > 40) undoStack.shift();
+    redoStack.length = 0;
+    paintUndoBtns();
+  }
+  function applySnap(str) {
+    try {
+      var o = JSON.parse(str);
+      state.dur = o.dur; state.tracks = o.tracks;
+      sel = null; capSig = '';
+      var ins = document.querySelector('.edark .edinsp');
+      if (ins) ins.dataset.empty = '1';
+      persist(); layout(); draw(); paintUndoBtns();
+    } catch (e) {}
+  }
+  function undo() {
+    if (!undoStack.length) return;
+    var cur = snapNow();
+    var prev = undoStack.pop();
+    if (cur) redoStack.push(cur);
+    applySnap(prev);
+  }
+  function redo() {
+    if (!redoStack.length) return;
+    var cur = snapNow();
+    var next = redoStack.pop();
+    if (cur) undoStack.push(cur);
+    applySnap(next);
+  }
+  function paintUndoBtns() {
+    var u = document.getElementById('tlUndo'), r = document.getElementById('tlRedo');
+    if (u) u.disabled = !undoStack.length;
+    if (r) r.disabled = !redoStack.length;
+  }
+  window.GuildUndo = undo; window.GuildRedo = redo;
+
+  /* ---------- drag and trim ----------
+     A block could only be moved through the inspector before; on the timeline it did
+     nothing (main, 26 Dec 11:52am). Now a block drags with a finger, its two edges trim,
+     and both snap to the playhead, the ends of the cut and the neighbouring blocks -
+     which is what makes snapping worth having at all. */
+  function snapTime(want, trackId, skipId) {
+    if (state.snap === false) return want;
+    var cands = [0, state.dur, t];
+    try {
+      (state.tracks[trackId].blocks || []).forEach(function (b) {
+        if (b.id === skipId) return;
+        cands.push(b.start, b.start + b.dur);
+      });
+    } catch (e) {}
+    var best = want, bestD = 0.14;
+    cands.forEach(function (c) {
+      var d = Math.abs(c - want);
+      if (d < bestD) { bestD = d; best = c; }
+    });
+    return best;
+  }
+
+  function bindBlockDrag(node, b, trackId) {
+    node.style.touchAction = 'none';
+    node.addEventListener('pointerdown', function (ev) {
+      if (ev.pointerType === 'mouse' && ev.button !== 0) return;
+      var pps = state.pps, off = state.off || 0, sc = $('tlScroll');
+      var rect = node.getBoundingClientRect();
+      var edge = (ev.clientX - rect.left < 12) ? 'l' : ((rect.right - ev.clientX) < 12 ? 'r' : '');
+      var x0 = ev.clientX, s0 = b.start, d0 = b.dur, moved = false;
+      var before = snapNow();
+      ev.stopPropagation();
+      function mv(e2) {
+        var dx = (e2.clientX - x0) / pps;
+        if (!moved && Math.abs(e2.clientX - x0) < 3) return;
+        moved = true;
+        var node2 = nodes[b.id];
+        if (edge === 'l') {
+          var ns = Math.max(0, Math.min(s0 + d0 - 0.2, snapTime(s0 + dx, trackId, b.id)));
+          b.start = r2(ns); b.dur = r2(s0 + d0 - ns);
+        } else if (edge === 'r') {
+          b.dur = r2(Math.max(0.2, snapTime(s0 + d0 + dx, trackId, b.id) - b.start));
+        } else {
+          b.start = r2(Math.max(0, snapTime(s0 + dx, trackId, b.id)));
+        }
+        var end = b.start + b.dur;
+        if (end > state.dur) state.dur = r2(end + 0.2);
+        if (node2) {
+          node2.style.left = (b.start * pps + off) + 'px';
+          node2.style.width = Math.max(12, b.dur * pps - 1) + 'px';
+        }
+        draw();
+      }
+      function up() {
+        document.removeEventListener('pointermove', mv);
+        document.removeEventListener('pointerup', up);
+        document.removeEventListener('pointercancel', up);
+        if (!moved) { seekTo(b.start); pick(trackId, b.id); return; }
+        if (before && before !== snapNow()) { undoStack.push(before); if (undoStack.length > 40) undoStack.shift(); redoStack.length = 0; paintUndoBtns(); }
+        persist(); layout(); pick(trackId, b.id);
+      }
+      document.addEventListener('pointermove', mv);
+      document.addEventListener('pointerup', up);
+      document.addEventListener('pointercancel', up);
+    });
+  }
+
+  /* rebuild the caption lane from the script that opened this project. Real work: the
+     lines are re-cut with the same rules the first build used. */
+  function autoCaptions() {
+    var text = '';
+    try { text = String(window.GuildLastJob || (state.tracks.caption.blocks[0] || {}).text || ''); } catch (e) {}
+    if (!text.trim()) { if (window.GuildToast) window.GuildToast('There is no script to caption'); return; }
+    pushUndo();
+    var words = text.split(/\s+/).filter(Boolean).slice(0, 60);
+    var lines = captionLines(words);
+    var at = 0.4, caps = [];
+    lines.forEach(function (ln) {
+      var d = ln.length * WORD;
+      caps.push({ id: 'c' + caps.length, text: ln.join(' '), words: ln.slice(0), start: r2(at), dur: r2(d), src: '' });
+      at += d + 0.06;
+    });
+    if (!caps.length) return;
+    state.tracks.caption.blocks = caps;
+    if (state.dur < at + 0.4) state.dur = r2(at + 0.4);
+    persist(); layout(); draw();
+  }
+  window.GuildAutoCaptions = autoCaptions;
 
   function splitBlock() {
     var at = r2(t);
@@ -1129,6 +1692,9 @@
   /* Wrap the panel editor: it paints first, so a failure here leaves it up. */
   var panelOpen = window.GuildEditOpen;
   window.GuildEditOpen = function (jobText) {
+    /* the page behind the editor showed as a white band above the top bar (main, 26 Dec
+       12:05pm): the whole screen belongs to the editor while it is open */
+    try { document.documentElement.classList.add('ed-open'); document.body.classList.add('ed-open'); } catch (e0) {}
     if (panelOpen) panelOpen(jobText);
     try { open(jobText); } catch (e) { if (window.GuildEditPaint) window.GuildEditPaint(); }
   };
