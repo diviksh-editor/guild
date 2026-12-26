@@ -55,8 +55,8 @@
     { id: 'compass', name: 'Compass', cap: 'researcher', kind: 'llm', wired: true, plan: true },
     { id: 'quill', name: 'Quill', cap: 'writer', kind: 'llm', wired: true, plan: true },
     { id: 'lens', name: 'Lens', cap: 'image', kind: 'image', wired: true, plan: true },
-    /* Reel plans a video; it does not make a video file (Diviksh, 26 Dec 5:00pm:
-       "editing ka part poora hi hataa dein") */
+    /* Reel writes the plan; the editor builds the file from photos, captions and a
+       voice over. A raw video file cannot be opened or edited (main, 26 Dec 5:01pm). */
     { id: 'reel', name: 'Reel', cap: 'video', kind: 'none', wired: true, plan: false },
     { id: 'echo', name: 'Echo', cap: 'voice', kind: 'tts', wired: true, plan: true },
     { id: 'reed', name: 'Reed', cap: 'audio', kind: 'stt', wired: true, plan: false },
@@ -72,7 +72,7 @@
     compass: 'You are Compass, the researcher inside Guild, the app he uses.',
     quill: 'You are Quill, the writer inside Guild, the app he uses.',
     lens: 'You are Lens, the image maker inside Guild, the app he uses.',
-    reel: 'You are Reel, the video planner inside Guild, the app he uses. You write the script, a shot-by-shot plan, the caption text, and the title and description. You never make or edit a video file, and this app cannot: say that plainly when it comes up. Never promise an mp4, an export or editing his footage.',
+    reel: 'You are Reel, the video desk inside Guild, the app he uses. You write the script, the shot-by-shot plan, the caption text, the title and the description. From photos, captions and a voice over, the app builds a real 1080p video file he can keep. What the app cannot do is open or edit his own raw footage: if he gives you a video file to cut, say plainly that it does not work here and offer the photos + script route instead.',
     echo: 'You are Echo, the voice inside Guild, the app he uses.',
     reed: 'You are Reed, the microphone inside Guild, the app he uses.',
     assay: 'You are Assay, the checker inside Guild, the app he uses.',
@@ -87,7 +87,7 @@
     compass: 'I am Compass, the researcher. I find facts, names, numbers and dates, and I give them with the source.',
     quill: 'I am Quill, the writer. I write scripts, copy and anything that is words.',
     lens: 'I am Lens, the image desk. I make a picture or a thumbnail — only the picture, not the video.',
-    reel: 'I am Reel, the video planner. I write the script, the shot-by-shot plan, the caption text, and the title and description. I do not make or edit a video file, and this app cannot.',
+    reel: 'I am Reel, the video desk. I write the script, the shot-by-shot plan, the captions, the title and the description. Photos, captions and a voice over become a real video file in the editor. Your own raw footage I cannot edit.',
     echo: 'I am Echo, the voice desk. I speak written words out loud — voiceover and narration.',
     reed: 'I am Reed, the mic desk. I listen to your voice and write it down.',
     assay: 'I am Assay, the checker. I hold the work against the job and point out the mistakes.',
@@ -323,7 +323,7 @@
     + 'Never say you are sending the brief to another desk, that a step is running, or that something is being written, unless this app started that work in this turn. A stall must never look like progress: if you cannot do the thing, say what is missing in one line. '
 
 
-    + 'Never promise a route this app does not have: it does not send or post anywhere, it does not upload, and it does not make or edit video files. The video desk gives him the script, the shot-by-shot plan, the captions, the title and the description; making the video file is separate work he does elsewhere. If a step needs something that is not connected, say plainly that it is not connected. '
+    + 'Never promise a route this app does not have: it does not send or post anywhere, it does not upload, and it does not open or edit a raw video file. The video desk writes the script, the shot-by-shot plan, the captions, the title and the description, and the editor turns photos, captions and a voice over into a real 1080p file. If he hands over a video file to cut, say plainly that it does not work here and offer the photos + script route. If a step needs something that is not connected, say plainly that it is not connected. '
     + 'Never talk about your own insides: no file names, no status or update times, no talk of what you can or cannot see internally. If you do not know something, say it in one plain line and ask for what you need.';
 
   /* His biggest rule (26 Dec 11:40am voice note): the app asks, it never decides for him.
@@ -3609,6 +3609,12 @@
         });
         vfig.appendChild(vid);
         wrap.appendChild(vfig);
+        var ed = document.createElement('button');
+        ed.type = 'button';
+        ed.className = 'btn wide edcut';
+        ed.textContent = 'Edit';
+        ed.addEventListener('click', function () { if (window.GuildEditOpen) window.GuildEditOpen(String(rec.text || '')); });
+        wrap.appendChild(ed);
       } else if (yt) {
         var yrow = document.createElement('a');
         yrow.className = 'vlink';
@@ -3649,6 +3655,20 @@
       afig.appendChild(dl);
       wrap.appendChild(afig);
     }
+    /* a script from Reel gets a door into the editor: photos, captions and a voice
+       over become a real 1080p file there. A raw video file is the one thing the
+       editor cannot open (main, 26 Dec 5:01pm) */
+    if (rec.who === 'guild' && !rec.err && rec.text && /reel/i.test(String(rec.label || '')) && String(rec.text).length > 200) {
+      var erow = document.createElement('div');
+      erow.className = 'paste-row';
+      var ebtn = document.createElement('button');
+      ebtn.type = 'button';
+      ebtn.className = 'btn';
+      ebtn.textContent = 'Edit in the editor';
+      ebtn.addEventListener('click', function () { if (window.GuildEditOpen) window.GuildEditOpen(String(rec.text || '')); });
+      erow.appendChild(ebtn);
+      wrap.appendChild(erow);
+    }
     if (!rec.err && rec.text && rec.who !== 'me' && rec.kind !== 'steps' && !rec.noVoice && canVoiceover(rec)) {
       var vrow = document.createElement('div');
       vrow.className = 'paste-row';
@@ -3671,6 +3691,15 @@
       vv.addEventListener('error', function () { if (window.GuildToast) window.GuildToast('Video did not load'); });
       vwrap.appendChild(vv);
       wrap.appendChild(vwrap);
+      var erow2 = document.createElement('div');
+      erow2.className = 'paste-row';
+      var ebtn2 = document.createElement('button');
+      ebtn2.type = 'button';
+      ebtn2.className = 'btn ghost small';
+      ebtn2.textContent = 'Edit';
+      ebtn2.addEventListener('click', function () { if (window.GuildEditOpen) window.GuildEditOpen(String(rec.text || '')); });
+      erow2.appendChild(ebtn2);
+      wrap.appendChild(erow2);
     }
     if (rec.image) {
       var fig = document.createElement('figure');
@@ -4804,14 +4833,15 @@
            passed and a whole new script was written instead of a video (driven 26 Dec on
            the served page). The video is made on the edit screen, from the script already
            in the thread, so a yes goes straight there. */
-        if (what === 'video') {
-          /* the app cannot make the file, so a yes gets the truth and the plan, not a
-             trip to an editor that promises an export (Diviksh, 26 Dec 5:00pm) */
+        if (what === 'video' && window.GuildEditOpen) {
+          var lastScript = '';
+          try { lastScript = lastScriptInThread() || ''; } catch (eL) {}
           addMsg({
             who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
-            text: say('Video file main nahi bana sakta - ye app video banata nahi hai. Plan aur script de sakta hoon: shot-by-shot plan, captions ka text, title aur description.',
-              'I cannot make the video file - this app does not make videos. I can give you the plan and the script: a shot-by-shot plan, the caption text, a title and a description.')
+            text: say('Photos, captions aur voice se video banta hai - editor khul gaya, photos daalo aur Export dabao. Tumhari raw footage (video file) main edit nahi kar sakta.',
+              'Photos, captions and a voice make the video - the editor is open, add photos and tap Export. Your raw footage (a video file) I cannot edit.')
           });
+          try { window.GuildEditOpen(lastScript || window.GuildLastJob || 'video'); } catch (eO) {}
           return { handled: true };
         }
         return { handled: false, job: what === 'thumbnail' ? 'make the thumbnail' : 'make the video for: ' + F.jobText(state.slots) };
@@ -5001,8 +5031,8 @@
     if (capabilityAsk(job)) {
       addMsg({
         who: 'guild', label: deskWho(), noVoice: true,
-        text: say('Nahi - ye app video file nahi banata, aur aapki footage edit nahi karta. Main plan aur script deta hoon: shot-by-shot plan, captions ka text, title aur description. Video file banana alag kaam hai.',
-          'No - this app does not make video files, and it does not edit your footage. I give you the plan and the script: a shot-by-shot plan, the caption text, a title and a description. Making the video file is separate work.')
+        text: say('Photos, captions aur voice se video banta hai - wo main kar sakta hoon. Tumhari raw footage (video file) main edit nahi kar sakta: video file kholna ya kaatna is app me nahi hota. Photos aur script do, main usse video bana deta hoon.',
+          'Photos, captions and a voice make a video - that I can do. Your raw footage (a video file) I cannot edit: opening or cutting a video file does not happen in this app. Give me photos and the script, and I will build the video from them.')
       });
       state.scriptAsk = {};
       addMsg({
