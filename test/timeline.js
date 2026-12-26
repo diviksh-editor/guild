@@ -205,9 +205,7 @@
     var caps = p.captions || { size: 64, color: '#FFFFFF', box: true, position: 'bottom', upper: false };
     var aspect = p.size || [1080, 1920];
 
-    /* an audio layer with no file behind it cannot sound, so it is not shown: a saved
-       state from an older build carried a "Bed" block with an empty source, and a block
-       that looks like music but plays nothing is a lie (main, 26 Dec 11:45am) */
+    /* an audio layer with no file behind it cannot sound, so it is not shown */
     ['music', 'voice'].forEach(function (k) {
       try { state.tracks[k].blocks = (state.tracks[k].blocks || []).filter(function (b) { return !!b.src; }); } catch (e) {}
     });
@@ -220,15 +218,14 @@
     au.style.display = 'none';
     box.appendChild(au);
 
-    /* ---- top bar ---- */
+    /* ---------- zone 1: the top bar ---------- */
     var top = el('div', 'edtop');
     var back = el('button', 'edback', '\u2039');
     back.type = 'button';
     back.setAttribute('aria-label', 'Back');
     back.addEventListener('click', function () {
       var b = document.getElementById('edBack') || document.querySelector('#editScreen .back, .edhead .back');
-      if (b) b.click();
-      else if (window.GuildEditClose) window.GuildEditClose();
+      if (b) b.click(); else if (window.GuildEditClose) window.GuildEditClose();
     });
     var proj = '';
     try { proj = String((state.tracks.caption.blocks[0] || {}).text || window.GuildLastJob || ''); } catch (eP) { proj = String(window.GuildLastJob || ''); }
@@ -241,7 +238,62 @@
     top.appendChild(back); top.appendChild(title); top.appendChild(expTop);
     box.appendChild(top);
 
-    /* ---- main: preview + inspector ---- */
+    /* ---------- zone 2: the bin, top left ---------- */
+    var bin = el('div', 'edbin');
+    var tabs = el('div', 'edtabs');
+    var binBody = el('div', 'edbinbody');
+    var TABS = [
+      { id: 'media', label: 'Media' },
+      { id: 'audio', label: 'Audio' },
+      { id: 'text', label: 'Text' }
+    ];
+    function renderBin(which) {
+      binBody.innerHTML = '';
+      var add = el('div', 'edbinrow');
+      function addBtn(label, track) {
+        var b = el('button', 'edbinadd', '+ ' + label);
+        b.type = 'button';
+        b.addEventListener('click', function () {
+          addBlock(track);
+          layout(); draw(); renderBin(which);
+        });
+        add.appendChild(b);
+      }
+      if (which === 'media') { addBtn('Video', 'video'); addBtn('Image', 'image'); addBtn('PNG', 'png'); }
+      else if (which === 'audio') { addBtn('Voice', 'voice'); addBtn('Music', 'music'); }
+      else { addBtn('Caption', 'caption'); }
+      binBody.appendChild(add);
+      var list = el('div', 'edbinlist');
+      var tracks = which === 'media' ? ['video', 'image', 'png'] : (which === 'audio' ? ['voice', 'music'] : ['caption']);
+      tracks.forEach(function (tk) {
+        (state.tracks[tk].blocks || []).forEach(function (b) {
+          var row = el('button', 'edbinitem' + (sel && sel.id === b.id ? ' on' : ''));
+          row.type = 'button';
+          var nm = (tk === 'caption' ? (b.text || 'line') : (b.label || tk));
+          row.textContent = nm.length > 26 ? nm.slice(0, 25) + '\u2026' : nm;
+          row.addEventListener('click', function () { pick(tk, b.id); seekTo(b.start); });
+          list.appendChild(row);
+        });
+      });
+      if (!list.children.length) list.appendChild(el('p', 'edbinempty', 'Nothing here yet.'));
+      binBody.appendChild(list);
+    }
+    TABS.forEach(function (tb, i) {
+      var t2 = el('button', 'edtab' + (i === 0 ? ' on' : ''), tb.label);
+      t2.type = 'button';
+      t2.dataset.tab = tb.id;
+      t2.addEventListener('click', function () {
+        [].forEach.call(tabs.children, function (c) { c.classList.remove('on'); });
+        t2.classList.add('on');
+        renderBin(tb.id);
+      });
+      tabs.appendChild(t2);
+    });
+    bin.appendChild(tabs);
+    bin.appendChild(binBody);
+    box.appendChild(bin);
+
+    /* ---------- zone 3: the player, top centre ---------- */
     var main = el('div', 'edmain');
     var prev = el('div', 'tlprev');
     var frame = el('div', 'tlframe');
@@ -267,7 +319,6 @@
     frame.appendChild(capEl);
     prev.appendChild(frame);
 
-    /* transport: frame back, play, frame forward, time */
     var bar = el('div', 'tlbar');
     var fBack = el('button', 'tlstep', '\u2039');
     fBack.type = 'button';
@@ -283,12 +334,55 @@
     fFwd.addEventListener('click', function () { stop(); seekTo(t + 1 / 30); });
     var time = el('span', 'tltime', '0:00 / ' + fmt(state.dur));
     time.id = 'tlTime';
-    bar.appendChild(fBack); bar.appendChild(play); bar.appendChild(fFwd); bar.appendChild(time);
+    var ratio = el('span', 'edratio', '9:16');
+    bar.appendChild(fBack); bar.appendChild(play); bar.appendChild(fFwd); bar.appendChild(time); bar.appendChild(ratio);
     prev.appendChild(bar);
+    main.appendChild(prev);
+    box.appendChild(main);
 
-    /* zoom slider, right where the timeline is */
-    var zrow = el('div', 'tlzoomrow');
-    zrow.appendChild(el('span', 'tlzlbl', 'Zoom'));
+    /* ---------- zone 4: the inspector, top right ---------- */
+    var side = el('aside', 'edinsp');
+    var sh = el('div', 'edinsp-h', 'Inspector');
+    side.appendChild(sh);
+    var selBox = el('div', 'tlsel');
+    selBox.id = 'tlSel';
+    selBox.hidden = true;
+    side.appendChild(selBox);
+    var projBox = el('div', 'edproj');
+    projBox.id = 'edProj';
+    projBox.appendChild(el('div', 'edproj-k', 'Duration'));
+    projBox.appendChild(el('div', 'edproj-v', fmt(state.dur)));
+    projBox.appendChild(el('div', 'edproj-k', 'Ratio'));
+    projBox.appendChild(el('div', 'edproj-v', '9:16'));
+    var stBtn = el('button', 'edproj-btn', 'Caption style');
+    stBtn.type = 'button';
+    stBtn.addEventListener('click', openPicker);
+    projBox.appendChild(stBtn);
+    side.appendChild(projBox);
+    box.appendChild(side);
+
+    /* ---------- zone 5: the timeline, full width, bottom ---------- */
+    var tlbar2 = el('div', 'edtlbar');
+    function tbtn(icon, label, fn, id) {
+      var b = el('button', 'edtlbtn');
+      b.type = 'button';
+      if (id) b.id = id;
+      b.textContent = icon + ' ' + label;
+      b.addEventListener('click', fn);
+      return b;
+    }
+    tlbar2.appendChild(tbtn('\u2702', 'Split', splitBlock, 'tlSplit'));
+    var snapBtn = el('button', 'edtlbtn on', '\u25A3 Snap');
+    snapBtn.type = 'button';
+    snapBtn.id = 'tlSnap';
+    snapBtn.addEventListener('click', function () {
+      state.snap = !state.snap;
+      snapBtn.classList.toggle('on', !!state.snap);
+      persist();
+    });
+    tlbar2.appendChild(snapBtn);
+    tlbar2.appendChild(tbtn('T', 'Text', function () { addBlock('caption'); openPicker(); }));
+    tlbar2.appendChild(tbtn('\u2715', 'Delete', deleteBlock, 'tlDelete'));
     var zr = document.createElement('input');
     zr.type = 'range';
     zr.id = 'tlZoomR';
@@ -296,13 +390,9 @@
     zr.value = String(state.pps || MINPPS);
     zr.setAttribute('aria-label', 'Timeline zoom');
     zr.addEventListener('input', function () { setPps(Number(zr.value)); });
-    zrow.appendChild(zr);
-    prev.appendChild(zrow);
-    main.appendChild(prev);
+    tlbar2.appendChild(zr);
+    box.appendChild(tlbar2);
 
-    box.appendChild(main);
-
-    /* ---- timeline ---- */
     var scroll = el('div', 'tlscroll');
     scroll.id = 'tlScroll';
     var inner = el('div', 'tlinner');
@@ -310,7 +400,6 @@
     var ruler = el('div', 'tlruler');
     ruler.id = 'tlRuler';
     inner.appendChild(ruler);
-
     TRACKS.forEach(function (tr) {
       var row = el('div', 'tltrack');
       row.dataset.track = tr.id;
@@ -324,18 +413,15 @@
       row.appendChild(lane);
       inner.appendChild(row);
     });
-
     var head = el('div', 'tlhead');
     head.id = 'tlHead';
-
     scroll.appendChild(inner);
     var stage = el('div', 'tlstage');
     stage.appendChild(scroll);
     stage.appendChild(head);
     box.appendChild(stage);
 
-    /* ---- toolbar: an icon and a label each, and every one of them does its job.
-       A button that cannot act is not shown (main, 26 Dec 11:45am). ---- */
+    /* ---------- the mobile toolbar: icons only, the ones that work ---------- */
     var tools = el('div', 'tltools');
     function toolBtn(icon, label, fn, id) {
       var b = el('button', 'edtool');
@@ -349,33 +435,17 @@
       b.addEventListener('click', fn);
       return b;
     }
-    tools.appendChild(toolBtn('\u2702', 'Split', splitBlock, 'tlSplit'));
+    tools.appendChild(toolBtn('\u2702', 'Split', splitBlock, 'tlSplitM'));
     tools.appendChild(toolBtn('T', 'Text', function () { addBlock('caption'); openPicker(); }));
     tools.appendChild(toolBtn('\u25A6', 'Style', openPicker));
-    tools.appendChild(toolBtn('\u2715', 'Delete', deleteBlock, 'tlDelete'));
+    tools.appendChild(toolBtn('\u2715', 'Delete', deleteBlock, 'tlDeleteM'));
     box.appendChild(tools);
 
-    /* ---- inspector sheet: opens over the panel for the selected block only ---- */
-    var sheet = el('div', 'edsheet');
-    sheet.id = 'tlSheet';
-    sheet.hidden = true;
-    var shh = el('div', 'edsheet-h');
-    var sht = el('div', 'edsheet-t', 'Inspector');
-    var shx = el('button', 'edsheet-x', '\u2715');
-    shx.type = 'button';
-    shx.setAttribute('aria-label', 'Close inspector');
-    shx.addEventListener('click', function () { sheet.hidden = true; });
-    shh.appendChild(sht); shh.appendChild(shx);
-    sheet.appendChild(shh);
-    var selBox = el('div', 'tlsel');
-    selBox.id = 'tlSel';
-    sheet.appendChild(selBox);
-    box.appendChild(sheet);
-
-    box.appendChild(el('p', 'ednote', 'One playhead runs every layer. Tap the timeline to scrub, tap a block to edit it. Effects are asked for in the chat with Reel.'));
+    box.appendChild(el('p', 'ednote', 'Tap the timeline to scrub, drag a clip to move it, drag its edge to trim. Effects are asked for in the chat with Reel.'));
 
     wrap.appendChild(box);
 
+    renderBin('media');
     if (!state.pps) setPps(Math.max(MINPPS, Math.min(MAXPPS, Math.floor((scroll.clientWidth || 350) / state.dur))), true);
     layout();
     bindScrub(scroll);
@@ -650,8 +720,8 @@
     if (!box) return;
     var b = blockOf(trackId, id);
     if (!b) return;
-    var sheet = $('tlSheet');
-    if (sheet) sheet.hidden = false;
+    var proj = $('edProj');
+    if (proj) proj.hidden = true;
     var tr = TRACKS.filter(function (x) { return x.id === trackId; })[0] || { label: trackId, kind: 'clip' };
     box.innerHTML = '';
     box.hidden = false;
@@ -1008,6 +1078,7 @@
      and both snap to the playhead, the ends of the cut and the neighbouring blocks -
      which is what makes snapping worth having at all. */
   function snapTime(want, trackId, skipId) {
+    if (state.snap === false) return want;
     var cands = [0, state.dur, t];
     try {
       (state.tracks[trackId].blocks || []).forEach(function (b) {
