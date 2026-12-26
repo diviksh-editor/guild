@@ -4930,6 +4930,13 @@
        nothing to hang them on, ask which subject instead of inventing one. */
     var subj = '';
     try { subj = String((scriptAskParts(text) || {}).topic || '').trim(); } catch (eS) { subj = ''; }
+    /* scriptAskParts() hands back the whole line when every word is an instruction word
+       ("topics chahiye" -> "topics chahiye"), so the subject is judged on what is left
+       once the asking words are taken out. */
+    var bare = String(text || '').toLowerCase()
+      .replace(/\b(topics?|ideas?|subjects?|chahiye|chaahiye|chaiye|mujhe|me|do|de|give|video|videos|reel|reels|ke|ka|ki|liye|about|par|for|some|kuch|bhi|please|five|5)\b/g, ' ')
+      .replace(/[^a-z0-9]+/g, ' ').trim();
+    if (!bare) subj = '';
     if (!subj) {
       addMsg({
         who: 'guild', label: threadLabel(String(deskWho() || 'reel')), noVoice: true,
