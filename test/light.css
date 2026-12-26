@@ -1289,3 +1289,85 @@ body.welcome-open .shell, body.welcome-open .nav { filter: blur(6px); pointer-ev
   .edark .edtlbtn{font-size:11px;padding:6px 8px}
   .edark #tlZoomR{max-width:110px}
 }
+
+/* ================= CapCut's actual look =================
+   His 11:59am note: "Nahi same bilkul bhi nahi hai" - the zones matched, the look did not.
+   CapCut desktop: near-black panels one shade apart, a teal accent, 10-11px dense type,
+   clips as rounded coloured bars with the name inside, track headers with an eye, a ruler
+   with timecode, a playhead with a handle, and a canvas with a hairline border. */
+.edark{
+  --edbg:#141416; --edpanel:#1c1c1f; --edpanel2:#232327; --edline:#2b2b30;
+  --edink:#e9e9ec; --eddim:#8a8a93; --edacc:#00d5c8; --edblue:#3a8bff;
+  background:var(--edbg); font-size:11px;
+}
+.edark .edtop{height:44px;padding:0 10px;background:var(--edpanel)}
+.edark .edtitle{font:600 12px/1.2 Inter,sans-serif}
+.edark .edexp{font:600 11.5px/1 Inter,sans-serif;padding:7px 14px;background:var(--edacc);color:#04201d}
+.edark .edback{font-size:20px;width:28px;height:28px}
+
+/* left bin */
+.edark .edtabs{gap:0;padding:0;border-bottom:1px solid var(--edline)}
+.edark .edtab{font:600 10px/1 Inter,sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:11px 10px;border-radius:0;color:var(--eddim)}
+.edark .edtab.on{background:transparent;color:var(--edink);box-shadow:inset 0 -2px 0 var(--edacc)}
+.edark .edbinbody{padding:8px}
+.edark .edbinadd{border:1px dashed #3a3a42;background:transparent;color:#c9c9d0;font:500 11px/1 Inter,sans-serif;padding:10px 8px;border-radius:6px}
+.edark .edbinadd:hover{background:var(--edpanel2)}
+.edark .edbinitem{font:500 11px/1.25 Inter,sans-serif;padding:6px 7px;border-radius:5px}
+.edark .edbinitem.on{background:#2b2b33;color:#fff}
+
+/* player */
+.edark .edmain{padding:10px 12px 6px}
+.edark .tlframe{border:1px solid #2b2b30;border-radius:4px;box-shadow:none;background:#0c0c0e}
+.edark .tlbar{gap:12px}
+.edark .tlplay{width:30px;height:30px;background:transparent;color:var(--edink);font-size:12px;border:1px solid #3a3a42}
+.edark .tlstep{font-size:14px;width:22px}
+.edark .tltime{font:500 11px/1 Inter,sans-serif;color:#c9c9d0}
+.edark .edratio{font:500 10px/1 Inter,sans-serif;border:1px solid #3a3a42;border-radius:3px;padding:3px 6px;color:#c9c9d0}
+
+/* timeline bar */
+.edark .edtlbar{padding:4px 8px;background:var(--edpanel)}
+.edark .edtlbtn{font:500 10.5px/1 Inter,sans-serif;padding:5px 9px;border-radius:5px;background:#26262b;border:1px solid #313138;color:#d6d6dc}
+.edark .edtlbtn.on{background:var(--edacc);border-color:var(--edacc);color:#04201d}
+.edark #tlZoomR{accent-color:var(--edacc);max-width:160px;height:14px}
+
+/* tracks: a header column with an eye, then the lane */
+.edark .tltrack{display:flex;align-items:stretch;border-bottom:1px solid #232328}
+.edark .tltag{flex:0 0 96px;display:flex;align-items:center;justify-content:space-between;gap:4px;
+  padding:0 6px 0 8px;background:var(--edpanel);border-right:1px solid #232328;
+  font:600 9px/1 Inter,sans-serif;letter-spacing:.07em;text-transform:uppercase;color:#a4a4ad}
+.edark .tltag-n{font-style:normal}
+.edark .tleye{flex:0 0 auto;border:0;background:transparent;color:#7d7d86;font:400 11px/1 Inter,sans-serif;padding:2px;cursor:pointer}
+.edark .tleye.off{color:#4a4a52}
+.edark .tllane{flex:1 1 auto;position:relative;min-height:30px}
+.edark .tlblk{border-radius:5px;background:#2b6f7a;border:1px solid #37828e;color:#eafaf8;
+  font:600 9.5px/1 Inter,sans-serif;padding:0 6px;display:flex;align-items:center;overflow:hidden;height:24px;top:3px}
+.edark .tlblk.cap{background:#2a4f6e;border-color:#3a6a92}
+.edark .tlblk.audio{background:#2b5a3c;border-color:#3a7350}
+.edark .tlblk.hid{opacity:.45}
+.edark .tlblk-n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.edark .tlblk.pick{outline:2px solid var(--edblue);outline-offset:0}
+.edark .tlblk.on{box-shadow:inset 0 0 0 1px rgba(255,255,255,.35)}
+
+/* ruler + playhead */
+.edark .tlruler{height:20px;background:var(--edpanel);border-bottom:1px solid #232328}
+.edark .tlruler b{font:500 8.5px/1 Inter,sans-serif;color:#7d7d86}
+.edark .tlruler i{background:#3a3a42;height:5px}
+.edark .tlhead{width:1px;background:var(--edacc)}
+.edark .tlhead::after{content:"";position:absolute;top:0;left:-5px;width:11px;height:9px;background:var(--edacc);border-radius:0 0 3px 3px}
+
+/* inspector sections read like CapCut's: a small header with a chevron */
+.edark .edinsp{padding:8px 10px 14px}
+.edark .edinsp-h{font:600 9.5px/1 Inter,sans-serif;letter-spacing:.1em;margin:0 0 8px}
+.edark .edproj-k{font:600 9px/1 Inter,sans-serif;margin:9px 0 3px}
+.edark .edproj-v{font:600 11.5px/1.2 Inter,sans-serif}
+.edark .edproj-btn{font:500 11px/1 Inter,sans-serif;padding:8px;border-radius:5px;background:#26262b;border:1px solid #313138}
+.edark .tlselh{font:600 9.5px/1 Inter,sans-serif;letter-spacing:.08em;padding-bottom:6px;border-bottom:1px solid #26262b;margin-bottom:8px}
+.edark .tlsel input[type=text]{font:500 11.5px/1.2 Inter,sans-serif;padding:7px 8px;border-radius:5px}
+.edark .tlseg button{font:500 10.5px/1 Inter,sans-serif;padding:6px 8px;border-radius:5px}
+.edark .tlfile{font:500 11px/1 Inter,sans-serif;padding:7px 9px;border-radius:5px;display:inline-block}
+.edark .edlbl{font:500 10px/1 Inter,sans-serif}
+
+@media (max-width:899px){
+  .edark .tltag{flex:0 0 76px;font-size:8.5px}
+  .edark .tlblk{height:22px}
+}
