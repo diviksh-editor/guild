@@ -795,7 +795,7 @@
        failure. Wait out the window (45s per network) and try the chain again, twice.
        With a real key in the app this never runs - a keyed provider is preferred. */
     function freeRetry() {
-      if (freeTries >= 2) return null;
+      if (freeTries >= 4) return null;
       var onlyLimit = tried.length > 0 && tried.every(function (t) { return t.kind === 'limit'; });
       if (!onlyLimit) return null;
       if (tried.some(function (t) { return t.daily; })) return null;
@@ -2542,6 +2542,11 @@
     if (/limit|402|429|wait \d+s|quota/.test(t)) return 'is at its limit for a while, so no answer came back. Try again in a minute.';
     if (/network|cors|failed to fetch|offline/.test(t)) return 'no connection. Check the network and ask again.';
     if (/key|401|403/.test(t)) return 'the key was refused, so no answer came back. Check the key in Settings.';
+    /* With no key in the app there is nothing in Settings to check: that line sent him to a
+       page he has no use for (driven 26 Dec on the free route). */
+    var anyKey = false;
+    try { anyKey = Object.keys(state.keys || {}).length > 0; } catch (eK) {}
+    if (!anyKey) return 'no answer came back. Try again in a minute.';
     return 'no answer came back. Try again, and if it repeats check the key in Settings.';
   }
 
@@ -5342,6 +5347,7 @@
                red bubbles saying the same thing (driven at 360 on 25 Dec), which is a
                text-heavy screen he does not want. */
             stepFails.push(stepName);
+            try { window.__lastErr = 'step: ' + String(ev.text || '').slice(0, 300); } catch (eD) {}
             lastStepWhy = plainWhy(String(ev.text || '').replace(/^.*?step failed:\s*/i, '') || 'no answer came back');
           } else if (ev.step && ev.step.agent === 'quill' && ev.text && String(ev.text).length > 80) {
             /* the script is the deliverable: it belongs in the thread, under the
@@ -5361,6 +5367,7 @@
           /* the reason is kept, not printed: the step summary at the end names the steps
              and the reason in one line, and the run-level error event arrives before the
              step events, so printing it here would put a second stop line in the thread */
+          try { window.__lastErr = 'run: ' + String(ev.message || '').slice(0, 300); } catch (eD2) {}
           lastRunError = plainWhy(ev.message);
           deskState('failed');
           if (window.GuildReact) window.GuildReact('anvil', 'sad');
